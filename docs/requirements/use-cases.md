@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.25
+**Version:** 0.28
 
 ---
 
@@ -46,6 +46,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-25]_ | 0.23    | From the review of #120 (`UC-PAR-suggest-book`): step 1 says "Suggest", since the child is chosen in 1a; 4a no longer says what the check covers until other use cases are built (that is in `design/par.md`); `UC-PAR-review-child-data` step 5 lists parent suggestions and their notes, and `UC-PAR-delete-child-data` POST-1 deletes them, matching the `BR-kid-data-stored` row; 5a says a report or a block of the book also removes the suggestion | _Cabdifataax Maxamuud_, _Claude_ |
 | _[2026-11-25]_ | 0.24    | `UC-SHLF-parent-remove-book`, from its design (`design/shlf.md`): the open issues cite `OI-71` (notice wording) and `OI-72` (recommended again), and a new one notes that "Removed by" is shown to no parent; from the review of #121, 5a now separates a failed save (the Parent is told nothing was saved) from one the system cannot confirm (the removal may have been saved, so the Parent checks the shelf before retrying), and new extension 5d refuses the removal, changing nothing, when the family's consent is not confirmed or has been revoked | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-25]_ | 0.25    | `UC-REC-kid-review`, from its design (`design/rec.md`): step 2 shows each book's title and author, with a cover once covers exist (`OI-65`); 4a covers "Yes" and "Maybe later" for a book already on the shelf, which is neither added again nor moved, and the reaction is still recorded; 7a separates a save that saved nothing from one the system cannot confirm (check the shelf or try again; a retry finds the book already answered); the open issues cite `OI-73` (whether the parent sees decline reasons outside review and export) and `OI-2` (a declined book can be recommended again). | _McKenzie Mitchell-Richardson_, _Claude_ |
+| _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating). Numbered v0.28 because open #150 and #155 claim v0.26 and v0.27 | _McKenzie Mitchell-Richardson_, _Claude_ |
 
 ---
 
@@ -1478,7 +1479,7 @@ A failed save changes nothing, so the entry is never left in two categories or i
 
 - 1a. The book is no longer on the shelf. The system tells the child the book has already been removed and returns them to the shelf.
 - 3a. The child cancels. The system makes no change.
-- 5a. Saving fails. The system shows an error and keeps the shelf entry; removal is all-or-nothing.
+- 5a. Saving fails. Removal is all-or-nothing. When the system knows nothing was saved, it tells the child the book is still on their shelf, keeps the shelf entry, and the child may try again. When the system cannot confirm whether the save completed, it tells the child to look at their shelf. If the removal was saved, the book is gone from the shelf, and trying again finds it already removed (1a).
 
 **Priority:** Medium — the child can usually leave a book on the shelf without harm, so this is not a blocking flow.\
 **Frequency of Use:** Occasional, about once a month per active child (estimate).\
@@ -1496,10 +1497,10 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 **Related Use Cases:** `UC-SHLF-kid-view-shelf` (invokes this use case from a shelf entry); `UC-SHLF-parent-remove-book` (the parent's counterpart, which does notify the child)\
 **Assumptions:** A child-removed book is not put back into the recommendation list automatically; a later recommendation is a new request under `UC-REC-recommend-quiz-rules`.\
 **Open Issues:**
-- No source confirms that a child may remove their own shelf entries (see Description).
+- No source confirms that a child may remove their own shelf entries (see Description, `OI-82`).
 - A rating whose shelf entry has been removed is not shown on the shelf. The parent view does not show it either (`UC-SHLF-parent-view-shelf` Assumptions, team proposal), and the recommender still uses it. Whether the parent should be able to see it is not specified (`OI-41`).
-- Whether the parent should see that the child removed a book is not specified.
-- Whether a removed book can be recommended again is not specified (also open for `UC-SHLF-parent-remove-book`).
+- Whether the parent should see that the child removed a book is not specified. Team proposal: no notice and nothing a parent reads; the parent's shelf view simply no longer shows the book (`OI-83`).
+- Whether a removed book can be recommended again is not specified (also open for `UC-SHLF-parent-remove-book`). Team proposal: yes, a removal writes no exclusion (`OI-72`).
 
 ---
 

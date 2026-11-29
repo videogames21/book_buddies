@@ -4,6 +4,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { insertChild } from "../../../../../../tests/fixtures/children";
 import { insertConsentedMainParent } from "../../../../../../tests/fixtures/family";
 import { insertBook } from "../../../../../../tests/fixtures/catalog";
+import { insertBatch } from "../../../../../../tests/fixtures/batches";
+import { insertReaction } from "../../../../../../tests/fixtures/reactions";
 import { insertRating } from "../../../../../../tests/fixtures/shelf";
 import { resetDatabase } from "../../../../../../tests/integration/db";
 import { insertParentNote } from "@/server/accounts-family/parent-notes";
@@ -73,6 +75,17 @@ it("reviews and exports only projected data with committed audits, even after co
   });
   const book = await insertBook("blocked");
   await insertRating(childId, book, "likedIt");
+  const batchId = await insertBatch({ childId, bookIds: [book] });
+  const reactedAt = new Date("2026-11-26T12:00:00Z");
+  const reactionId = await insertReaction({
+    childId,
+    bookId: book,
+    reaction: "notForMe",
+    declineReason: "tooHard",
+    batchIds: [batchId],
+    reactedAt,
+  });
+  await insertReaction({ childId: sibling, bookId: book, reaction: "yes" });
   await withTransaction((tx) =>
     insertParentNote(tx, sibling, "Sibling secret", "none"),
   );
@@ -96,6 +109,17 @@ it("reviews and exports only projected data with committed audits, even after co
     throw new Error("Expected review and export to succeed");
   const snapshot = JSON.parse(exported.data) as ChildDataSnapshot;
   expect(snapshot.categories).toHaveLength(12);
+  expect(
+    snapshot.categories.find(({ key }) => key === "recommendations")?.records,
+  ).toEqual([
+    expect.objectContaining({ bookIds: [book], source: "rules" }),
+    {
+      bookId: book,
+      reaction: "notForMe",
+      declineReason: "tooHard",
+      reactedAt: reactedAt.toISOString(),
+    },
+  ]);
   expect(snapshot.categories).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
@@ -119,6 +143,8 @@ it("reviews and exports only projected data with committed audits, even after co
     "child-secret-hash",
     "Sibling sentinel",
     "Sibling secret",
+    batchId,
+    reactionId,
     "confirmationTokenHash",
   ]) {
     expect(exported.data).not.toContain(excluded);

@@ -11,6 +11,7 @@ import { logUnexpectedError } from "@/server/lib/log";
 import { readChildNoticesForParent } from "@/server/notification/child-notices";
 import { readBatchesForParent } from "@/server/recommendation/batches";
 import { readReadingProfileForParent } from "@/server/recommendation/child-reading-profile";
+import { listReactionsForExport } from "@/server/recommendation/reactions";
 import { readShelfForParentData } from "@/server/shelf/shelf-collections";
 import type { ChildDataSnapshot } from "@/shared/accounts-family/child-data";
 import { readReportsForParent } from "./child-report-data";
@@ -62,6 +63,7 @@ export async function readChildData(
           childId,
           tx,
         );
+        const reactions = await listReactionsForExport(familyId, childId, tx);
         const shelf = await readShelfForParentData(familyId, childId, tx);
         const usage = await readChildUsageForParent(familyId, childId, tx);
         const reports = await readReportsForParent(familyId, childId, tx);
@@ -110,8 +112,9 @@ export async function readChildData(
             {
               key: "recommendations",
               label: "Recommendations and reactions",
-              purpose: "Keeps track of the books recommended to this child.",
-              records: recommendations,
+              purpose:
+                "Keeps track of the books recommended to this child and how they responded.",
+              records: [...recommendations, ...reactions],
             },
             {
               key: "shelf",

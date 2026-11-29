@@ -1759,7 +1759,7 @@ _[Designing an area against real code is when the architecture's guesses meet re
 
 - §5.2 Accounts & Family: the parent note and its flag no longer say "proposed owner; confirm in the design-of-record". Accounts & Family owns the note's text and state, Safety Flagging owns the flag record. Edited in `architectural-design.md` in this pull request.
 - Revision history: a v0.10 row records that `design/par.md` has had its pass and drops the real name; the "Changes needed in other documents" line that said it still needed one is removed.
-- §8.2.8 already lists this transaction and needs no edit. It still says the note's transaction includes "alert"; that wording is left for the team (see Open questions, "No admin alert").
+- §8.2.8 already lists this transaction and needs no edit. Its "alert" wording was removed by #155 (see Open questions, "No admin alert").
 
 For `UC-PAR-onboarding`, edited in `architectural-design.md` in this pull request:
 

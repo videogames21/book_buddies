@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { RecommendationListItem } from "@/server/recommendation/reactions";
@@ -13,8 +12,9 @@ import {
   type Reaction,
 } from "@/shared/recommendation/reactions";
 import styles from "../child.module.css";
-import { CHILD_QUIZ_PATH, CHILD_SIGN_IN_PATH } from "../paths";
+import { CHILD_SIGN_IN_PATH } from "../paths";
 import { reactToRecommendation } from "./actions";
+import { StartRecommendationQuizButton } from "./quiz/start-button";
 import list from "./recommendations.module.css";
 
 const EMPTY = "No new picks right now. You can ask again.";
@@ -30,12 +30,15 @@ const MAY_HAVE_SAVED =
  * When a card leaves, keyboard focus moves to the next card's first button, or with no
  * next card to the status line when it has something to say, then to the empty
  * message, then to the card before. Opening the reasons focuses the first reason, and
- * Back focuses that card's Not for me again.
+ * Back focuses that card's Not for me again. The empty list offers the quiz only when
+ * the child home does (quizAvailable, read on the server).
  */
 export function RecommendationList({
   items,
+  quizAvailable,
 }: {
   items: RecommendationListItem[];
+  quizAvailable: boolean;
 }) {
   const router = useRouter();
   const inFlight = useRef(false);
@@ -185,13 +188,7 @@ export function RecommendationList({
           <p ref={emptyRef} tabIndex={-1}>
             {EMPTY}
           </p>
-          <Link
-            className={styles.primary}
-            href={CHILD_QUIZ_PATH}
-            prefetch={false}
-          >
-            Get recommendations
-          </Link>
+          {quizAvailable && <StartRecommendationQuizButton />}
         </>
       ) : (
         <ul className={list.list} ref={listRef}>

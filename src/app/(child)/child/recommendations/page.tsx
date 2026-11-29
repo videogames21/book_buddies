@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireChild } from "@/server/identity-access/sessions";
+import { isRulesQuizAvailable } from "@/server/recommendation/quiz-submission";
 import { getRecommendationListForChild } from "@/server/recommendation/reactions";
 import styles from "../child.module.css";
 import { CHILD_HOME_PATH, CHILD_SIGN_IN_PATH } from "../paths";
@@ -24,7 +25,10 @@ export default async function ChildRecommendationsPage() {
   return (
     <main className={styles.page}>
       <h1>My recommendations</h1>
-      <RecommendationList items={items} />
+      <RecommendationList
+        items={items}
+        quizAvailable={isRulesQuizAvailable()}
+      />
       <Link
         className={styles.secondary}
         href={CHILD_HOME_PATH}

@@ -139,8 +139,8 @@ test("main: the child opens My recommendations from home, answers each book, see
 
   await expect(page.getByText(EMPTY)).toBeFocused();
   await expect(
-    page.getByRole("link", { name: "Get recommendations" }),
-  ).toHaveAttribute("href", "/child/recommendations/quiz");
+    page.getByRole("button", { name: "Get recommendations" }),
+  ).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText(/\d/);
   expect(await reactionsOf(childId)).toEqual([
     { bookId: bookIds[0], reaction: "yes" },
@@ -158,7 +158,7 @@ test("main: the child opens My recommendations from home, answers each book, see
   await expect(page.getByRole("main")).not.toContainText("Pebble Road");
 });
 
-test("2, empty: a batch the parent emptied shows the one empty message, a link to the quiz, and no count", async ({
+test("2, empty: a batch the parent emptied shows the one empty message, the quiz button (the e2e server has the quiz available, as on the child home), and no count", async ({
   page,
   context,
 }) => {
@@ -166,8 +166,8 @@ test("2, empty: a batch the parent emptied shows the one empty message, a link t
   await openList(page);
   await expect(page.getByText(EMPTY)).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Get recommendations" }),
-  ).toHaveAttribute("href", "/child/recommendations/quiz");
+    page.getByRole("button", { name: "Get recommendations" }),
+  ).toBeVisible();
   await expect(page.getByRole("listitem")).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(/\d/);
 });

@@ -35,6 +35,15 @@ vi.mock("@/server/lib/config", async (importOriginal) => ({
   areParentSuggestionsEnabled: () => true,
 }));
 
+// The quiz gate the child home reads (design/rec.md, kid-review Components).
+const quiz = vi.hoisted(() => ({ available: false }));
+vi.mock("@/server/recommendation/quiz-submission", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/server/recommendation/quiz-submission")
+  >()),
+  isRulesQuizAvailable: () => quiz.available,
+}));
+
 const { default: ChildRecommendationsPage } = await import("./page");
 const { auth } = await import("@/server/identity-access/auth");
 const { sessionCookie } =
@@ -75,6 +84,7 @@ beforeEach(async () => {
   await resetDatabase();
   jar.clear();
   mockedAuth.mockReset();
+  quiz.available = false;
 });
 
 describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
@@ -132,7 +142,8 @@ describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
     expect(textOf(html).join(" ")).not.toMatch(/\d/);
   });
 
-  it("2, empty: a batch the parent emptied shows the one empty message and a link to the quiz, and no count", async () => {
+  /** A child whose one batch the parent emptied. */
+  async function emptiedBatch() {
     const { childId } = await signedInChild();
     await insertBatch({
       childId,
@@ -140,6 +151,11 @@ describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
       status: "empty",
       releasedAt: new Date("2026-11-25T12:00:00Z"),
     });
+  }
+
+  it("2, empty: a batch the parent emptied shows the one empty message and, with the quiz available, its Get recommendations button, and no count", async () => {
+    await emptiedBatch();
+    quiz.available = true;
 
     const html = renderToStaticMarkup(await ChildRecommendationsPage());
 
@@ -149,7 +165,21 @@ describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
       "Get recommendations",
       "Back home",
     ]);
-    expect(html).toContain('href="/child/recommendations/quiz"');
+    expect(html).toMatch(/<button[^>]*>Get recommendations<\/button>/);
+    expect(html).not.toContain('href="/child/recommendations/quiz"');
+  });
+
+  it("2, empty: with the quiz unavailable, the empty message stays and no quiz entry is shown, like the child home", async () => {
+    await emptiedBatch();
+
+    const html = renderToStaticMarkup(await ChildRecommendationsPage());
+
+    expect(textOf(html)).toEqual([
+      "My recommendations",
+      "No new picks right now. You can ask again.",
+      "Back home",
+    ]);
+    expect(html).not.toContain("Get recommendations");
   });
 
   it("a failed read throws to the retry screen, with no partial list", async () => {

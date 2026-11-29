@@ -16,7 +16,7 @@
 
 > **Revised for:** `UC-SHLF-parent-remove-book`, 2026-11-24, against `main` at `8aadd95`. No Shelf, Notification or book-report code exists yet; `appendAudit` is in [`audit-log.ts`](../src/server/audit/audit-log.ts) from #108.
 
-**Status of this draft.** The parent's shelf view was revised from PR #42 after it was reviewed against the 2026-10-28 client answers: children no longer enter free text, so reflections, flagging of reflections and the 24-hour deletion window are gone. The child's shelf and child sign-in were added and revised through two rounds of review on PR #106. The questions test (design process step 3) was run on the first version of the child's half and still needs a re-run on the current design. Parent removal (`UC-SHLF-parent-remove-book`) was added on 2026-11-24. It covers `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, child sign-in and `UC-SHLF-parent-remove-book`; the other SHLF use cases are appended as each is designed. The child's rating flow (`UC-SHLF-kid-rate-book`, #79) was added on 2026-11-26 and revised after the reviews on PR #133; its questions test (design process Phase 4) was re-run in a fresh session on the revised design; the results are in the pull request description.
+**Status of this draft.** The parent's shelf view was revised from PR #42 after it was reviewed against the 2026-10-28 client answers: children no longer enter free text, so reflections, flagging of reflections and the 24-hour deletion window are gone. The child's shelf and child sign-in were added and revised through two rounds of review on PR #106. The questions test (design process step 3) was run on the first version of the child's half and still needs a re-run on the current design. Parent removal (`UC-SHLF-parent-remove-book`) was added on 2026-11-24. It covers `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, child sign-in and `UC-SHLF-parent-remove-book`; the other SHLF use cases are appended as each is designed. The child's rating flow (`UC-SHLF-kid-rate-book`, #79) was added on 2026-11-26 and revised after the reviews on PR #133; its questions test (design process Phase 4) was re-run in a fresh session on the revised design; the results are in the pull request description. The child move design (PR #150) was revised to align with the parent finish design (#155). Its questions-test results are in the pull request description.
 
 ---
 
@@ -160,8 +160,8 @@ Added for `UC-SHLF-parent-remove-book` (all new unless marked reused):
 
 | File | Responsibility |
 | --- | --- |
-| `src/app/(child)/child/shelf/[bookId]/move/page.tsx`, `actions.ts`, `move-form.tsx`, `schema.ts` | Replace the placeholder with four labeled choices. Recheck the child session on submit, validate the category, and use a second form for explicit retraction. Cancel is a link to the shelf. |
-| `src/server/shelf/move-book.ts`, `shelf-entries.ts`, `shelf-collections.ts` | Update the acting child's existing entry. Derive waiting from Finished plus the absence of a confirmation. Store the source category for an unconfirmed finish. |
+| `src/app/(child)/child/shelf/[bookId]/move/page.tsx`, `actions.ts`, `move-form.tsx`, `schema.ts` | The page calls `getMovableBook` and shows four labeled choices. The `moveBook` action calls `requireChild()` before validation and delegates to `moveShelfBook`. The form asks for explicit retraction when required. Cancel links back to the shelf. |
+| `src/server/shelf/move-book.ts` and `shelf-collections.ts` | `getMovableBook(childSession, bookId)` checks consent, then reads the child's own entry and active title. `moveShelfBook(childSession, input)` owns the transaction and updates that entry. Both take the child ID from the session. Extend the shelf entry validator and type for `previousCategory` and `writeVersion`. |
 | `src/server/catalog/books.ts` | Reuse `getBooksForShelf` for the page and allow the active-ID read to take an optional transaction. |
 | Existing shelf views | Encode the book ID with `encodeURIComponent` when building the Move link. Show the new category after the save and derive the existing parent finish prompt. The Rate action follows #133 and `OI-75`. |
 
@@ -498,12 +498,13 @@ sequenceDiagram
   Page->>Shelf: Read the child's entry
   Page-->>Child: Show four categories
   Child->>Action: Submit a category
-  Action->>Shelf: Recheck eligibility and save
+  Action->>Shelf: Check the current entry
   opt Leaving Finished with an unconfirmed finish
-    Shelf-->>Page: Ask to retract
+    Shelf-->>Page: Return retraction-required without saving
     Child->>Action: Confirm retraction
-    Action->>Shelf: Recheck and save
+    Action->>Shelf: Recheck the current entry
   end
+  Shelf->>Shelf: Save the category if changed
   Shelf-->>Page: Return the result
   Page-->>Child: Return to the shelf on success
 ```
@@ -670,10 +671,15 @@ This use case reads: its rows are pages and the server function behind them (8.2
 | Page `/child/shelf` (UC-SHLF-kid-view-shelf) | A signed-in child; the child is the session's, never a parameter | None | The four categories in fixed order, entries most recently moved first. Per entry: `bookId`, `title`, `author`, `seriesName` (or none), `category`, `confirmed`, `rating` (one of four words, or none) and `actions`: `move` and `remove`, plus `rate` only when the entry is confirmed and in Finished (`OI-75`); an entry awaiting confirmation (3c) has `move` and `remove`, and either one cancels the parent's pending request. Plus `notices` (kind and, for a removal, the title) and a `showFindBookMessage` flag | 2a: all four categories still show, with the flag set, not an error. 2b: the `error.tsx` retry screen, no shelf content. 3a: an empty category has its heading and nothing else. 3c: a Finished entry that is not confirmed has `confirmed` false and no `rate`. 3d, 3f: a notice shows on every load until the child taps OK, then never. 3b: a blocked book is absent. 5a: `rate` is not in `actions` for an unconfirmed entry or one outside Finished. No session: redirect to `/child/sign-in`. A parent or admin session: `404` |
 | `getShelfForChild(childId)` in Shelf | Only the page above | The child ID from the session | One complete view | Throws on any failed read (2b); marks nothing |
 | `dismissChildNotice(noticeId)` in `src/app/(child)/child/shelf/actions.ts` | A signed-in child; the child is the session's | `noticeId` (zod: a notice ID) | `{ ok: true }`, also when the notice was already seen | `NOT_SIGNED_IN`: the session ended, the notice stays. `NOT_A_CHILD`: a parent or admin session. `INVALID_NOTICE`: not a notice ID. `DISMISS_FAILED`: an unexpected failure, and the notice stays. A notice that is not the child's changes nothing and returns `{ ok: true }`, so the response does not show whether it exists |
+| Page `/child/shelf/{bookId}/move` (UC-SHLF-kid-move-book steps 1–2) | A signed-in child with confirmed family consent | `bookId` in the path. The shelf URL-encodes the exact Catalog ID as one segment and the page validates the decoded route parameter. | The active book's title and the four categories, with the current one marked | No session: redirect to `/child/sign-in`. Wrong role: `404`. Missing or invalid ID, a missing own entry or an inactive book: the same unavailable message and **Back to shelf** link (2a). Missing or revoked consent: show the existing child consent refusal. |
+| Server action `moveBook` (steps 3–6) | A signed-in child with confirmed family consent. Child ID comes from the session. | Strict input: exact `bookId` string of 1–100 characters, `category` from `SHELF_CATEGORIES`, optional boolean `retractConfirmed` | `ActionResult`: `moved` or `unchanged` with derived awaiting state and return to shelf, or `retraction-required` without a write (3c) | Session errors from `requireChild()`. `CHILD_NOT_FOUND` after mid-save deletion, `CONSENT_NOT_CONFIRMED` on failed consent, `INVALID_INPUT` or `INVALID_CATEGORY` (4a), `BOOK_NOT_FOUND` or `NOT_ON_SHELF` (2a). `SAVE_FAILED` with a safe error ID means no move was saved. `OUTCOME_UNKNOWN` with a safe error ID means the child checks the shelf before retrying (5a). |
+| `getMovableBook(childSession, bookId)` and `moveShelfBook(childSession, input)` in Shelf | Only the move page and action | Child session, book ID, and on write the destination and retraction choice | Page data or the action outcome above | The same consent, ownership, eligibility and transaction errors as above. |
 
 **Never in the payload:** age, grade, reading level, the real name (none is held), any count or total, any date, `childId`, the confirming parent, the parent's note, a book's tags (8.2.11, `BR-kid-no-metrics`). `showFindBookMessage` is a flag, not a count.
 
 **Links this view renders** (paths are this design's proposal; each use case's design adopts them or changes this table in its own pull request, and each page re-checks the child and the book itself): `move` to `/child/shelf/{bookId}/move` (`UC-SHLF-kid-move-book`), `remove` to `/child/shelf/{bookId}/remove` (`UC-SHLF-kid-remove-book`), `rate` to `/child/shelf/{bookId}/rate` (`UC-SHLF-kid-rate-book`), and "My Dashboard" to `/child/dashboard` (`UC-SHLF-kid-dashboard`). Until those pages are built, the links open placeholder pages (What the build changed).
+
+For 3c, the first submission writes nothing and asks, “Your parent hasn't confirmed this yet. Do you want to retract your completion?” **Retract completion** resubmits the same target with `retractConfirmed: true`. **Cancel** leaves the book in Finished.
 
 ### UC-SHLF-parent-remove-book
 
@@ -683,24 +689,6 @@ This use case reads: its rows are pages and the server function behind them (8.2
 | Server action `removeBookFromShelf` (steps 4–6) | A signed-in Main or Sub Parent; the family comes from the session | `childId`, `bookId`, `confirmed` | `{ ok: true }` and nothing else | `NOT_CONFIRMED` when `confirmed` is not `true`. `INVALID_INPUT` when an ID is missing or not a string. `CHILD_NOT_FOUND` for a child outside the session's family, an unknown child, or one deleted during the save, with the same answer for all three. 5d: `CONSENT_NOT_CONFIRMED` when the family's consent is not confirmed or has been revoked, including by a revocation that commits during the save, nothing written. 3b: `ALREADY_OFF_SHELF`, nothing written. 5a: `SAVE_FAILED` with an error ID when the transaction did not commit, nothing written, or `OUTCOME_UNKNOWN` with an error ID when the commit's result is unknown: the removal may have been saved, and the parent is told to check the shelf before trying again. 5b and 5c are not errors. Not a parent: refused (§8.1). |
 
 No response says which parent removed a book or why. The child's notice holds the book ID only (§8.2.11). It is the same `book-removed` notice the child's shelf already reads, so `UC-SHLF-kid-view-shelf` needs no change.
-
-### UC-SHLF-kid-move-book
-
-| Entry point | Request and response |
-| --- | --- |
-| `GET /child/shelf/[bookId]/move` | Child session, confirmed family consent, active Catalog book and own shelf entry. Encode the book ID as one path segment in shelf links, then decode and validate it on the page. Show the title and current category with all four choices. A missing entry or unavailable book, including a blocked book whose entry remains, shows the same unavailable message and **Back to shelf** link. |
-| `moveBook(childSession, input)` | The action calls `requireChild()` before parsing. Strict input is `bookId` (the exact Catalog ID, a string of 1–100 characters as in #147), `category` (one of `SHELF_CATEGORIES`) and optional `retractConfirmed` (boolean). Returns `ActionResult`: `moved` or `unchanged` with derived awaiting state, or `retraction-required`. The shelf displays fixed status messages. |
-
-| Refusal | Outcome |
-| --- | --- |
-| No session or wrong role | Existing `requireChild()` errors. |
-| Child disappears after the session check | `CHILD_NOT_FOUND`, as in #133. |
-| Consent missing or revoked | `CONSENT_NOT_CONFIRMED`. |
-| Invalid input or category | `INVALID_INPUT` or `INVALID_CATEGORY`. |
-| Book missing or inactive, or own shelf entry missing | `BOOK_NOT_FOUND` or `NOT_ON_SHELF` (2a). |
-| Known failure or unknown commit | `SAVE_FAILED` says the move was not saved. An error labelled `UnknownTransactionCommitResult` after the driver's retries returns `OUTCOME_UNKNOWN`, with no automatic retry, and asks the child to check their shelf before retrying (5a). Both use a safe error ID. |
-
-For 3c, the first submission writes nothing and asks, “Your parent hasn't confirmed this yet. Do you want to retract your completion?” **Retract completion** resubmits the same target with `retractConfirmed: true`. **Cancel** leaves the book in Finished.
 
 ### Supporting flows (`OI-46`): child sign-in and sign-out
 
@@ -777,19 +765,15 @@ Errors use the §8.2.1 shape. Messages are short and written for a child, and sa
 
 ### UC-SHLF-kid-move-book
 
-| Choice | Result |
-| --- | --- |
-| Same category (3a) or Cancel (3b) | No entry, confirmation, rating, notice or lock writes; `movedAt` and `previousCategory` stay unchanged. |
-| Move between ordinary categories | Update the category and `movedAt`. Clear `previousCategory`. |
-| Move an unconfirmed book into Finished (6) | Record the source category and set Finished. Show waiting text on the grayed-out entry. The parent shelf shows **Confirm finished** on its next read. |
-| Move out of pending Finished (3c) | Require explicit retraction, then change the category and clear `previousCategory`. The parent's prompt disappears on the next read. The parent finish action must re-check that the entry is still awaiting confirmation. |
-| Move a confirmed book (3d, 6a) | Clear `previousCategory`; keep the confirmation, icon and stored rating in all categories. Offer **Rate** in Finished only, following the proposal in #133 (`OI-75`). |
+**A move conditionally updates the entry the transaction read.** Check family consent before accessing the shelf. In `withTransaction`, read active status, the child's entry and the confirmation, then return any no-op or retraction prompt before taking write locks. To save, call `lockChildForWrite`, `getFamilyIdForChild` and `lockConsentForWrite` on the transaction. Match the entry ID, child ID, book ID and observed category. Set `movedAt` using `now()` and increment the entry's `writeVersion` once in that same update, including on moves into or out of Finished. A same-category request or cancel leaves the timestamp, source category and versions unchanged. Rejected: checking eligibility on a read alone. A real entry write serializes the move with a rating, a parent decision or a removal, and a retry re-reads current state.
 
-Check family consent before reading shelf data. In `withTransaction`, read the active book, the acting child's entry and its confirmation. Return no-ops and retraction prompts before taking write locks. For a save, take `lockChildForWrite`, resolve the family in the transaction and take `lockConsentForWrite`. Update by entry ID, child ID, book ID and observed category using `now()`, and increment that entry's `writeVersion` by 1 in the same update. This makes a move conflict with a rating that checked the Finished entry, so the transaction retry re-checks the new category and refuses the rating. Same-category no-ops and retraction prompts do not increment it. Retries re-read state, and a refusal aborts the transaction.
+**An unconfirmed move into Finished remembers the source category.** Set `previousCategory` from the entry the transaction read. Awaiting confirmation is derived from Finished and the absence of a confirmation. The child sees the grayed-out entry and the parent sees the existing confirmation prompt on the next read. Clear the source on every other move. A confirmed book keeps its confirmation, icon and stored rating in all categories, with **Rate** offered in Finished only under the proposal in `OI-75`. Rejected: always restoring Reading Now on a decline, which loses the child's actual starting category.
 
-OI-58 requires a Catalog write lock for writes that put a new book in front of a child; moving an existing shelf entry does not, so this design takes none. The transaction freshly reads active status and conditionally updates the same shelf entry that `UC-ADM-block-content` deletes in its transaction. Those writes conflict, and the callback retry re-reads active status: block-first returns `BOOK_NOT_FOUND`, while a move committed first is removed by the later block. If the book returns to draft after the active read, the next shelf read hides it. The pending finish prompt is derived on read, and ordinary moves create no parent notice.
+**Leaving an unconfirmed Finished entry needs explicit retraction.** Ask first and perform no writes. Only resubmitting with the child's confirmation can retract it. If a parent has already confirmed it when the child resubmits, the ordinary confirmed-book move applies and preserves that confirmation. If the child cancels, the entry and parent prompt stay. Rejected: moving straight out, which could cancel a parent's pending request without the child realizing.
 
-Parent removal shares the child lock and also writes the shelf entry. Removal-first returns `NOT_ON_SHELF`; move-first may succeed before removal deletes the entry, leaving no prompt and exactly removal's normal `book-removed` notice. A final unknown commit is never reported as a certain failure: the child checks the shelf, and a same-target retry is a no-op if the move committed or performs the move once if it did not.
+**A move takes no Catalog write lock.** `OI-58` uses `lockActiveBookForWrite` when a write puts a new book in front of the child. A move updates a shelf entry the block transaction deletes. Block-first returns `BOOK_NOT_FOUND` after the retry reads Catalog. Move-first can succeed before the block removes the entry. A later return to draft is hidden on the next shelf read. Rejected: taking the Catalog write lock on ordinary moves, which would serialize children moving the same existing book across shelves without adding block protection.
+
+**Refusals and retries preserve shelf state.** A refusal aborts the transaction. Parent removal shares the child lock: removal-first returns `NOT_ON_SHELF`, and move-first can succeed before removal deletes the entry and sends its single normal notice. For an unknown commit, return `OUTCOME_UNKNOWN` and ask the child to check the shelf. A same-target retry while the entry is still in that category is a no-op. Rejected: automatically retrying an unconfirmed outcome after returning control to the child, since another action could have changed the entry meanwhile.
 
 ### UC-SHLF-parent-remove-book
 
@@ -977,6 +961,12 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 - **Child-facing views:** the child sees their own choice and the thank-you with the nickname, with no score, count, streak or comparison (8.2.11, `BR-kid-no-metrics`).
 - **Child data inventory:** the README's table gains a `ratings` row in this pull request (`COPPA-readme-in-sync`): the child's UUID, the book ID, one of four rating values and the rating time; read by Shelf only, shown to the child and the linked parent; kept when a shelf entry is removed and deleted with the child's records.
 
+### Move a book (`UC-SHLF-kid-move-book`)
+
+- **Session and consent:** reuse `requireChild()`, `getFamilyIdForChild`, `isConsentConfirmed`, `lockChildForWrite` and `lockConsentForWrite` (§8.1 and §8.2.8).
+- **Catalog and time:** reuse `getBooksForShelf` and the active-ID read, with the latter accepting the move's transaction. Set `movedAt` through `now()` (§8.2.2).
+- **Errors and child data:** reuse the shared action result and safe error IDs (§8.2.1, §8.2.7). The view shows only the title, categories and fixed status text. No new notification, history or audit record is written by a move (§8.2.9, §8.2.11).
+
 ## Tests
 
 | Use case, flow | Level | Asserts |
@@ -1055,6 +1045,14 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 | UC-SHLF-kid-view-shelf fresh read | integration | After a parent removal, the next load omits the book; nothing is cached |
 | UC-SHLF-kid-view-shelf authorization | integration | No session redirects to `/child/sign-in`; a parent session and an admin session get `404`; no request can name another child |
 | `/child` home | integration | A signed-in child sees only their nickname and avatar, "My Shelf" and "Sign out"; a parent session gets `404` |
+| UC-SHLF-kid-move-book steps 1–5, 2a, 4a | browser and integration | Show four categories and update ordering. A Catalog ID needing URL encoding works. Empty or overlong IDs, foreign entries and invalid categories write nothing. A blocked book with a remaining entry and a missing entry show the same **Back to shelf** outcome. |
+| UC-SHLF-kid-move-book 3a, 3b | browser and integration | A same-category submit and Cancel preserve timestamp, source category, entry and lock versions, confirmation, rating and notices. A same-target retry preserves the original source. |
+| UC-SHLF-kid-move-book 3c, step 6 | browser and integration | Entering Finished records the source and shows the parent prompt. Retraction requires a second explicit action, then clears the source and withdraws the prompt on the next parent read. |
+| UC-SHLF-kid-move-book 3d, 6a | integration | A move preserves the confirmation and rating in all categories. Offer Rate only on a confirmed Finished entry (`OI-75`). |
+| UC-SHLF-kid-move-book 5a | integration | A known failure preserves the original entry. An unknown commit returns `OUTCOME_UNKNOWN`. Without another change, retry is a no-op after commit and saves once after an abort. |
+| UC-SHLF-kid-move-book session and consent | integration | Missing child returns `CHILD_NOT_FOUND` and revoked consent returns `CONSENT_NOT_CONFIRMED`. A refusal rolls back lock writes. Exercise both orders with child deletion and consent revocation. |
+| UC-SHLF-kid-move-book parent removal and block | integration | Exercise both orders. Removal sends its normal single notice, and neither removal nor block permits recreating the entry or prompt. The move refuses with `BOOK_NOT_FOUND` after block-first. |
+| UC-SHLF-kid-move-book version and rating | integration | Every real move increments `writeVersion` once. At a fixed clock, use the real `moveBook` action to move out of Finished and back. The original entry ID is unchanged, and its version has increased twice. A rating retried after the book moved out of Finished returns `NOT_RATABLE` and writes no rating. The parent stale-form assertion is specified in #155. |
 
 ### UC-SHLF-parent-remove-book
 
@@ -1084,19 +1082,6 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 | 5d, race, removal first | integration | The same fixture started after the removal's consent lock and before its commit: the removal commits (entry gone, one notice, one audit entry), and the revocation, rerun after the conflict, then commits, leaving the family revoked |
 | No exclusion | integration | After a removal, `listExcludedBookIds` for the child does not include the book, and no report is written |
 | Logging | unit | Nothing logged for a failed or refused removal contains the book title, the nickname or the notice text (§8.2.7) |
-
-### UC-SHLF-kid-move-book
-
-| Flow | Test |
-| --- | --- |
-| Steps 1–5, 2a, 4a | Browser and integration. Four labeled choices and updated ordering. A non-UUID ID requiring URL encoding can move. An empty or overlong ID, foreign entry or invalid category writes nothing. A blocked book still on the shelf and a missing entry show the same **Back to shelf** outcome. |
-| 3a, 3b | Browser and integration. Same-category submits and Cancel leave the timestamp, source category, confirmation, rating, notices, entry `writeVersion` and lock versions untouched. Double submit does not overwrite the original source category. |
-| 3c, step 6 | Browser and integration. Finished records the source for `UC-SHLF-par-finish-book` 4b and shows waiting. Retract asks for explicit confirmation, then clears the source on success and withdraws the prompt on parent reload. |
-| 3d, 6a | Integration. A move preserves the confirmation and rating in every category. The Rate action only appears on a confirmed Finished entry (`OI-75`). |
-| 5a | Integration. A known failure leaves the original entry and ordering. A labelled unknown commit returns `OUTCOME_UNKNOWN` without automatic retry: a committed same-target retry is a no-op, while an aborted retry saves once. |
-| Session, consent and deletion races | Integration. A child missing at the shared lock returns `CHILD_NOT_FOUND`; missing or revoked consent returns `CONSENT_NOT_CONFIRMED` and rolls back lock writes. Deletion-first refuses, move-first is subsequently deleted, and consent revocation serializes on the Consent Record. |
-| Parent-removal and block races | Integration. Exercise both orders and assert the removal and block outcomes above, including one normal removal notice, no recreated entry or prompt, and `BOOK_NOT_FOUND` after a block-first retry. |
-| Successful moves and rating race | Integration. Each real move increments `writeVersion` exactly once. A rating that has checked Finished conflicts with a move out of Finished; after the transaction retry it returns `NOT_RATABLE` and writes no rating. |
 
 ### Supporting flows (`OI-46`): child sign-in and sign-out
 
@@ -1153,6 +1138,8 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 **For `UC-SHLF-parent-remove-book`:** None. §8.2.8 already lists "a shelf removal and its notice (`UC-SHLF-parent-remove-book`)" as one transaction, and §8.2.9 already lists parent shelf removals. The `lockChildForWrite` rule is already in §8.2.8, from [`design/par.md`](par.md) (`UC-PAR-delete-kid-account`).
 
 **For `UC-SHLF-kid-rate-book`:** None. §8.2.8's `lockChildForWrite` rule already covers the rating's inserting write, and `lockConsentForWrite` is the pattern `design/par.md` and `design/rec.md` fix. The README's child data inventory gains a `ratings` row (see Reuse & cross-cutting).
+
+**For `UC-SHLF-kid-move-book`:** None. The existing Shelf, Catalog, session and transaction boundaries cover the move.
 
 ## What the build changed
 
@@ -1211,6 +1198,9 @@ One part of the Tests table is not covered: that the keep-alive stops when the p
 
 
 ## Open questions & risks
+
+- **Kid move and parent finish (#150 and #155).** Each saved move increments the same entry's `writeVersion`. The parent finish action must match the entry ID and version loaded by the form and re-check that the entry is still in Finished and awaiting confirmation. An out-and-back move invalidates a stale parent form even when both timestamps are identical.
+- **Legacy pending finishes (team proposal).** `UC-SHLF-par-finish-book` 4b restores Reading Now when an older awaiting entry has no `previousCategory`. The move always records the real source on new unconfirmed finishes.
 
 - **#79 follow-up books (`OI-2`, `OI-32`).** Step 6 is deferred in this build (Key decisions). It needs three answers: how a rating feeds the rules (`OI-2`), whether the follow-ups skip the parent's review (`OI-32`), and where the follow-up books are stored so the child can react to them in `UC-REC-kid-review` (`design/rec.md` says they are not batches). A later design adds the Recommendation call, the consent read after commit and the storage. A thank-you alone does not verify the follow-up flow, so the 6 and 6a tests wait for that design.
 - **#79 wording after a low rating (team, `OI-74`).** Step 6 says "Since you [loved or saved] [book]", which does not fit "It was okay" or "Not for me". The team proposes the follow-up only after "Loved it" and "Liked it" once step 6 is built, and the plain thank-you after the other two. Proposed edit to step 6, for the use-case owner.

@@ -1143,6 +1143,8 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 
 ## What the build changed
 
+**Built for `UC-SHLF-kid-move-book` (#77):** The move page replaces its placeholder, and the Shelf transaction saves `previousCategory` and increments `writeVersion` with each actual move. The parent's shelf reads the awaiting state from the entry. The parent home prompt and stale-form rejection belong to `UC-SHLF-par-finish-book`; that use case still needs an implementation.
+
 Built as `UC-SHLF-parent-view-shelf` and checked against this design. Deliberate departures:
 
 - **Title and author instead of cover and title**, because no document defines a book cover (`OI-65`).

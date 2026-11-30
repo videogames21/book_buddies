@@ -145,7 +145,7 @@ export async function recordRating(
       }
       // No lockActiveBookForWrite: a rating shows the child nothing new (design/shlf.md,
       // "The save checks that the book is active, as the page does").
-      if ((await findActiveBookIds([bookId])).length === 0) {
+      if ((await findActiveBookIds([bookId], tx)).length === 0) {
         throw new RatingRefused("NOT_RATABLE");
       }
 

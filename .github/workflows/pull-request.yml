@@ -90,12 +90,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      # Each shard starts a fresh MongoDB replica set. The full suite can outlast
-      # a single test database on the hosted runner.
-      - name: Test (shard 1 of 2)
-        run: npm test -- --shard=1/2
-      - name: Test (shard 2 of 2)
-        run: npm test -- --shard=2/2
+      - name: Test
+        run: npm test
 
   e2e:
     runs-on: ubuntu-latest

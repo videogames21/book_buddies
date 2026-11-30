@@ -95,10 +95,13 @@ test("main: from the shelf, confirm the removal; Remove is disabled while pendin
   await expect(page.getByRole("button", { name: "Removing…" })).toBeDisabled();
   release();
 
-  // Step 6.
+  // Step 6. The Remove button is gone, so focus moves to the new heading.
   await expect(
     page.getByRole("heading", { name: "Book removed" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Book removed" }),
+  ).toBeFocused();
   expect(await noticesFor(bookId)).toBe(1);
 
   await page.getByRole("link", { name: "Back to Starfish’s shelf" }).click();
@@ -152,4 +155,24 @@ test("3b: the remove page of a book already off the shelf says so, with no form"
   await expect(
     page.getByRole("link", { name: "Back to Starfish’s shelf" }),
   ).toBeVisible();
+});
+
+test("focus: when the form stops, focus moves to the stopped screen's heading", async ({
+  page,
+  context,
+}) => {
+  const title = "Focus Remove E2E";
+  const { childId } = await familyWithBook(context, title);
+  await openRemove(page, childId, title);
+
+  // A lost answer rejects the action call, so the form stops at "Check the shelf".
+  await page.route("**/remove", async (route) => {
+    if (route.request().method() === "POST") await route.abort();
+    else await route.continue();
+  });
+  await page.getByRole("button", { name: "Remove" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Check the shelf" }),
+  ).toBeFocused();
 });

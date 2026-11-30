@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { removeBookFromShelf } from "./actions";
 import {
   INITIAL_REMOVE_STATE,
@@ -31,6 +31,8 @@ function ErrorLine({ error }: { error: ShownError | null }) {
 /**
  * UC-SHLF-parent-remove-book steps 3 to 6. Renders the steps of `remove-state.ts` and
  * holds no rule of its own. "Cancel" is a link back to the shelf with no request (3a).
+ * When the form gives way to "Book removed" or a stopped screen, the Remove button the
+ * parent pressed is gone, so focus moves to the new screen's heading.
  */
 export function RemoveConfirm({
   childId,
@@ -47,6 +49,12 @@ export function RemoveConfirm({
 }) {
   const [state, dispatch] = useReducer(nextRemoveState, INITIAL_REMOVE_STATE);
   const inFlight = useRef(false);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (state.step === "removed" || state.step === "stopped") {
+      resultHeading.current?.focus();
+    }
+  }, [state.step]);
   const back = <Link href={backPath}>Back to {nickname}’s shelf</Link>;
 
   async function remove() {
@@ -84,7 +92,9 @@ export function RemoveConfirm({
   if (state.step === "removed") {
     return (
       <section className={styles.panel} aria-live="polite">
-        <h1>Book removed</h1>
+        <h1 ref={resultHeading} tabIndex={-1}>
+          Book removed
+        </h1>
         <p>
           {title} was removed from {nickname}’s shelf. {nickname} will be told.
         </p>
@@ -96,7 +106,9 @@ export function RemoveConfirm({
   if (state.step === "stopped") {
     return (
       <section className={styles.panel}>
-        <h1>{STOP_HEADINGS[state.reason]}</h1>
+        <h1 ref={resultHeading} tabIndex={-1}>
+          {STOP_HEADINGS[state.reason]}
+        </h1>
         <ErrorLine error={state.error} />
         {back}
       </section>

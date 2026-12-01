@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.28
+**Version:** 0.29
 
 ---
 
@@ -49,6 +49,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-27]_ | 0.26 | `UC-SHLF-kid-move-book`, from its design (`design/shlf.md`): main step 6's in-app parent finish prompt is the only exception to the closing no-notice sentence; ordinary moves and already-confirmed books remain parent-silent, and the prompt is the existing `UC-SHLF-par-finish-book` flow rather than an additional notification. Extension 6a applies the proposed Finished-only rating rule (`OI-75`). Extension 5a distinguishes a failed save from an unconfirmed save. | _Pradeep1029_, _Claude_ |
 | _[2026-11-27]_ | 0.27    | `UC-SHLF-par-finish-book`, from its design (`design/shlf.md`): the flag record is the admin's alert, as `design/par.md` decided for `UC-PAR-create-kid-account`, so the Secondary Actors, step 8, POST-5, POST-6, 8a, 8b and the Associated Information no longer speak of a separate alert, and 8b has nothing to retry; 3a shows the book as it now is, since a "not finished yet" leaves no record of who decided, and 1a and 3a say the book isn't waiting for a decision any more where the system cannot tell a child's move from the other parent's "not finished yet" (review of #155); 8a says what the parent sees when the save's outcome is unknown; from the review of #155, 8d refuses every save after consent is revoked, 4c says clearing deletes the note and a blocked book's note cannot be edited, the data table says an earlier note is deleted unless flagged, POST-4 says the recommender does not use finish notes yet (`OI-76`), the open issues cite `OI-76` to `OI-79`, and `UC-ADM-flag-review` no longer speaks of a separate alert (team decision 2026-11-27); 3a says the book's finish was already confirmed, naming no parent, since the same parent in another window can confirm too; 1a refuses a book blocked or set back to draft. Numbered v0.27 because open #150 claims v0.26; whichever merges later renumbers on rebase. | _Ethan Paredez_, _Claude_ |
 | _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; from the review of #161, new extension 5b refuses the removal when consent is not confirmed or is revoked (the same message if the child's account was deleted), 1a shows a message with a "Back to my shelf" button, new extension 1b offers a book the Catalog no longer returns as "this book", and the trigger, step 2 and the open issues cite `OI-84` (the child-facing wording); the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating), and `OI-72` now covers a child's removal as well as a parent's. | _McKenzie Mitchell-Richardson_, _Claude_ |
+| _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
 
 ---
 
@@ -1343,7 +1344,7 @@ The child interface shows no counts, streaks, reading level, or comparisons (`BR
 4. In Recommended for You, the system lists each recommended book that a parent has approved, with its cover and title. A book counts as approved when a parent confirmed its batch in `UC-REC-parent-review`, or when it was recommended after a parent confirmed a finished book (`UC-SHLF-par-finish-book`, `UC-SHLF-kid-rate-book` step 6).
 5. In My Interests, the system draws a radar chart with one axis for each of the child's current reading interests, named in words. The shape shows which interests are stronger, with no numbers, scale marks or percentages, and no comparison with other children.
 6. In My Shelf History, the system lists what the child did with their books, newest first, in plain words and grouped under "Today," "This week" and "Earlier." The entries are: a book added to the shelf, moved to another category, finished (once a parent confirmed it) and rated, with the child's own rating.
-7. The child taps a recommended book. The system opens it with the choices to accept, defer or decline (`UC-REC-kid-review`).
+7. The child taps a recommended book. The system opens the child's recommendation list, where the book has the choices to accept, defer or decline (`UC-REC-kid-review`) (team proposal, `design/shlf.md`).
 8. The child taps back to the shelf. Use case ends.
 
 **Extensions:**
@@ -1356,7 +1357,7 @@ The child interface shows no counts, streaks, reading level, or comparisons (`BR
 - 5c. The child has more than 6 current interests. The system draws the 6 strongest (team proposal).
 - 6a. The child has no shelf activity yet. The system shows a short empty-state message and no zero or count.
 - 6b. A history entry is about a book that is now blocked or excluded for this child, or removed by a parent. The system leaves the entry out. A parent's removal has its own one-time notice (`BR-parent-shelf-removal`).
-- 7a. The tapped book is no longer available. The system shows a short message and stays on the dashboard.
+- 7a. The tapped book is no longer available. It is not in the recommendation list, and the system shows no message about it (team proposal, `design/shlf.md`).
 
 **Priority:** Medium — an engagement feature the client asked for, not needed for the shelf or the recommendation flow to work.\
 **Frequency of Use:** About weekly per active child (estimate).\

@@ -38,6 +38,8 @@ const {
 } = await import("./reactions");
 const { reportBook } = await import("@/server/accounts-family/book-reports");
 const { deleteChild } = await import("@/server/accounts-family/child-deletion");
+const { decideReportedBook } =
+  await import("@/server/administration/book-decisions");
 const { insertChildIdentity } =
   await import("@/server/child-identity/child-identity");
 const { getDb, getMongoClient, withTransaction } =
@@ -622,12 +624,33 @@ describe("recordReaction (UC-REC-kid-review steps 3–7)", () => {
       expect(await count("shelfEntries")).toBe(0);
     });
 
-    // The block's own transaction removes shelf entries of the book (removeEntriesForBook,
-    // design/adm.md), and conflicts with this reaction's same-book write. That function
-    // does not exist until UC-ADM-block-content is built.
-    it.todo(
-      "reaction first: the block that commits after the reaction removes its shelf entry (needs removeEntriesForBook from UC-ADM-block-content)",
-    );
+    // The block's own transaction (decideReportedBook) removes the book's shelf entries
+    // through removeShelfEntriesForBookInTx; the reaction's lockActiveBookForWrite and
+    // blockBookInTx both write the book document, so the two serialize.
+    it("reaction first: the block that commits after the reaction removes its shelf entry and keeps the reaction", async () => {
+      const { child } = await family();
+      const bookId = await insertBook("active");
+      await released(child.childId, [bookId]);
+      expect((await react(child, bookId, "yes")).ok).toBe(true);
+      expect(await count("shelfEntries", { bookId })).toBe(1);
+
+      const admin = {
+        userId: new ObjectId().toHexString(),
+        role: "admin" as const,
+      };
+      expect(
+        await decideReportedBook(admin, bookId, {
+          kind: "block",
+          entry: "catalog",
+          reason: "content concern",
+        }),
+      ).toMatchObject({ ok: true, data: { outcome: "BLOCKED" } });
+
+      expect(await count("shelfEntries", { bookId })).toBe(0);
+      expect(await reactionsOf(child.childId)).toEqual([
+        expect.objectContaining({ bookId, reaction: "yes" }),
+      ]);
+    });
   });
 
   it("deletion race, reaction first: the deletion then removes its reaction and shelf entry, and no record of the child remains", async () => {
@@ -867,5 +890,60 @@ describe("deleteChildRecords and listReactionsForExport (UC-REC-kid-review delet
         listReactionsForExport(theirs.parent.familyId, mine.child.childId, tx),
       ),
     ).toEqual([]);
+  });
+
+  it("listReactionsForExport keeps a mid-read reaction write outside its snapshot", async () => {
+    const mine = await family();
+    await insertReaction({
+      childId: mine.child.childId,
+      bookId: "book-already-committed",
+      reaction: "yes",
+      reactedAt: EARLIER,
+    });
+
+    const originalFind = Reflect.get(
+      Collection.prototype,
+      "find",
+    ) as Collection["find"];
+    let injected = false;
+    vi.spyOn(Collection.prototype, "find").mockImplementation(function (
+      this: Collection,
+      ...args: unknown[]
+    ) {
+      const cursor = Reflect.apply(originalFind, this, args) as ReturnType<
+        Collection["find"]
+      >;
+      if (this.collectionName === "recommendationReactions" && !injected) {
+        injected = true;
+        const originalToArray = cursor.toArray.bind(cursor);
+        vi.spyOn(cursor, "toArray").mockImplementation(async () => {
+          // The child-family read has already started the snapshot. This write is
+          // deliberately outside that transaction and must not join the export.
+          await insertReaction({
+            childId: mine.child.childId,
+            bookId: "book-written-mid-read",
+            reaction: "notForMe",
+            declineReason: "tooHard",
+            reactedAt: LATER,
+          });
+          return originalToArray();
+        });
+      }
+      return cursor;
+    } as Collection["find"]);
+
+    await expect(
+      withTransaction((tx) =>
+        listReactionsForExport(mine.parent.familyId, mine.child.childId, tx),
+      ),
+    ).resolves.toEqual([
+      {
+        bookId: "book-already-committed",
+        reaction: "yes",
+        reactedAt: EARLIER,
+      },
+    ]);
+    expect(injected).toBe(true);
+    await expect(count("recommendationReactions")).resolves.toBe(2);
   });
 });

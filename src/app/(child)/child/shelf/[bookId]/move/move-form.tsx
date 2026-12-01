@@ -84,7 +84,7 @@ export function MoveForm({
             type="submit"
             name="category"
             value={option}
-            aria-pressed={option === category}
+            aria-current={option === category ? "true" : undefined}
             disabled={isPending}
           >
             <span>{CATEGORY_LABELS[option]}</span>

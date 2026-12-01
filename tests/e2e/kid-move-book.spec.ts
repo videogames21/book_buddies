@@ -81,12 +81,11 @@ test("main flow: category selection, keyboard, ordering, Cancel and same-categor
     expect(box?.height).toBeGreaterThanOrEqual(44);
   }
   await expect(choice(page, "Reading Now")).toHaveAttribute(
-    "aria-pressed",
+    "aria-current",
     "true",
   );
-  await expect(choice(page, "Want to Read")).toHaveAttribute(
-    "aria-pressed",
-    "false",
+  await expect(choice(page, "Want to Read")).not.toHaveAttribute(
+    "aria-current",
   );
   await expect(choice(page, "Reading Now")).toContainText("Current");
   await expect(page.getByRole("main")).not.toContainText(

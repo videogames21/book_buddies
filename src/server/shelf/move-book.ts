@@ -10,7 +10,7 @@ import { findActiveBookIds, getBooksForShelf } from "@/server/catalog/books";
 import type { ChildSession } from "@/server/identity-access/sessions";
 import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { now } from "@/server/lib/clock";
-import { getDb, withTransaction } from "@/server/lib/db";
+import { getDb, withTransaction, type Tx } from "@/server/lib/db";
 import { logUnexpectedError } from "@/server/lib/log";
 import {
   FINISH_CONFIRMATIONS,
@@ -87,7 +87,7 @@ function isOutcomeUnknown(err: unknown): boolean {
 function confirmationExists(
   childId: string,
   bookId: string,
-  session?: import("mongodb").ClientSession,
+  session?: Tx,
 ): Promise<boolean> {
   return getDb()
     .collection(FINISH_CONFIRMATIONS)

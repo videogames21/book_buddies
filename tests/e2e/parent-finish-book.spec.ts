@@ -9,7 +9,7 @@ import { addBook, shelve } from "./shelf-fixture";
 
 test.afterAll(closeE2eDb);
 
-test("a parent confirms a Finished book and the child can then rate it", async ({
+test("the child moves a book, the parent confirms it, and the child rates it", async ({
   browser,
   context,
   page,
@@ -26,13 +26,22 @@ test("a parent confirms a Finished book and the child can then rate it", async (
       .collection<{ _id: string }>("children")
       .updateOne({ _id: childId }, { $set: { familyId } });
     const bookId = await addBook("Moon Garden");
-    await shelve(childId, bookId, "finished");
+    await shelve(childId, bookId, "readingNow");
     const childPage = await childContext.newPage();
     await childPage.goto("/child/shelf");
     await childPage.getByRole("button", { name: "Moon Garden" }).click();
     await expect(
       childPage.getByRole("link", { name: "Rate", exact: true }),
     ).toHaveCount(0);
+    await childPage.getByRole("link", { name: "Move", exact: true }).click();
+    await childPage
+      .getByRole("button", { name: "Finished", exact: true })
+      .click();
+    await expect(
+      childPage.getByText(
+        "Ask a parent to confirm that you finished reading this book.",
+      ),
+    ).toBeVisible();
 
     await page.goto("/parent");
     await page.getByRole("link", { name: "Starfish: Moon Garden" }).click();
@@ -67,6 +76,16 @@ test("a parent confirms a Finished book and the child can then rate it", async (
     await expect(
       childPage.getByText("More stories about the moon"),
     ).toHaveCount(0);
+    await childPage.getByRole("link", { name: "Rate", exact: true }).click();
+    await childPage
+      .getByRole("button", { name: "Loved it", exact: true })
+      .click();
+    await expect(childPage.getByRole("status")).toHaveText("Thanks, Starfish!");
+    expect(
+      await db.collection("ratings").findOne({ childId, bookId }),
+    ).toMatchObject({
+      value: "lovedIt",
+    });
   } finally {
     await childContext.close();
   }

@@ -1807,6 +1807,9 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 
 ## What the build changed
 
+**Built for `UC-SHLF-par-finish-book` (#80), part 1:** The parent home lists awaiting finishes, and the finish page confirms an eligible entry with an optional note and opens child rating. A pre-existing confirmation shows its note read-only until the note-edit flow is built. Declining and note editing follow in part 2. Run `npm run db:setup` before deploying so the validators accept book-linked finish notes and shelf source categories.
+
+
 Built as `UC-SHLF-parent-view-shelf` and checked against this design. Deliberate departures:
 
 - **Title and author instead of cover and title**, because no document defines a book cover (`OI-65`).

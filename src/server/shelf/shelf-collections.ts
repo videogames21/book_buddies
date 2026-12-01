@@ -34,6 +34,8 @@ export type ShelfEntryDocument = {
   bookId: string;
   category: ShelfCategory;
   movedAt: Date;
+  /** The source of an unconfirmed move into Finished, used by a parent's decline. */
+  previousCategory?: Exclude<ShelfCategory, "finished">;
   /**
    * Absent until a rating first increments it. It carries no meaning to a reader: a rating
    * writes it so the rating conflicts with a move or removal of the same entry
@@ -72,6 +74,9 @@ export async function ensureShelfIndexes(db: Db): Promise<void> {
       bookId: { bsonType: "string", minLength: 1 },
       category: { enum: [...SHELF_CATEGORIES] },
       movedAt: { bsonType: "date" },
+      previousCategory: {
+        enum: SHELF_CATEGORIES.filter((category) => category !== "finished"),
+      },
       // $inc of 1 on an absent field creates an int32.
       writeVersion: { bsonType: "int" },
     },

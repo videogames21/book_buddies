@@ -47,16 +47,9 @@ function revalidateShelves(childId: string): void {
   }
 }
 
-function formBoolean(value: FormDataEntryValue | null): unknown {
-  if (value === null) return undefined;
-  if (value === "true") return true;
-  if (value === "false") return false;
-  return value;
-}
-
 export async function moveBook(
   bookId: string,
-  _previous: MoveActionResult | null,
+  previous: MoveActionResult | null,
   formData: FormData,
 ): Promise<MoveActionResult> {
   let result: MoveActionResult;
@@ -66,10 +59,21 @@ export async function moveBook(
     const session = await requireChild();
     if (!session.ok) return session;
 
+    const category = formData.get("category");
+    const retractCategory = formData.get("retractCategory");
+    if (
+      retractCategory !== null &&
+      (category !== null ||
+        !previous?.ok ||
+        previous.data.outcome !== "retraction-required" ||
+        previous.data.category !== retractCategory)
+    ) {
+      return fail("INVALID_INPUT", MESSAGES.INVALID_INPUT);
+    }
     const parsed = moveBookSchema.safeParse({
       bookId,
-      category: formData.get("category"),
-      retractConfirmed: formBoolean(formData.get("retractConfirmed")),
+      category: retractCategory ?? category,
+      retractConfirmed: retractCategory !== null,
     });
     if (!parsed.success) {
       const field = parsed.error.issues[0]?.path[0];
@@ -89,7 +93,17 @@ export async function moveBook(
 
   if (result.ok && result.data.outcome !== "retraction-required") {
     revalidateShelves(childId);
+    if (result.data.outcome === "moved" && result.data.awaitingConfirmation) {
+      redirect(`${CHILD_SHELF_PATH}?move=awaiting-parent`);
+    }
     redirect(CHILD_SHELF_PATH);
+  }
+  if (
+    !result.ok &&
+    (result.error.code === "BOOK_NOT_FOUND" ||
+      result.error.code === "NOT_ON_SHELF")
+  ) {
+    redirect(`${CHILD_SHELF_PATH}?move=unavailable`);
   }
   return result;
 }

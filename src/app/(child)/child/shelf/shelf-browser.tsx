@@ -110,7 +110,13 @@ function Notice({ notice }: { notice: ChildShelfNotice }) {
  * selected book is only state here, so choosing one makes no request and changes no
  * address. The links go to pages that other use cases build.
  */
-export function ShelfBrowser({ view }: { view: ChildShelfView }) {
+export function ShelfBrowser({
+  view,
+  moveMessage,
+}: {
+  view: ChildShelfView;
+  moveMessage?: string;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const selected = view.categories
@@ -125,6 +131,11 @@ export function ShelfBrowser({ view }: { view: ChildShelfView }) {
   return (
     <main className={styles.page}>
       <h1>My Shelf</h1>
+      {moveMessage && (
+        <p className={shelf.notice} role="status">
+          {moveMessage}
+        </p>
+      )}
       {view.notices.map((notice) => (
         <Notice key={notice.id} notice={notice} />
       ))}

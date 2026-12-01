@@ -138,7 +138,7 @@ test("an opaque Catalog ID round-trips through the shelf URL and the move action
   ).toBeVisible();
   await choice(page, "Maybe Later").click();
   await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
-  await choice(page, "Maybe Later").click();
+  await choice(page, "Retract completion").click();
   await expect(page).toHaveURL(/\/child\/shelf$/);
   const db = await e2eDb();
   expect(
@@ -170,25 +170,68 @@ test("leaving unconfirmed Finished requires a second explicit choice, with no pr
       { $set: { previousCategory: "wantToRead" } },
     );
   await openMoveFromShelf(page, "Moon Garden");
-  await expect(
-    page.getByText("A grown-up still needs to confirm this Finished book."),
-  ).toBeVisible();
   const before = await persistedState(childId, bookId);
 
-  await choice(page, "Want to Read").click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "Moving this book out of Finished will cancel the grown-up’s confirmation request.",
+  await choice(page, "Maybe Later").click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "Your parent hasn't confirmed this yet. Do you want to retract your completion?",
   );
+  await expect(page.getByText("Move to Maybe Later.")).toBeVisible();
   await expect(page).toHaveTitle(MOVE_PAGE_TITLE);
   expect(await persistedState(childId, bookId)).toEqual(before);
 
   await choice(page, "Want to Read").click();
+  await expect(page.getByText("Move to Want to Read.")).toBeVisible();
+  expect(await persistedState(childId, bookId)).toEqual(before);
+
+  await choice(page, "Retract completion").click();
   await expect(page).toHaveURL(/\/child\/shelf$/);
   const entry = await db
     .collection("shelfEntries")
     .findOne({ childId, bookId });
   expect(entry).toMatchObject({ category: "wantToRead", writeVersion: 1 });
   expect(entry).not.toHaveProperty("previousCategory");
+});
+
+test("moving to Finished tells the child to ask a parent to confirm", async ({
+  page,
+  context,
+}) => {
+  const { childId, bookId } = await childWithShelf(context);
+  await openMoveFromShelf(page, "Moon Garden");
+
+  await choice(page, "Finished").click();
+
+  await expect(page).toHaveURL(/\/child\/shelf\?move=awaiting-parent$/);
+  await expect(
+    page.getByText(
+      "Ask a parent to confirm that you finished reading this book.",
+    ),
+  ).toBeVisible();
+  expect((await persistedState(childId, bookId))[0]).toMatchObject({
+    category: "finished",
+    previousCategory: "readingNow",
+  });
+});
+
+test("a book removed while the picker is open returns the child to the shelf", async ({
+  page,
+  context,
+}) => {
+  const { childId, bookId } = await childWithShelf(context);
+  await openMoveFromShelf(page, "Moon Garden");
+  const db = await e2eDb();
+  await db.collection("shelfEntries").deleteOne({ childId, bookId });
+
+  await choice(page, "Want to Read").click();
+
+  await expect(page).toHaveURL(/\/child\/shelf\?move=unavailable$/);
+  await expect(
+    page.getByText("This book isn’t on your shelf right now."),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Shelf" })).toBeVisible();
+  await expect(choice(page, "Want to Read")).toHaveCount(0);
+  expect((await persistedState(childId, bookId))[0]).toBeNull();
 });
 
 test("confirmed Finished and its rating survive moving away and back in the browser", async ({

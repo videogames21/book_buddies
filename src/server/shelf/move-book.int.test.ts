@@ -1,4 +1,4 @@
-import { MongoError, ObjectId } from "mongodb";
+import { Collection, MongoError, ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertBook } from "../../../tests/fixtures/catalog";
 import { insertChild } from "../../../tests/fixtures/children";
@@ -23,8 +23,12 @@ const { getShelfForChild } = await import("./child-shelf");
 const { getShelfForParent } = await import("./parent-shelf");
 const { recordRating } = await import("./ratings");
 const { removeBookForParent } = await import("./parent-removal");
-const { deleteChildRecords, ensureShelfIndexes } =
-  await import("./shelf-collections");
+const { ensureShelfIndexes } = await import("./shelf-collections");
+const { deleteChild } = await import("@/server/accounts-family/child-deletion");
+const { deleteChildForFamily } =
+  await import("@/server/accounts-family/child-accounts");
+const { blockBookInTx } = await import("@/server/catalog/books");
+const { removeShelfEntriesForBookInTx } = await import("./shelf-entries");
 const { getDb, withTransaction } = await import("@/server/lib/db");
 const realDb =
   await vi.importActual<typeof import("@/server/lib/db")>("@/server/lib/db");
@@ -74,6 +78,52 @@ async function versions(childId: string, familyId: string) {
     consent: consent?.consentWriteVersion ?? 0,
   };
 }
+
+/** Start the competing write once the move holds a snapshot or has written the entry. */
+async function raceMove<T, U>(
+  first: "move" | "competing write",
+  save: () => Promise<T>,
+  compete: () => Promise<U>,
+): Promise<[T, U]> {
+  const ready = Promise.withResolvers<undefined>();
+  const competing = ready.promise.then(compete);
+
+  if (first === "move") {
+    vi.mocked(withTransaction).mockImplementationOnce((work) =>
+      realDb.withTransaction(async (tx) => {
+        const result = await work(tx);
+        ready.resolve(undefined);
+        return result;
+      }),
+    );
+  } else {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with apply(this)
+    const findOne = Collection.prototype.findOne;
+    let firstRead = true;
+    vi.spyOn(Collection.prototype, "findOne").mockImplementation(
+      async function (
+        this: Collection,
+        ...args: Parameters<Collection["findOne"]>
+      ) {
+        const result = await findOne.apply(this, args);
+        if (firstRead && this.collectionName === "finishConfirmations") {
+          firstRead = false;
+          ready.resolve(undefined);
+          // The competing transaction must commit before the move takes its locks.
+          await competing;
+        }
+        return result;
+      },
+    );
+  }
+
+  const moving = save().finally(() => {
+    ready.resolve(undefined);
+  });
+  return Promise.all([moving, competing]);
+}
+
+const raceOrders = ["move", "competing write"] as const;
 
 beforeEach(async () => {
   await resetDatabase();
@@ -506,6 +556,33 @@ describe("refusals and failure recovery", () => {
     });
   });
 
+  it("an abort after the entry update rolls back the move and both locks", async () => {
+    const { parent, session, childId } = await consentedChild();
+    const bookId = await insertBook("active", "Moon Garden");
+    await insertShelfEntry(childId, bookId, "readingNow");
+    const beforeEntry = await entryOf(childId, bookId);
+    const beforeLocks = await versions(childId, parent.familyId);
+    let wroteEntry = false;
+    vi.mocked(withTransaction).mockImplementationOnce((work) =>
+      realDb.withTransaction(async (tx) => {
+        await work(tx);
+        const entry = await getDb()
+          .collection("shelfEntries")
+          .findOne({ childId, bookId }, { session: tx });
+        wroteEntry = entry?.category === "finished";
+        throw new Error("Abort after the move updated the entry");
+      }),
+    );
+
+    expect(await move(session, bookId, "finished")).toMatchObject({
+      ok: false,
+      error: { code: "SAVE_FAILED" },
+    });
+    expect(wroteEntry).toBe(true);
+    expect(await entryOf(childId, bookId)).toEqual(beforeEntry);
+    expect(await versions(childId, parent.familyId)).toEqual(beforeLocks);
+  });
+
   it("an unknown commit result retries as unchanged without a second increment", async () => {
     const { parent, session, childId } = await consentedChild();
     const bookId = await insertBook("active", "Moon Garden");
@@ -605,75 +682,82 @@ describe("transaction races", () => {
     );
   });
 
-  it("concurrent parent removal serializes without a notice or retraction half-state", async () => {
-    const { parent, session, childId } = await consentedChild();
-    const bookId = await insertBook("active", "Moon Garden");
-    await insertShelfEntry(childId, bookId, "finished");
+  it.each(raceOrders)(
+    "parent removal racing retraction: %s first",
+    async (first) => {
+      const { parent, session, childId } = await consentedChild();
+      const bookId = await insertBook("active", "Moon Garden");
+      await insertShelfEntry(childId, bookId, "finished");
 
-    const [moveResult, removalResult] = await Promise.all([
-      moveShelfBook(session, {
-        bookId,
-        category: "readingNow",
-        retractConfirmed: true,
-      }),
-      removeBookForParent(
-        {
-          userId: parent.userId,
-          familyId: parent.familyId,
-          parentRole: "main",
-        },
-        { childId, bookId },
-      ),
-    ]);
-    expect(removalResult).toMatchObject({ ok: true });
-    if (!moveResult.ok) {
-      expect(moveResult).toMatchObject({ error: { code: "NOT_ON_SHELF" } });
-    }
-    expect(await entryOf(childId, bookId)).toBeNull();
-    expect(
-      await getDb()
-        .collection("childNotices")
-        .countDocuments({ childId, bookId }),
-    ).toBe(1);
-    expect(await getShelfForParent(parent.familyId, childId)).not.toBeNull();
-  });
+      const [moveResult, removalResult] = await raceMove(
+        first,
+        () =>
+          moveShelfBook(session, {
+            bookId,
+            category: "readingNow",
+            retractConfirmed: true,
+          }),
+        () => removeBookForParent(parent, { childId, bookId }),
+      );
 
-  it("a block racing an eligible retraction either wins cleanly or follows the move", async () => {
-    const { session, childId } = await consentedChild();
-    const bookId = await insertBook("active", "Moon Garden");
-    await insertShelfEntry(childId, bookId, "finished");
-    const block = () =>
-      realDb.withTransaction(async (tx) => {
+      expect(removalResult).toMatchObject({ ok: true });
+      expect(moveResult).toMatchObject(
+        first === "move"
+          ? { ok: true, data: { outcome: "moved" } }
+          : { ok: false, error: { code: "NOT_ON_SHELF" } },
+      );
+      expect(await entryOf(childId, bookId)).toBeNull();
+      expect(
+        await getDb()
+          .collection("childNotices")
+          .countDocuments({ childId, bookId }),
+      ).toBe(1);
+    },
+  );
+
+  it.each(raceOrders)(
+    "blocking a book racing retraction: %s first",
+    async (first) => {
+      const { session, childId } = await consentedChild();
+      const bookId = await insertBook("active", "Moon Garden");
+      await insertShelfEntry(childId, bookId, "finished");
+
+      const [moveResult] = await raceMove(
+        first,
+        () =>
+          moveShelfBook(session, {
+            bookId,
+            category: "readingNow",
+            retractConfirmed: true,
+          }),
+        () =>
+          realDb.withTransaction(async (tx) => {
+            await blockBookInTx(
+              tx,
+              bookId,
+              new ObjectId().toHexString(),
+              "other",
+            );
+            await removeShelfEntriesForBookInTx(tx, bookId);
+          }),
+      );
+
+      expect(moveResult).toMatchObject(
+        first === "move"
+          ? { ok: true, data: { outcome: "moved" } }
+          : { ok: false, error: { code: "BOOK_NOT_FOUND" } },
+      );
+      expect(await entryOf(childId, bookId)).toBeNull();
+      expect(
         await getDb()
           .collection<{ _id: string }>("books")
-          .updateOne(
-            { _id: bookId, status: "active" },
-            { $set: { status: "blocked" } },
-            { session: tx },
-          );
-        await getDb()
-          .collection("shelfEntries")
-          .deleteMany({ bookId }, { session: tx });
-      });
-
-    const [moveResult] = await Promise.all([
-      moveShelfBook(session, {
-        bookId,
-        category: "readingNow",
-        retractConfirmed: true,
-      }),
-      block(),
-    ]);
-    if (!moveResult.ok) {
-      expect(moveResult).toMatchObject({ error: { code: "BOOK_NOT_FOUND" } });
-    }
-    expect(await entryOf(childId, bookId)).toBeNull();
-    expect(
-      await getDb()
-        .collection<{ _id: string }>("books")
-        .findOne({ _id: bookId }),
-    ).toMatchObject({ status: "blocked" });
-  });
+          .findOne({ _id: bookId }),
+      ).toMatchObject({ status: "blocked" });
+      expect(
+        await getDb().collection("childNotices").countDocuments({ childId }),
+      ).toBe(0);
+    },
+  );
 
   it("a block completed before the save gives BOOK_NOT_FOUND, not a retraction prompt", async () => {
     const { session, childId } = await consentedChild();
@@ -693,56 +777,95 @@ describe("transaction races", () => {
     ).toMatchObject({ ok: false, error: { code: "BOOK_NOT_FOUND" } });
   });
 
-  it("child deletion and consent revocation never leave a later move on another version", async () => {
-    const first = await consentedChild();
-    const deletedBook = await insertBook("active", "Moon Garden");
-    await insertShelfEntry(first.childId, deletedBook, "readingNow");
-    await getDb()
-      .collection<{ _id: string }>("children")
-      .deleteOne({ _id: first.childId });
-    expect(await move(first.session, deletedBook, "finished")).toMatchObject({
+  it.each(raceOrders)(
+    "consent revocation racing a move: %s first",
+    async (first) => {
+      const { parent, session, childId } = await consentedChild();
+      const bookId = await insertBook("active", "Moon Garden");
+      await insertShelfEntry(childId, bookId, "readingNow");
+      const before = await entryOf(childId, bookId);
+      const consent = getDb().collection("consentRecords");
+      const filter = { familyId: new ObjectId(parent.familyId) };
+
+      const [result, revoked] = await raceMove(
+        first,
+        () => move(session, bookId, "finished"),
+        () => consent.updateOne(filter, { $set: { revokedAt: AT } }),
+      );
+
+      expect(revoked.modifiedCount).toBe(1);
+      expect(await consent.findOne(filter)).toMatchObject({ revokedAt: AT });
+      if (first === "move") {
+        expect(result).toMatchObject({ ok: true, data: { outcome: "moved" } });
+        expect(await entryOf(childId, bookId)).toMatchObject({
+          category: "finished",
+          writeVersion: 1,
+        });
+        expect(await versions(childId, parent.familyId)).toEqual({
+          child: 1,
+          consent: 1,
+        });
+      } else {
+        expect(result).toMatchObject({
+          ok: false,
+          error: { code: "CONSENT_NOT_CONFIRMED" },
+        });
+        expect(await entryOf(childId, bookId)).toEqual(before);
+        expect(await versions(childId, parent.familyId)).toEqual({
+          child: 0,
+          consent: 0,
+        });
+      }
+    },
+  );
+
+  it("a child record deleted after the move reads it prevents the entry update", async () => {
+    const { parent, session, childId } = await consentedChild();
+    const bookId = await insertBook("active", "Moon Garden");
+    await insertShelfEntry(childId, bookId, "readingNow");
+    const before = await entryOf(childId, bookId);
+
+    // Isolate the child-record deletion from shelf cleanup so only the child lock
+    // can detect that the move's initial snapshot contains a deleted child.
+    const [result, deleted] = await raceMove(
+      "competing write",
+      () => move(session, bookId, "finished"),
+      () =>
+        realDb.withTransaction((tx) =>
+          deleteChildForFamily(tx, parent.familyId, childId),
+        ),
+    );
+
+    expect(deleted).toBe(true);
+    expect(result).toMatchObject({
       ok: false,
       error: { code: "CHILD_NOT_FOUND" },
     });
-
-    const second = await consentedChild("Otter");
-    const revokedBook = await insertBook("active", "Moon Garden 2");
-    await insertShelfEntry(second.childId, revokedBook, "readingNow");
-    await getDb()
-      .collection("consentRecords")
-      .updateOne(
-        { familyId: new ObjectId(second.parent.familyId) },
-        { $set: { revokedAt: AT } },
-      );
-    expect(await move(second.session, revokedBook, "finished")).toMatchObject({
-      ok: false,
-      error: { code: "CONSENT_NOT_CONFIRMED" },
-    });
-    expect(await entryOf(second.childId, revokedBook)).not.toHaveProperty(
-      "writeVersion",
-    );
-    expect(await versions(second.childId, second.parent.familyId)).toEqual({
+    expect(await entryOf(childId, bookId)).toEqual(before);
+    expect(await versions(childId, parent.familyId)).toEqual({
       child: 0,
       consent: 0,
     });
+  });
 
-    const third = await consentedChild("Puffin");
-    const movedBook = await insertBook("active", "Moon Garden 3");
-    await insertShelfEntry(third.childId, movedBook, "readingNow");
-    expect(await move(third.session, movedBook, "finished")).toMatchObject({
-      ok: true,
-    });
-    await realDb.withTransaction(async (tx) => {
-      await deleteChildRecords(tx, third.childId);
-      await getDb()
-        .collection<{ _id: string }>("children")
-        .deleteOne({ _id: third.childId }, { session: tx });
-    });
-    expect(await entryOf(third.childId, movedBook)).toBeNull();
+  it("deletion racing a move that writes first removes the entry", async () => {
+    const { parent, session, childId } = await consentedChild();
+    const bookId = await insertBook("active", "Moon Garden");
+    await insertShelfEntry(childId, bookId, "readingNow");
+
+    const [result, deleted] = await raceMove(
+      "move",
+      () => move(session, bookId, "finished"),
+      () => deleteChild(parent, childId),
+    );
+
+    expect(result).toMatchObject({ ok: true, data: { outcome: "moved" } });
+    expect(deleted).toMatchObject({ ok: true });
+    expect(await entryOf(childId, bookId)).toBeNull();
     expect(
       await getDb()
         .collection<{ _id: string }>("children")
-        .findOne({ _id: third.childId }),
+        .findOne({ _id: childId }),
     ).toBeNull();
   });
 });

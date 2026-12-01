@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import type { ShelfCategory } from "@/server/shelf/shelf-collections";
+import { CHILD_SHELF_PATH } from "../../../paths";
 import shelfStyles from "../../shelf.module.css";
 import { moveBook } from "./actions";
 import styles from "./move.module.css";
@@ -25,19 +26,19 @@ export function MoveForm({
   bookId,
   title,
   category,
-  awaitingConfirmation,
 }: {
   bookId: string;
   title: string;
   category: ShelfCategory;
-  awaitingConfirmation: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(
     moveBook.bind(null, bookId),
     null,
   );
-  const needsRetraction =
-    state?.ok && state.data.outcome === "retraction-required";
+  const retraction =
+    state?.ok && state.data.outcome === "retraction-required"
+      ? state.data
+      : null;
 
   return (
     <form className={styles.form} action={formAction}>
@@ -46,17 +47,24 @@ export function MoveForm({
         <p>
           Current category: <strong>{CATEGORY_LABELS[category]}</strong>
         </p>
-        {awaitingConfirmation && (
-          <p>A grown-up still needs to confirm this Finished book.</p>
-        )}
       </div>
 
-      {needsRetraction ? (
-        <div className={shelfStyles.notice} role="alert">
-          <p className={styles.message}>
-            Moving this book out of Finished will cancel the grown-up’s
-            confirmation request. Tap the new category again to confirm.
+      {retraction ? (
+        <div className={shelfStyles.notice}>
+          <p className={styles.message} role="alert">
+            Your parent hasn't confirmed this yet. Do you want to retract your
+            completion?
           </p>
+          <p>Move to {CATEGORY_LABELS[retraction.category]}.</p>
+          <button
+            className={shelfStyles.choice}
+            type="submit"
+            name="retractCategory"
+            value={retraction.category}
+            disabled={isPending}
+          >
+            Retract completion
+          </button>
         </div>
       ) : (
         state &&
@@ -67,11 +75,6 @@ export function MoveForm({
         )
       )}
 
-      <input
-        type="hidden"
-        name="retractConfirmed"
-        value={needsRetraction ? "true" : "false"}
-      />
       <fieldset className={styles.choices} disabled={isPending}>
         <legend>Choose a category</legend>
         {CATEGORIES.map((option) => (
@@ -94,7 +97,7 @@ export function MoveForm({
         ))}
       </fieldset>
       <p role="status">{isPending ? "Moving…" : ""}</p>
-      <Link className={styles.cancel} href="/child/shelf">
+      <Link className={styles.cancel} href={CHILD_SHELF_PATH}>
         Cancel
       </Link>
     </form>

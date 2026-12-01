@@ -72,7 +72,6 @@ export default async function ChildMoveBookPage({
         bookId={book.bookId}
         title={book.title}
         category={book.category}
-        awaitingConfirmation={book.awaitingConfirmation}
       />
     </main>
   );

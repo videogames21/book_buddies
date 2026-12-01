@@ -10,7 +10,11 @@ export const metadata = { title: "My Shelf · BookBuddies" };
 // once. It changes nothing. A failed read goes to the child area's retry screen (2b).
 export const dynamic = "force-dynamic";
 
-export default async function ChildShelfPage() {
+export default async function ChildShelfPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ move?: string | string[] }>;
+} = {}) {
   const session = await requireChild();
   if (!session.ok) {
     if (session.error.code === "NOT_SIGNED_IN") redirect(CHILD_SIGN_IN_PATH);
@@ -18,5 +22,13 @@ export default async function ChildShelfPage() {
   }
   // The child is the session's: no child ID is ever in the address or the request.
   const view = await getShelfForChild(session.data.childId);
-  return <ShelfBrowser view={view} />;
+  const move = (await searchParams)?.move;
+  let moveMessage: string | undefined;
+  if (move === "awaiting-parent") {
+    moveMessage =
+      "Ask a parent to confirm that you finished reading this book.";
+  } else if (move === "unavailable") {
+    moveMessage = "This book isn’t on your shelf right now.";
+  }
+  return <ShelfBrowser view={view} moveMessage={moveMessage} />;
 }

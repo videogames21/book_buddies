@@ -1,7 +1,5 @@
-// Part of the local demo harness: one invented child with books already on the shelf, so
-// UC-SHLF-kid-view-shelf can be shown. Nothing in the app writes shelf entries,
-// confirmations, ratings or finish notices yet, so they are written directly, into the
-// demo's temporary database only. Run after the catalog seed.
+// Part of the local demo harness: one invented child with a filled shelf and
+// recommendation history, stored in the demo's temporary database only.
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 
@@ -77,5 +75,35 @@ export async function seedDemoShelf(db, { familyId, parentId, passwordHash }) {
       createdAt: minutesAgo(1),
     },
     { childId, kind: "finish-declined", createdAt: now },
+  ]);
+
+  const { insertedId: batchId } = await db
+    .collection("recommendationBatches")
+    .insertOne({
+      childId,
+      requestId: randomUUID(),
+      source: "rules",
+      status: "released",
+      bookIds: [rated._id, removed._id],
+      createdAt: minutesAgo(60),
+      handoffDeadline: new Date(now.getTime() + 23 * 60 * 60 * 1000),
+      releasedAt: minutesAgo(55),
+    });
+  await db.collection("recommendationReactions").insertMany([
+    {
+      childId,
+      bookId: rated._id,
+      reaction: "yes",
+      batchIds: [batchId],
+      reactedAt: minutesAgo(54),
+    },
+    {
+      childId,
+      bookId: removed._id,
+      reaction: "notForMe",
+      declineReason: "tooHard",
+      batchIds: [batchId],
+      reactedAt: minutesAgo(53),
+    },
   ]);
 }

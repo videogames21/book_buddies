@@ -868,4 +868,59 @@ describe("deleteChildRecords and listReactionsForExport (UC-REC-kid-review delet
       ),
     ).toEqual([]);
   });
+
+  it("listReactionsForExport keeps a mid-read reaction write outside its snapshot", async () => {
+    const mine = await family();
+    await insertReaction({
+      childId: mine.child.childId,
+      bookId: "book-already-committed",
+      reaction: "yes",
+      reactedAt: EARLIER,
+    });
+
+    const originalFind = Reflect.get(
+      Collection.prototype,
+      "find",
+    ) as Collection["find"];
+    let injected = false;
+    vi.spyOn(Collection.prototype, "find").mockImplementation(function (
+      this: Collection,
+      ...args: unknown[]
+    ) {
+      const cursor = Reflect.apply(originalFind, this, args) as ReturnType<
+        Collection["find"]
+      >;
+      if (this.collectionName === "recommendationReactions" && !injected) {
+        injected = true;
+        const originalToArray = cursor.toArray.bind(cursor);
+        vi.spyOn(cursor, "toArray").mockImplementation(async () => {
+          // The child-family read has already started the snapshot. This write is
+          // deliberately outside that transaction and must not join the export.
+          await insertReaction({
+            childId: mine.child.childId,
+            bookId: "book-written-mid-read",
+            reaction: "notForMe",
+            declineReason: "tooHard",
+            reactedAt: LATER,
+          });
+          return originalToArray();
+        });
+      }
+      return cursor;
+    } as Collection["find"]);
+
+    await expect(
+      withTransaction((tx) =>
+        listReactionsForExport(mine.parent.familyId, mine.child.childId, tx),
+      ),
+    ).resolves.toEqual([
+      {
+        bookId: "book-already-committed",
+        reaction: "yes",
+        reactedAt: EARLIER,
+      },
+    ]);
+    expect(injected).toBe(true);
+    await expect(count("recommendationReactions")).resolves.toBe(2);
+  });
 });

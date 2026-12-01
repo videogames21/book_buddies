@@ -1,5 +1,6 @@
 import "server-only";
 import { appendAudit } from "@/server/audit/audit-log";
+import { readBookTitlesForParentData } from "@/server/catalog/books";
 import { readChildIdentityForParent } from "@/server/child-identity/child-identity";
 import { readChildUsernameForParent } from "@/server/identity-access/child-credentials";
 import { readChildUsageForParent } from "@/server/identity-access/child-sign-ins";
@@ -11,6 +12,7 @@ import { logUnexpectedError } from "@/server/lib/log";
 import { readChildNoticesForParent } from "@/server/notification/child-notices";
 import { readBatchesForParent } from "@/server/recommendation/batches";
 import { readReadingProfileForParent } from "@/server/recommendation/child-reading-profile";
+import { listReactionsForExport } from "@/server/recommendation/reactions";
 import { readShelfForParentData } from "@/server/shelf/shelf-collections";
 import type { ChildDataSnapshot } from "@/shared/accounts-family/child-data";
 import { readReportsForParent } from "./child-report-data";
@@ -18,6 +20,30 @@ import { readChildAccountForParent } from "./child-accounts";
 import { readConsentForParent } from "./families";
 import { readParentNotesForParent } from "./parent-notes";
 import { listSuggestionsForExport } from "./suggestions";
+
+const BOOK_ID_ARRAY_FIELDS = [
+  "bookIds",
+  "favoriteBookIds",
+  "removedBookIds",
+] as const;
+
+function collectBookReferences(records: readonly unknown[]): string[] {
+  const bookIds: string[] = [];
+  for (const value of records) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+    const record = value as Record<string, unknown>;
+    if (typeof record.bookId === "string") bookIds.push(record.bookId);
+    for (const field of BOOK_ID_ARRAY_FIELDS) {
+      const references = record[field];
+      if (Array.isArray(references)) {
+        for (const reference of references) {
+          if (typeof reference === "string") bookIds.push(reference);
+        }
+      }
+    }
+  }
+  return bookIds;
+}
 
 export async function readChildData(
   parent: ParentSession,
@@ -62,6 +88,7 @@ export async function readChildData(
           childId,
           tx,
         );
+        const reactions = await listReactionsForExport(familyId, childId, tx);
         const shelf = await readShelfForParentData(familyId, childId, tx);
         const usage = await readChildUsageForParent(familyId, childId, tx);
         const reports = await readReportsForParent(familyId, childId, tx);
@@ -73,10 +100,27 @@ export async function readChildData(
           tx,
         );
 
+        const referencedBookIds = [
+          ...collectBookReferences(recommendations),
+          ...collectBookReferences(reactions),
+          ...collectBookReferences(shelf.entries),
+          ...collectBookReferences(shelf.finishes),
+          ...collectBookReferences(shelf.ratings),
+          ...collectBookReferences(profile),
+          ...collectBookReferences(reports),
+          ...collectBookReferences(notices),
+          ...collectBookReferences(suggestions),
+        ];
+        const bookTitles = await readBookTitlesForParentData(
+          referencedBookIds,
+          tx,
+        );
+
         const snapshot: ChildDataSnapshot = {
           schemaVersion: 1,
           generatedAt: now().toISOString(),
           childId,
+          bookTitles,
           categories: [
             {
               key: "identity",
@@ -110,8 +154,9 @@ export async function readChildData(
             {
               key: "recommendations",
               label: "Recommendations and reactions",
-              purpose: "Keeps track of the books recommended to this child.",
-              records: recommendations,
+              purpose:
+                "Keeps track of recommended books and your child's responses. BookBuddies learns from reactions and any reasons for declining books to improve future recommendations, and lets you review those responses here.",
+              records: [...recommendations, ...reactions],
             },
             {
               key: "shelf",

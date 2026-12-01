@@ -301,7 +301,7 @@ export type ReactionForExport = Pick<
  * The reactions part of the "Recommendations/reactions" row of UC-PAR-review-child-data
  * (design/par.md), inside the caller's snapshot transaction: every reaction of the
  * child, newest first, with its decline reason (OI-73). A child outside the family gets
- * none. No caller until that use case is built.
+ * none.
  */
 export async function listReactionsForExport(
   familyId: string,

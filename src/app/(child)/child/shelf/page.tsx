@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 export default async function ChildShelfPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ move?: string | string[] }>;
-} = {}) {
+  searchParams: Promise<{ move?: string | string[] }>;
+}) {
   const session = await requireChild();
   if (!session.ok) {
     if (session.error.code === "NOT_SIGNED_IN") redirect(CHILD_SIGN_IN_PATH);
@@ -22,7 +22,7 @@ export default async function ChildShelfPage({
   }
   // The child is the session's: no child ID is ever in the address or the request.
   const view = await getShelfForChild(session.data.childId);
-  const move = (await searchParams)?.move;
+  const { move } = await searchParams;
   let moveMessage: string | undefined;
   if (move === "awaiting-parent") {
     moveMessage =

@@ -96,7 +96,7 @@ afterEach(() => {
 });
 
 describe("/child/shelf/{bookId}/move", () => {
-  it("payload: only the active book title, opaque ID, current category and awaiting state", async () => {
+  it("payload: only the active book title, opaque ID and current category", async () => {
     const { childId, userId } = await signedInChild("Starfish");
     const bookId = "catalog / one:?#%";
     await insertBook("active", "An Exact ID", { _id: bookId });
@@ -111,7 +111,6 @@ describe("/child/shelf/{bookId}/move", () => {
       bookId,
       title: "An Exact ID",
       category: "finished",
-      awaitingConfirmation: true,
     });
     expect(JSON.stringify(form?.props)).not.toContain(childId);
     expect(JSON.stringify(form?.props)).not.toContain(userId);

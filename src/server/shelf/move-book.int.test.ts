@@ -47,7 +47,7 @@ async function consentedChild(
   await insertConsentRecord(parent, true);
   const childId = await insertChild(parent.familyId, { nickname });
   return {
-    parent: parent as Family["parent"],
+    parent: { ...parent, parentRole: "main" },
     childId,
     session: {
       userId: new ObjectId().toHexString(),

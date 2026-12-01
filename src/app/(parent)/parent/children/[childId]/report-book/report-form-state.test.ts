@@ -114,9 +114,9 @@ describe("reportFormReducer (UC-PAR-report-book)", () => {
   });
 
   it("step 8: an ok answer shows the sent screen", () => {
-    expect(
-      reduce(onConfirm, { type: "result", answer: { ok: true } }),
-    ).toEqual({ screen: "sent" });
+    expect(reduce(onConfirm, { type: "result", answer: { ok: true } })).toEqual(
+      { screen: "sent" },
+    );
   });
 
   it("7a: SAVE_FAILED stays on the confirmation with the error ID, and the input is kept", () => {

@@ -79,9 +79,7 @@ export function ReportForm({
       const result = await reportBook(input);
       dispatch({
         type: "result",
-        answer: result.ok
-          ? { ok: true }
-          : { ok: false, error: result.error },
+        answer: result.ok ? { ok: true } : { ok: false, error: result.error },
       });
     } catch {
       dispatch({

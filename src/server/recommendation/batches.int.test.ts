@@ -1,6 +1,10 @@
 import { Collection, MongoNetworkError, ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FIXTURE_DEADLINE, insertBatch } from "../../../tests/fixtures/batches";
+import {
+  FIXTURE_CREATED_AT,
+  FIXTURE_DEADLINE,
+  insertBatch,
+} from "../../../tests/fixtures/batches";
 import { insertBook } from "../../../tests/fixtures/catalog";
 import { insertChild } from "../../../tests/fixtures/children";
 import { insertConsentRecord } from "../../../tests/fixtures/family";
@@ -14,6 +18,7 @@ const {
   isInPendingBatch,
   listPendingBatchesForFamily,
   listReleasedBatchesForChild,
+  readBatchesForParent,
   removeBookFromBatch,
   releaseExpiredBatchInTx,
   releaseExpiredBatches,
@@ -1242,5 +1247,56 @@ describe("listReleasedBatchesForChild (step 6, POST-2; for UC-REC-kid-review)", 
         empty: false,
       },
     ]);
+  });
+});
+
+describe("readBatchesForParent (UC-PAR-review-child-data)", () => {
+  it("returns the exact selected-child batch record and no sibling batch or internal fields", async () => {
+    const mine = await family();
+    const sibling = await insertChild(mine.familyId);
+    const [book, removedBook, siblingBook] = [
+      await insertBook("active", "Alpha"),
+      await insertBook("active", "Bravo"),
+      await insertBook("active", "Sibling book"),
+    ];
+    await insertBatch({
+      childId: mine.childId,
+      bookIds: [book],
+      status: "released",
+      removedBookIds: [removedBook],
+      releasedAt: NOW,
+    });
+    await insertBatch({ childId: sibling, bookIds: [siblingBook] });
+
+    await expect(
+      withTransaction((tx) =>
+        readBatchesForParent(mine.familyId, mine.childId, tx),
+      ),
+    ).resolves.toEqual([
+      {
+        bookIds: [book],
+        source: "rules",
+        status: "released",
+        createdAt: FIXTURE_CREATED_AT,
+        handoffDeadline: FIXTURE_DEADLINE,
+        removedBookIds: [removedBook],
+        releasedAt: NOW,
+      },
+    ]);
+  });
+
+  it("returns nothing when called directly with another family's ID", async () => {
+    const mine = await family();
+    const other = await family();
+    await insertBatch({
+      childId: mine.childId,
+      bookIds: [await insertBook("active")],
+    });
+
+    await expect(
+      withTransaction((tx) =>
+        readBatchesForParent(other.familyId, mine.childId, tx),
+      ),
+    ).resolves.toEqual([]);
   });
 });

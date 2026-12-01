@@ -4,6 +4,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { insertChild } from "../../../../../../tests/fixtures/children";
 import { insertConsentedMainParent } from "../../../../../../tests/fixtures/family";
 import { insertBook } from "../../../../../../tests/fixtures/catalog";
+import {
+  FIXTURE_CREATED_AT,
+  FIXTURE_DEADLINE,
+  insertBatch,
+} from "../../../../../../tests/fixtures/batches";
+import { insertReaction } from "../../../../../../tests/fixtures/reactions";
 import { insertRating } from "../../../../../../tests/fixtures/shelf";
 import { resetDatabase } from "../../../../../../tests/integration/db";
 import { insertParentNote } from "@/server/accounts-family/parent-notes";
@@ -50,6 +56,9 @@ it("requires the current parent's password and excludes other families before ch
   const foreign = await insertConsentedMainParent();
   const foreignChild = await insertChild(foreign.familyId);
   await expect(
+    reviewChildData({ childId: foreignChild, password: "incorrect" }),
+  ).resolves.toMatchObject({ error: { code: "CHILD_NOT_FOUND" } });
+  await expect(
     reviewChildData({ childId: foreignChild, password }),
   ).resolves.toMatchObject({ error: { code: "CHILD_NOT_FOUND" } });
   await expect(
@@ -71,8 +80,25 @@ it("reviews and exports only projected data with committed audits, even after co
   const sibling = await insertChild(parent.familyId, {
     nickname: "Sibling sentinel",
   });
-  const book = await insertBook("blocked");
+  const book = await insertBook("blocked", "The Otter Who Waited");
+  const siblingBook = await insertBook("active", "A Sibling's Private Pick");
   await insertRating(childId, book, "likedIt");
+  const batchId = await insertBatch({ childId, bookIds: [book] });
+  const reactedAt = new Date("2026-11-26T12:00:00Z");
+  const reactionId = await insertReaction({
+    childId,
+    bookId: book,
+    reaction: "notForMe",
+    declineReason: "tooHard",
+    batchIds: [batchId],
+    reactedAt,
+  });
+  await insertBatch({ childId: sibling, bookIds: [siblingBook] });
+  await insertReaction({
+    childId: sibling,
+    bookId: siblingBook,
+    reaction: "yes",
+  });
   await withTransaction((tx) =>
     insertParentNote(tx, sibling, "Sibling secret", "none"),
   );
@@ -95,7 +121,29 @@ it("reviews and exports only projected data with committed audits, even after co
   if (!review.ok || !exported.ok)
     throw new Error("Expected review and export to succeed");
   const snapshot = JSON.parse(exported.data) as ChildDataSnapshot;
+  const recommendations = snapshot.categories.find(
+    ({ key }) => key === "recommendations",
+  );
   expect(snapshot.categories).toHaveLength(12);
+  expect(snapshot.bookTitles).toEqual({ [book]: "The Otter Who Waited" });
+  expect(recommendations?.purpose).toBe(
+    "Keeps track of recommended books and your child's responses. BookBuddies learns from reactions and any reasons for declining books to improve future recommendations, and lets you review those responses here.",
+  );
+  expect(recommendations?.records).toEqual([
+    {
+      bookIds: [book],
+      source: "rules",
+      status: "pending",
+      createdAt: FIXTURE_CREATED_AT.toISOString(),
+      handoffDeadline: FIXTURE_DEADLINE.toISOString(),
+    },
+    {
+      bookId: book,
+      reaction: "notForMe",
+      declineReason: "tooHard",
+      reactedAt: reactedAt.toISOString(),
+    },
+  ]);
   expect(snapshot.categories).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
@@ -110,29 +158,41 @@ it("reviews and exports only projected data with committed audits, even after co
       }),
     ]),
   );
-  expect((JSON.parse(review.data) as ChildDataSnapshot).categories).toEqual(
-    snapshot.categories,
-  );
+  const reviewed = JSON.parse(review.data) as ChildDataSnapshot;
+  expect(reviewed.categories).toEqual(snapshot.categories);
+  expect(reviewed.bookTitles).toEqual(snapshot.bookTitles);
   for (const excluded of [
     hash,
     password,
     "child-secret-hash",
     "Sibling sentinel",
     "Sibling secret",
+    "A Sibling's Private Pick",
+    batchId,
+    reactionId,
     "confirmationTokenHash",
   ]) {
     expect(exported.data).not.toContain(excluded);
   }
+  const auditBase = {
+    actorId: new ObjectId(parent.userId),
+    actorRole: "parent",
+    childId,
+    recordId: childId,
+  };
   await expect(
     db
       .collection("auditLog")
-      .countDocuments({ event: "child-data-viewed", childId }),
-  ).resolves.toBe(2);
-  await expect(
-    db
-      .collection("auditLog")
-      .countDocuments({ event: "child-data-exported", childId }),
-  ).resolves.toBe(1);
+      .find(
+        { event: { $in: ["child-data-viewed", "child-data-exported"] } },
+        { projection: { _id: 0, occurredAt: 0 }, sort: { event: 1 } },
+      )
+      .toArray(),
+  ).resolves.toEqual([
+    { ...auditBase, event: "child-data-exported" },
+    { ...auditBase, event: "child-data-viewed" },
+    { ...auditBase, event: "child-data-viewed" },
+  ]);
 });
 
 it("lets a linked parent view a flagged note but returns no file or export audit", async () => {

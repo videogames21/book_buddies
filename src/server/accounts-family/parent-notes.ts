@@ -16,11 +16,15 @@ export async function insertParentNote(
   childId: string,
   text: string,
   flag: NoteState,
+  bookId?: string,
 ): Promise<ObjectId> {
   const _id = new ObjectId();
   await getDb()
     .collection("parentNotes")
-    .insertOne({ _id, childId, text, flag, savedAt: now() }, { session: tx });
+    .insertOne(
+      { _id, childId, text, flag, savedAt: now(), ...(bookId && { bookId }) },
+      { session: tx },
+    );
   return _id;
 }
 
@@ -45,9 +49,29 @@ export async function ensureParentNoteIndexes(db: Db): Promise<void> {
       text: { bsonType: "string", minLength: 1, maxLength: 250 },
       flag: { enum: ["none", "flagged", "check_not_run"] },
       savedAt: { bsonType: "date" },
+      bookId: { bsonType: "string", minLength: 1, maxLength: 100 },
+      supersededAt: { bsonType: "date" },
     },
   });
   await db.collection("parentNotes").createIndex({ childId: 1 });
+  await db
+    .collection("parentNotes")
+    .createIndex({ childId: 1, bookId: 1, savedAt: -1 });
+}
+
+export async function getFinishNote(
+  familyId: string,
+  childId: string,
+  bookId: string,
+): Promise<string | null> {
+  if (!(await getChildForFamily(familyId, childId))) return null;
+  const note = await getDb()
+    .collection<{ text: string }>("parentNotes")
+    .findOne(
+      { childId, bookId, supersededAt: { $exists: false } },
+      { sort: { savedAt: -1, _id: -1 }, projection: { _id: 0, text: 1 } },
+    );
+  return note?.text ?? null;
 }
 
 const noteKeys = new Map<string, readonly string[]>([
@@ -68,7 +92,7 @@ const notePattern = new RegExp(
   "giu",
 );
 
-/** Projects only known interest keys from the latest retained note (OI-2). */
+/** Projects only known interest keys from the latest profile note (OI-2, OI-76). */
 export async function listLatestNoteInterestKeys(
   childId: string,
   tx?: Tx,
@@ -76,7 +100,7 @@ export async function listLatestNoteInterestKeys(
   const note = await getDb()
     .collection<{ text: string }>("parentNotes")
     .findOne(
-      { childId },
+      { childId, bookId: { $exists: false } },
       { sort: { savedAt: -1, _id: 1 }, projection: { text: 1 }, session: tx },
     );
   if (!note) return [];
@@ -102,7 +126,17 @@ export async function readParentNotesForParent(
     .collection("parentNotes")
     .find(
       { childId },
-      { session: tx, projection: { _id: 0, text: 1, flag: 1, savedAt: 1 } },
+      {
+        session: tx,
+        projection: {
+          _id: 0,
+          text: 1,
+          flag: 1,
+          savedAt: 1,
+          bookId: 1,
+          supersededAt: 1,
+        },
+      },
     )
     .toArray();
 }

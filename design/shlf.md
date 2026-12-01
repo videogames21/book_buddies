@@ -1807,12 +1807,14 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 
 ## What the build changed
 
-**Built for `UC-SHLF-kid-move-book` (#77):** The move page replaces its placeholder, and the Shelf transaction saves `previousCategory` and increments `writeVersion` with each actual move. The parent's shelf reads the awaiting state from the entry. The parent home prompt and stale-form rejection belong to `UC-SHLF-par-finish-book`; that use case still needs an implementation.
+**Built for `UC-SHLF-kid-move-book` (#77):** The move page replaces its placeholder, and the Shelf transaction saves `previousCategory` and increments `writeVersion` with each actual move. The parent's shelf reads the awaiting state from the entry. The parent home prompt and stale-form rejection are implemented by the first `UC-SHLF-par-finish-book` slice below.
 
 - **Shelf feedback:** A newly awaiting finish returns the child to the shelf with "Ask a parent to confirm that you finished reading this book." If the book disappears after the picker loads, the action returns to the shelf with "This book isn’t on your shelf right now." Opening the picker for an unavailable book shows "This book isn’t available to move right now." and a **Back to shelf** link.
 - **Retraction:** The warning names the selected destination. Selecting a different category shows a fresh warning for that destination. Only **Retract completion** submits the displayed destination for confirmation.
 - **Refusal and retry copy:** Missing consent or child: "Something went wrong. Please ask a grown-up." Invalid choice: "Please choose a category from this page." Known failure: "That didn’t save. Tap the category again." Unconfirmed save: "We couldn’t check that it saved. Look at the book on your shelf before trying again."
 - **Deploy:** Run `npm run db:setup` against the target database before deploying the application so the shelf validator accepts `previousCategory` and `writeVersion`.
+
+**Built for `UC-SHLF-par-finish-book` (#80), part 1:** The parent home lists awaiting finishes, and the finish page confirms an eligible entry with an optional note and opens child rating. A pre-existing confirmation shows its note read-only until the note-edit flow is built. Declining and note editing follow in part 2. Run `npm run db:setup` before deploying so the validators accept book-linked finish notes and shelf source categories.
 
 Built as `UC-SHLF-parent-view-shelf` and checked against this design. Deliberate departures:
 

@@ -106,6 +106,7 @@ export async function readChildData(
           ...collectBookReferences(shelf.entries),
           ...collectBookReferences(shelf.finishes),
           ...collectBookReferences(shelf.ratings),
+          ...collectBookReferences(notes),
           ...collectBookReferences(profile),
           ...collectBookReferences(reports),
           ...collectBookReferences(notices),

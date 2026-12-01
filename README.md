@@ -58,6 +58,14 @@ the Resend account. Never put a key in a tracked file.
 
 #### Walkthrough
 
+**Review or download a child's data.**
+
+Sign in as **Parent of Comet** using the demo credentials above. Open **Account
+settings**, then **Review or download child data**. Enter the same password and
+select **Review data**. Find Comet's batch, two responses and one decline reason
+under **Recommendations and reactions**. In **Download a copy**, enter the
+password again and select **Download child data** to export the same records as JSON.
+
 **See a child's shelf.**
 
 1. Open `/child/sign-in` and sign in as `demo_reader`. Tap **My Shelf**.

@@ -199,6 +199,28 @@ export type ReviewBook = {
 };
 
 /**
+ * Resolves catalog titles for book references in an already authorized child-data
+ * snapshot. Historical references keep their title even if the book is no longer
+ * active; no child records or editorial fields are returned.
+ */
+export async function readBookTitlesForParentData(
+  bookIds: readonly string[],
+  tx: Tx,
+): Promise<Record<string, string>> {
+  const uniqueIds = [...new Set(bookIds)];
+  if (uniqueIds.length === 0) return {};
+
+  const books = await booksCollection(getDb())
+    .find(
+      { _id: { $in: uniqueIds } },
+      { session: tx, projection: { _id: 1, title: 1 } },
+    )
+    .sort({ _id: 1 })
+    .toArray();
+  return Object.fromEntries(books.map(({ _id, title }) => [_id, title]));
+}
+
+/**
  * The title, author and tags of each active book in `ids`, for a batch under parent
  * review (UC-REC-parent-review, design/rec.md). One query; draft, blocked and missing books are
  * absent, in no particular order. With `age` (the child-facing read only) a book must

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { ObjectId } from "mongodb";
+import type { BookDocument } from "../../src/server/catalog/books-collection";
 import { hashPassword } from "../../src/server/identity-access/passwords";
 import { closeE2eDb, e2eDb, signInParent } from "./session-fixture";
 
@@ -18,6 +20,7 @@ test("a parent confirms their password to review and download the selected child
   const password = "invented browser test password";
   const childId = randomUUID();
   const siblingId = randomUUID();
+  const bookId = randomUUID();
   await db
     .collection("users")
     .updateOne(
@@ -51,6 +54,47 @@ test("a parent confirms their password to review and download the selected child
   await db
     .collection("childIdentities")
     .insertOne({ childId, age: 9, grade: "4", createdAt: new Date() });
+  await db.collection<BookDocument>("books").insertOne({
+    _id: bookId,
+    title: "The Otter Who Waited",
+    author: "A. Writer",
+    matchKey: `the otter who waited\u001fa writer\u001f${bookId}`,
+    year: 2001,
+    genres: ["fantasy"],
+    moods: ["calm"],
+    format: "picture book",
+    length: "quick read",
+    ageMin: 6,
+    ageMax: 8,
+    readingChallenge: "reading independently",
+    status: "active",
+    createdAt: new Date(),
+  });
+  const batchId = new ObjectId();
+  await db.collection("recommendationBatches").insertOne({
+    _id: batchId,
+    requestId: randomUUID(),
+    childId,
+    source: "rules",
+    status: "pending",
+    bookIds: [bookId],
+    createdAt: new Date(),
+    handoffDeadline: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  });
+  await db.collection("recommendationReactions").insertOne({
+    childId,
+    bookId,
+    reaction: "notForMe",
+    declineReason: "tooHard",
+    batchIds: [batchId],
+    reactedAt: new Date(),
+  });
+  await db.collection("ratings").insertOne({
+    childId,
+    bookId,
+    value: "likedIt",
+    ratedAt: new Date(),
+  });
   await db.collection("parentNotes").insertMany([
     {
       childId,
@@ -79,13 +123,34 @@ test("a parent confirms their password to review and download the selected child
   await expect(
     page.getByText("<b>Likes stories about the ocean</b>", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Child's selected character" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("The Otter Who Waited", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByText("Not for me", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Too hard / too long", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Waiting for parent review", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(bookId, { exact: true })).toHaveCount(0);
+  await expect(page.getByText("notForMe", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("tooHard", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("1-1", { exact: true })).toHaveCount(0);
   await page.getByLabel("Confirm your password").fill(password);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download child data" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("bookbuddies-child-data.json");
   const json = await readFile(await file.path(), "utf8");
-  expect(JSON.parse(json)).toMatchObject({ childId, schemaVersion: 1 });
+  expect(JSON.parse(json)).toMatchObject({
+    childId,
+    schemaVersion: 1,
+    bookTitles: { [bookId]: "The Otter Who Waited" },
+  });
   expect(json).toContain("Likes stories about the ocean");
   expect(json).not.toContain("Private sibling note");
   await expect(

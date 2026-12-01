@@ -61,4 +61,15 @@ describe("parent-facing child-data presentation", () => {
       "Reading-level scale",
     );
   });
+
+  it("formats the parent review deadline in UTC", () => {
+    expect(
+      formatRecordValue(
+        "recommendations",
+        "handoffDeadline",
+        "2026-12-01T18:00:00.000Z",
+        titles,
+      ),
+    ).toBe("1 December 2026 at 18:00 UTC");
+  });
 });

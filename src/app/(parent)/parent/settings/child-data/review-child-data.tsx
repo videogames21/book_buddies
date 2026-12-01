@@ -214,7 +214,12 @@ export function formatRecordValue(
   if (key === "method" && text === "email-plus") {
     return "Email confirmation";
   }
-  if (key === "at" || key === "confirmBy" || key.endsWith("At")) {
+  if (
+    key === "at" ||
+    key === "confirmBy" ||
+    key === "handoffDeadline" ||
+    key.endsWith("At")
+  ) {
     return formatDate(text);
   }
   return text;

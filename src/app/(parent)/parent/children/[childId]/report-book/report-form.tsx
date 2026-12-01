@@ -44,14 +44,6 @@ const ENTRY_WORDING = {
   },
 } as const;
 
-/** Step 8: what the report took the book out of (7d: a batch book was not on the shelf). */
-function removedFrom(entry: ReportEntry, removedFromShelf: boolean): string {
-  if (entry === "shelf") return "It was taken off their shelf.";
-  return removedFromShelf
-    ? "It was taken out of this recommendation batch and off their shelf."
-    : "It was taken out of this recommendation batch.";
-}
-
 /**
  * UC-PAR-report-book steps 3 to 8. The form and the confirmation are two screens in the
  * browser; nothing is sent until "Confirm" (step 6). Shared by the shelf and batch entry
@@ -88,7 +80,7 @@ export function ReportForm({
       dispatch({
         type: "result",
         answer: result.ok
-          ? { ok: true, removedFromShelf: result.data.removedFromShelf }
+          ? { ok: true }
           : { ok: false, error: result.error },
       });
     } catch {
@@ -113,8 +105,7 @@ export function ReportForm({
       <section className={styles.panel} aria-live="polite">
         <h1>Report sent</h1>
         <p>
-          Thank you. {title} will no longer appear for {nickname}.{" "}
-          {removedFrom(entry, state.removedFromShelf)}
+          Thank you. {title} will no longer appear for {nickname}.
         </p>
         <Link href={backPath}>{wording.back(nickname)}</Link>
       </section>

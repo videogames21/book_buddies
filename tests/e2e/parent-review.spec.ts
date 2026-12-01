@@ -291,7 +291,7 @@ async function reportFromBatch(page: Page, title: string) {
   ).toBeVisible();
 }
 
-test("report, 7d: from the batch, report a book; the result says it left the batch, and back on the batch it is gone and the batch is still pending", async ({
+test("report, 7d: from the batch, report a book; the result says it will no longer appear, and back on the batch it is gone and the batch is still pending", async ({
   page,
   context,
 }) => {
@@ -304,9 +304,10 @@ test("report, 7d: from the batch, report a book; the result says it left the bat
 
   await reportFromBatch(page, "Ember Hollow Report E2E");
   await expect(
-    page.getByText("It was taken out of this recommendation batch."),
+    page.getByText(
+      `Thank you. Ember Hollow Report E2E will no longer appear for ${nickname}.`,
+    ),
   ).toBeVisible();
-  await expect(page.getByText(/off their shelf/)).toHaveCount(0);
   expect(await reportsFor(bookIds[0] ?? "")).toBe(1);
 
   await page

@@ -17,15 +17,15 @@ export type ShownError = { message: string; errorId?: string };
 export type ReportFormState =
   | { screen: "form"; draft: ReportDraft; error: ShownError | null }
   | { screen: "confirm"; draft: ReportDraft; error: ShownError | null }
-  /** Step 8. `removedFromShelf` is false when the book was only in a pending batch (7d). */
-  | { screen: "sent"; removedFromShelf: boolean }
+  /** Step 8. */
+  | { screen: "sent" }
   /** The report cannot go on from here; the message says why, with a way back. */
   | { screen: "stopped"; reason: StopReason; error: ShownError };
 
 export type StopReason = "alreadyReported" | "outcomeUnknown" | "refused";
 
 export type ActionAnswer =
-  | { ok: true; removedFromShelf: boolean }
+  | { ok: true }
   | { ok: false; error: { code: string; message: string; errorId?: string } };
 
 export type ReportFormEvent =
@@ -58,7 +58,7 @@ function afterAnswer(
   answer: ActionAnswer,
 ): ReportFormState {
   if (answer.ok) {
-    return { screen: "sent", removedFromShelf: answer.removedFromShelf }; // step 8
+    return { screen: "sent" }; // step 8
   }
   const { code } = answer.error;
   // 7a: the save failed and nothing was kept, so the parent may confirm again.

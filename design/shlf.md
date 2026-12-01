@@ -4,8 +4,8 @@
 **Team:** Team 05
 **Area:** `UC-SHLF`
 
-> **Realizes:** `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, `UC-SHLF-kid-rate-book`, `FR-RATE-rating`, `UC-SHLF-kid-dashboard`, `FR-SHLF-dashboard`, `FEAT-kid-dashboard`, `FR-REC-post-rating`, `UC-SHLF-parent-remove-book`, `FR-SHLF-parent-remove`, `FR-PAR-review`, `FR-ACCT-credentials` (the child's sign-in half, a supporting flow with no use case, `OI-46`), `DI-usage-records` (the sign-in record), `UC-SHLF-par-finish-book`, `FR-SHLF-finish-confirm` (the parent's half), `FR-NOTE-parent-note` and `FR-NOTE-flagging` (the finish note), `ROB-atomic-finish`
-> **Depends on:** `BR-child-structured-responses`, `UC-ADM-block-content` (extension 5b: a block removes the shelf entries), `BR-parent-account-linked`, `BR-kid-no-metrics`, `BR-kid-anonymous-profile`, `BR-parent-shelf-removal`, `FR-SHLF-categories`, `FR-SHLF-finish-confirm`, `UI-kid-no-metrics`, `USE-child-first-run`, `DI-child-credentials`, `SEC-auth`, `SEC-signin-throttling`, `SEC-role-authorization`, `USE-parent-light`; for `UC-SHLF-parent-remove-book`: `BR-parent-ultimate-say`, `ROB-no-data-loss`, `OI-25`, `OI-41`, and from [`design/par.md`](par.md) (`UC-PAR-report-book`): `removeShelfEntryInTx`, `createRemovalNoticeInTx`, `lockConsentForWrite`, `getChildForFamily` with a transaction handle, and the `shelf.parent-removed` audit shape; from [`design/par.md`](par.md) (`UC-PAR-delete-kid-account`): `lockChildForWrite`, its §8.2.8 rule and `children.writeVersion`; for `UC-SHLF-par-finish-book`: `BR-parent-note`, `BR-note-safety-flagging`, `BR-parent-ultimate-say`, `ROB-no-data-loss`, `SAF-flag-delivery`, `CI-in-app-alerts`, `OI-25`, `OI-30`, and from [`design/par.md`](par.md) (`UC-PAR-create-kid-account`): `insertParentNote`, `screenNote`, `insertNoteFlag`, `appendNoteFlagAudit` and its decision that the flag record is the admin's alert; from `UC-SHLF-kid-rate-book` above: the entry's `writeVersion`; from `UC-SHLF-kid-move-book` (#150, open): `shelfEntries.previousCategory`
+> **Realizes:** `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, `UC-SHLF-kid-rate-book`, `FR-RATE-rating`, `UC-SHLF-kid-dashboard`, `FR-SHLF-dashboard`, `FEAT-kid-dashboard`, `FR-REC-post-rating`, `UC-SHLF-parent-remove-book`, `FR-SHLF-parent-remove`, `UC-SHLF-kid-remove-book` (no `FR-*` covers it; it rests on `FEAT-shelf`, `OI-82`), `FR-PAR-review`, `FR-ACCT-credentials` (the child's sign-in half, a supporting flow with no use case, `OI-46`), `DI-usage-records` (the sign-in record), `UC-SHLF-par-finish-book`, `FR-SHLF-finish-confirm` (the parent's half), `FR-NOTE-parent-note` and `FR-NOTE-flagging` (the finish note), `ROB-atomic-finish`
+> **Depends on:** `BR-child-structured-responses`, `UC-ADM-block-content` (extension 5b: a block removes the shelf entries), `BR-parent-account-linked`, `BR-kid-no-metrics`, `BR-kid-anonymous-profile`, `BR-parent-shelf-removal`, `FR-SHLF-categories`, `FR-SHLF-finish-confirm`, `UI-kid-no-metrics`, `USE-child-first-run`, `DI-child-credentials`, `SEC-auth`, `SEC-signin-throttling`, `SEC-role-authorization`, `USE-parent-light`; for `UC-SHLF-parent-remove-book`: `BR-parent-ultimate-say`, `ROB-no-data-loss`, `OI-25`, `OI-41`, and from [`design/par.md`](par.md) (`UC-PAR-report-book`): `removeShelfEntryInTx`, `createRemovalNoticeInTx`, `lockConsentForWrite`, `getChildForFamily` with a transaction handle, and the `shelf.parent-removed` audit shape; from [`design/par.md`](par.md) (`UC-PAR-delete-kid-account`): `lockChildForWrite`, its §8.2.8 rule and `children.writeVersion`; for `UC-SHLF-par-finish-book`: `BR-parent-note`, `BR-note-safety-flagging`, `BR-parent-ultimate-say`, `ROB-no-data-loss`, `SAF-flag-delivery`, `CI-in-app-alerts`, `OI-25`, `OI-30`, and from [`design/par.md`](par.md) (`UC-PAR-create-kid-account`): `insertParentNote`, `screenNote`, `insertNoteFlag`, `appendNoteFlagAudit` and its decision that the flag record is the admin's alert; from `UC-SHLF-kid-rate-book` above: the entry's `writeVersion`; from `UC-SHLF-kid-move-book` (#150): `shelfEntries.previousCategory`; for `UC-SHLF-kid-remove-book`: `BR-kid-no-metrics`, `ROB-no-data-loss`, `OI-41`, `OI-72`, `OI-82`, `OI-83`, `OI-84`, and from `main`: `requireChild()`, `isOnShelf`, `removeShelfEntryInTx`, `lockChildForWrite`, `getFamilyIdForChild`, `lockConsentForWrite` and `getBooksForShelf`
 > **Related, designed separately:** `UC-PAR-report-book`, `UC-SHLF-kid-move-book` (#150)
 > **See:** [use cases, SHLF area](../docs/requirements/use-cases.md#shlf-shelf-feature-area), [specification](../docs/requirements/software-requirements-specification.md), [business rules](../docs/requirements/business-rules.md), [architecture-of-record](architectural-design.md), [PAR design](par.md)
 > **Designed against:** use cases v0.24 (updated in this PR), business rules v0.8, SRS v0.12 (updated in this PR), the PAR design, and the code on `main` and the merged `design/rec.md` as of 2026-11-18 (`requireParent()` in `sessions.ts` and `getChildForFamily` in `child-accounts.ts`, both used by the add-a-child pages). The Shelf and Catalog components have no code yet, and there is no shared parent layout guard: each parent page calls `requireParent()` itself.
@@ -20,7 +20,9 @@
 
 > **Revised for:** `UC-SHLF-kid-dashboard` (#76), 2026-11-27, against `main` at `95c6670`, which holds the merged rating design (#133), the child shelf and child sign-in (#148), the quiz (#149) and the child's recommendation list (#152). The dashboard placeholder page is on `main`; no dashboard code exists.
 
-**Status of this draft.** The parent's shelf view was revised from PR #42 after it was reviewed against the 2026-10-28 client answers: children no longer enter free text, so reflections, flagging of reflections and the 24-hour deletion window are gone. The child's shelf and child sign-in were added and revised through two rounds of review on PR #106. The questions test (design process step 3) was run on the first version of the child's half and still needs a re-run on the current design. Parent removal (`UC-SHLF-parent-remove-book`) was added on 2026-11-24. It covers `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, child sign-in and `UC-SHLF-parent-remove-book`; the other SHLF use cases are appended as each is designed. The child's rating flow (`UC-SHLF-kid-rate-book`, #79) was added on 2026-11-26 and revised after the reviews on PR #133; its questions test (design process Phase 4) was re-run in a fresh session on the revised design; the results are in the pull request description. The child move design (PR #150) was revised to align with the parent finish design (#155). Its questions-test results are in the pull request description. The parent's finish confirmation (`UC-SHLF-par-finish-book`, #80) was added on 2026-11-27. Its questions test was run on 2026-11-27 and the design revised for its results, which are in the pull request description; it still needs a re-run in a fresh session on the revised design.
+> **Revised for:** `UC-SHLF-kid-remove-book`, 2026-11-28, updated 2026-11-30 against `main` at `d90aaa8` (#158) and use cases v0.29; this PR's revision is v0.28, the number #158 left for it. That `main` holds #150 (`UC-SHLF-kid-move-book` designed), #155 (`UC-SHLF-par-finish-book` designed), #156 (`UC-SHLF-kid-rate-book` built) #159 (`UC-SHLF-parent-remove-book` built, with the `afterAudit` hook and the `childRemoves` fixture its race test uses) and #158 (`UC-SHLF-kid-dashboard` designed, filing `OI-80` and `OI-81`). The child's shelf (#148) links every entry to a placeholder at `/child/shelf/{bookId}/remove`.
+
+**Status of this draft.** The parent's shelf view was revised from PR #42 after it was reviewed against the 2026-10-28 client answers: children no longer enter free text, so reflections, flagging of reflections and the 24-hour deletion window are gone. The child's shelf and child sign-in were added and revised through two rounds of review on PR #106. The questions test (design process step 3) was run on the first version of the child's half and still needs a re-run on the current design. Parent removal (`UC-SHLF-parent-remove-book`) was added on 2026-11-24. It covers `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, child sign-in and `UC-SHLF-parent-remove-book`; the other SHLF use cases are appended as each is designed. The child's rating flow (`UC-SHLF-kid-rate-book`, #79) was added on 2026-11-26 and revised after the reviews on PR #133; its questions test (design process Phase 4) was re-run in a fresh session on the revised design; the results are in the pull request description. The child move design (PR #150) was revised to align with the parent finish design (#155). Its questions-test results are in the pull request description. The parent's finish confirmation (`UC-SHLF-par-finish-book`, #80) was added on 2026-11-27. Its questions test was run on 2026-11-27 and the design revised for its results, which are in the pull request description; it still needs a re-run in a fresh session on the revised design. The child's removal (`UC-SHLF-kid-remove-book`) was added on 2026-11-28; its build waits for the client's answer to `OI-82` or a recorded team decision to go ahead.
 
 ---
 
@@ -39,6 +41,8 @@ A child rates a book from its Finished shelf entry. The rating screen and its sa
 A parent decides whether a child really finished a book the child moved to Finished (`UC-SHLF-par-finish-book`). The design builds the page the parent shelf already links to for "Confirm finished" and "Edit note", a "Books to confirm" section on `/parent` as the in-app prompt, and one Shelf module with three writes: confirm (with an optional note), "not finished yet" (the book goes back with the child's notice) and editing the note. Each is one transaction that also writes the shelf entry, so it conflicts with the child's move or removal and with the other parent's decision, and only the first decision counts. The note is the parent note of `UC-PAR-create-kid-account`, screened by the same word list, now able to belong to a book. It adds two optional fields to `parentNotes` and no collection.
 
 `UC-SHLF-kid-dashboard` is the child's read-only "My Dashboard" screen, opened from the shelf. It writes nothing (POST-2) and stores nothing new: it joins three reads, each from the component that owns the data: the books a parent approved (Recommendation), the child's current interests as words (Recommendation), and what the child did with their books (Shelf, derived from the entries, ratings and finish confirmations that exist). It shows book data, words and time groups, never a number (`BR-kid-no-metrics`, §8.2.11). Whether that satisfies the rule is still open (`OI-31`), so this design is provisional on the client's answer.
+
+A child takes a book off their own shelf (`UC-SHLF-kid-remove-book`). The design replaces the placeholder page the child's shelf already links to and adds one Shelf function, `removeBookForChild`, which deletes the entry in one transaction and writes nothing else: no notice to anyone, no audit entry and no exclusion (Key decisions). The rating and the finish confirmation stay, because they live in their own collections, so the book's icon and rating come back if it is added again. It is also the real child's removal that `UC-SHLF-parent-remove-book`'s race test switches to from its fixture.
 
 ## Components & classes
 
@@ -472,6 +476,86 @@ classDiagram
 - `src/server/accounts-family/child-accounts.ts` (reused): `getChildDisplay`. `src/server/catalog/books.ts` (reused): `getBooksForShelf`. `src/server/accounts-family/book-reports.ts` (reused): `listExcludedBookIds`. `src/server/identity-access/sessions.ts` (reused): `requireChild()`.
 - **Not built here:** the badges (`OI-14`), the parent's counterpart (`UC-PAR-view-growth-report`), and the follow-up books after a rating (step 6 of `UC-SHLF-kid-rate-book`, `OI-2`, `OI-32`).
 
+### Remove a book from my shelf (`UC-SHLF-kid-remove-book`)
+
+```mermaid
+classDiagram
+    direction LR
+    class ChildRemovePage {
+        <<server component, replaces the placeholder>>
+        /child/shelf/[bookId]/remove
+    }
+    class childRemoveView {
+        <<new, server-only>>
+        +removeBookViewForChild(bookId) ChildRemoveView
+    }
+    class ChildRemoveConfirm {
+        <<new, client component>>
+    }
+    class childRemoveState {
+        <<new, pure>>
+        +nextChildRemoveState(state, event) ChildRemoveState
+    }
+    class childRemoveActions {
+        <<new, server action>>
+        +removeBookFromMyShelf(input) ActionResult
+    }
+    class childRemoval {
+        <<new, Shelf>>
+        +removeBookForChild(childSession, input) RemovalResult
+    }
+    class shelfEntries {
+        <<reused>>
+        +isOnShelf(childId, bookId) boolean
+        +removeShelfEntryInTx(tx, childId, bookId) entryId
+    }
+    class childAccounts {
+        <<reused>>
+        +lockChildForWrite(tx, childId) boolean
+        +getFamilyIdForChild(childId, tx) familyId or null
+    }
+    class families {
+        <<reused>>
+        +lockConsentForWrite(tx, familyId) boolean
+    }
+    class catalogBooks {
+        <<reused>>
+        +getBooksForShelf(bookIds) ShelfBook[]
+    }
+    class sessions {
+        <<reused>>
+        +requireChild() ChildSession
+    }
+    ChildRemovePage --> childRemoveView
+    ChildRemovePage --> ChildRemoveConfirm
+    childRemoveView --> sessions
+    childRemoveView --> shelfEntries
+    childRemoveView --> catalogBooks
+    ChildRemoveConfirm --> childRemoveState
+    ChildRemoveConfirm --> childRemoveActions
+    childRemoveActions --> sessions
+    childRemoveActions --> childRemoval
+    childRemoval --> childAccounts
+    childRemoval --> families
+    childRemoval --> shelfEntries
+```
+
+Each file is new unless marked reused.
+
+- `src/app/(child)/child/shelf/[bookId]/remove/page.tsx` (replaces the placeholder `main` has at this path): a server component, marked dynamic, that renders what `removeBookViewForChild` returns: the redirect to `/child/sign-in`, `notFound()`, the 1a message ("This book is already off your shelf.") with a large "Back to my shelf" button and no form (the accepted reading of 1a's "returns them to the shelf", Key decisions), or `ChildRemoveConfirm` with the book ID and title.
+- `.../remove/view.ts` (server-only): `removeBookViewForChild(bookId)` decides every page state on the server, as `view.ts` does for the parent's removal, so each state is tested without rendering. In order: `requireChild()` (`NOT_SIGNED_IN` is the redirect; `NOT_A_CHILD`, a parent or admin session, is `notFound`); then `isOnShelf(childId, bookId)` with the child ID **from the session**, which alone decides 1a, so an unknown or malformed ID, or a book on another child's shelf, is the same off-shelf state and reveals nothing about anyone else; last, `getBooksForShelf([bookId])` for the title. A book on the shelf that the Catalog does not return (a draft, or a blocked book whose entry survived) is offered for removal with the title "this book", as on the parent's page.
+- `.../remove/remove-confirm.tsx` (client component): renders the steps of `remove-state.ts` and holds no rule of its own. The **confirmation** (step 3) reads "Remove _&lt;title&gt;_ from your shelf?" and "Any rating you gave and any finish your grown-up confirmed will stay saved. A finished mark comes back if you put the book back." (a book whose finish was never confirmed has no mark) Its large buttons are "Remove from my shelf" and "Keep it on my shelf" (labels: Key decisions). "Keep it on my shelf" is a link back to `/child/shelf` with no request (3a). On `ok` it calls `router.replace("/child/shelf")` (step 6), so Back does not return to the confirmation.
+- `.../remove/remove-state.ts` (pure: no React, no server code): `nextChildRemoveState(state, event)`. "Remove from my shelf" moves the confirmation to pending, and a second tap while pending changes nothing, so the button is disabled. Outcomes: `ok` gives the return to the shelf; `ALREADY_OFF_SHELF` gives the 1a message with "Back to my shelf"; `SAVE_FAILED` returns to the confirmation with "That didn't work. Your book is still on your shelf. You can try again." (5a); `OUTCOME_UNKNOWN` gives "We're not sure that worked. Look at your shelf to check." with "Back to my shelf" and no "Remove from my shelf" button (5a); **a rejected action call** (the promise rejects, for example when the network drops) is treated as `OUTCOME_UNKNOWN`, because the request may have reached the server and the removal may have committed; `CHILD_NOT_FOUND` and `CONSENT_NOT_CONFIRMED` give "Something went wrong. Please ask a grown-up.", the rating flow's wording; `NOT_SIGNED_IN` and `NOT_A_CHILD` go to `/child/sign-in` with `window.location.replace`, as the rating form does, so Back does not return to a page the session can no longer use. The error ID that comes with `SAVE_FAILED` and `OUTCOME_UNKNOWN` is logged on the server and never shown on the child's screen (§8.2.11). "Keep it on my shelf" is a link, not a step.
+- `.../remove/actions.ts` and `schema.ts`: `removeBookFromMyShelf`, a verb-first server action (§8.2.3), and its zod schema (§8.2.5): `bookId` a non-empty string of at most 100 characters, as in `saveRating`, and `confirmed`, which must be the literal `true`. Unknown keys (such as a `childId`) are stripped, since the child comes from the session. Order: `requireChild()`, validate, then `removeBookForChild`. A malformed `bookId` is `INVALID_INPUT`, which wins over `NOT_CONFIRMED`, as in `removeBookFromShelf` (#159). On `ok` it calls `revalidatePath("/child/shelf")`, so the shelf the child returns to no longer lists the book. A failed `revalidatePath` is logged through `logUnexpectedError` and the `ok` result stands, as in `dismissChildNotice`: the removal has committed, and reporting it as a failure would be false.
+- `src/server/shelf/child-removal.ts` (server-only): `removeBookForChild(childSession, { bookId })` runs one `withTransaction` (§8.2.8), in the order `recordRating` uses:
+  1. `lockChildForWrite(tx, childId)`. If it matches nothing, the result is `CHILD_NOT_FOUND` (5b).
+  2. `getFamilyIdForChild(childId, tx)` on the same `tx`. `null` is `CHILD_NOT_FOUND` (5b).
+  3. `lockConsentForWrite(tx, familyId)`. If it matches nothing (consent not confirmed, or revoked), the result is `CONSENT_NOT_CONFIRMED` (5b).
+  4. `removeShelfEntryInTx(tx, childId, bookId)` (step 5). If it deleted nothing, the result is `ALREADY_OFF_SHELF` (1a).
+
+  Each refusal is thrown as a sentinel inside the callback, so the transaction aborts and the increments from steps 1 and 3 are not kept. It writes no notice, no audit entry, no exclusion and no report, and it never touches `ratings` or `finishConfirmations` (POST-2, POST-4). Any other error is logged through `logUnexpectedError` and its error ID returned: `OUTCOME_UNKNOWN` if the error that leaves `withTransaction` carries MongoDB's `UnknownTransactionCommitResult` label, `SAVE_FAILED` otherwise (5a), as in `removeBookForParent`. Returns `ok(null)`. The callback holds no state outside the transaction, so a rerun is harmless. **This is the function `UC-SHLF-parent-remove-book`'s race test calls in place of its `childRemoves` fixture** (Tests).
+- **Reused from `main`, unchanged:** `requireChild()` (`src/server/identity-access/sessions.ts`), `isOnShelf` and `removeShelfEntryInTx` (`src/server/shelf/shelf-entries.ts`), `lockChildForWrite` and `getFamilyIdForChild` (`src/server/accounts-family/child-accounts.ts`), `lockConsentForWrite` (`src/server/accounts-family/families.ts`), `getBooksForShelf` (`src/server/catalog/books.ts`), and `getShelfForChild`, whose `actions` already list `remove` for every entry, including one awaiting confirmation.
+
 ## Sequence
 
 ### UC-SHLF-kid-rate-book
@@ -787,6 +871,59 @@ sequenceDiagram
 
 The audit append is the only interaction with no use case step; §8.2.9 requires one for every parent shelf removal. Extension 5b needs nothing here: a notice has no expiry, and the child's shelf shows it until the child taps OK (`dismissChildNotice`, above).
 
+### UC-SHLF-kid-remove-book: remove a book from my shelf
+
+```mermaid
+sequenceDiagram
+    actor C as Child
+    participant UI as Remove page
+    participant ACT as removeBookFromMyShelf
+    participant IA as Identity & Access
+    participant SH as Shelf
+    participant AF as Accounts & Family
+    participant CAT as Catalog
+    participant DB as Database
+    C->>UI: Open a book on the shelf, tap "Remove" (steps 1 and 2)
+    UI->>IA: requireChild()
+    UI->>SH: isOnShelf(session's childId, bookId)
+    alt not on the shelf (1a)
+        UI-->>C: "This book is already off your shelf", back to the shelf, no form
+    end
+    UI->>CAT: getBooksForShelf([bookId]) for the title ("this book" if not returned)
+    UI-->>C: Confirm; any rating and confirmed finish stay saved, a finished mark returns if added back (step 3)
+    alt cancel (3a)
+        C->>UI: "Keep it on my shelf": back to the shelf, no request
+    end
+    C->>UI: "Remove from my shelf" (step 4)
+    UI->>ACT: removeBookFromMyShelf(bookId, confirmed)
+    ACT->>IA: requireChild()
+    ACT->>ACT: Validate with the zod schema
+    ACT->>SH: removeBookForChild(child session, bookId) (step 5)
+    SH->>DB: Begin transaction
+    SH->>AF: lockChildForWrite, getFamilyIdForChild, lockConsentForWrite
+    alt child gone, or consent not confirmed or revoked
+        SH->>DB: Abort, nothing kept
+        SH-->>ACT: CHILD_NOT_FOUND or CONSENT_NOT_CONFIRMED
+    end
+    SH->>DB: removeShelfEntryInTx (step 5)
+    alt nothing deleted (1a, removed since the page loaded)
+        SH->>DB: Abort, nothing kept
+        SH-->>ACT: ALREADY_OFF_SHELF
+    end
+    alt the transaction did not commit (5a)
+        SH-->>ACT: SAVE_FAILED, error ID logged, the entry stays
+    else commit result unknown (5a)
+        SH-->>ACT: OUTCOME_UNKNOWN, error ID logged; may have been saved
+    end
+    SH->>DB: Commit
+    Note over SH,DB: Rating and finish confirmation untouched (POST-2, POST-4); no notice, audit entry or exclusion
+    ACT->>ACT: revalidatePath("/child/shelf")
+    ACT-->>UI: ok
+    UI-->>C: Back to the shelf, without the book (step 6)
+```
+
+Two interactions have no use case step. The two locks are the pattern every child shelf write follows (Key decisions); §8.2.8 does not require the child lock for a delete. The revalidation is how step 6 shows the shelf without the book.
+
 ### Supporting flows with no use case (`OI-46`): child sign-in and sign-out
 
 These are **not steps of `UC-SHLF-kid-view-shelf`**; its PRE-1 assumes them. The developer chose (2026-11-19) to design them here.
@@ -929,6 +1066,14 @@ For 3c, the first submission writes nothing and asks, “Your parent hasn't conf
 | Server action `removeBookFromShelf` (steps 4–6) | A signed-in Main or Sub Parent; the family comes from the session | `childId`, `bookId`, `confirmed` | `{ ok: true }` and nothing else | `NOT_CONFIRMED` when `confirmed` is not `true`. `INVALID_INPUT` when an ID is missing or not a string. `CHILD_NOT_FOUND` for a child outside the session's family, an unknown child, or one deleted during the save, with the same answer for all three. 5d: `CONSENT_NOT_CONFIRMED` when the family's consent is not confirmed or has been revoked, including by a revocation that commits during the save, nothing written. 3b: `ALREADY_OFF_SHELF`, nothing written. 5a: `SAVE_FAILED` with an error ID when the transaction did not commit, nothing written, or `OUTCOME_UNKNOWN` with an error ID when the commit's result is unknown: the removal may have been saved, and the parent is told to check the shelf before trying again. 5b and 5c are not errors. Not a parent: refused (§8.1). |
 
 No response says which parent removed a book or why. The child's notice holds the book ID only (§8.2.11). It is the same `book-removed` notice the child's shelf already reads, so `UC-SHLF-kid-view-shelf` needs no change.
+
+### UC-SHLF-kid-remove-book
+
+| Endpoint or job | Caller (who may) | Request | Success | Errors, by extension |
+|---|---|---|---|---|
+| Page `/child/shelf/{bookId}/remove` (UC-SHLF-kid-remove-book steps 1–3, from `UC-SHLF-kid-view-shelf`) | A signed-in child; the child is the session's, never a parameter | `bookId` in the path | The confirmation: the book's title ("this book" when the Catalog does not return it, 1b), the kept-records sentence ("Any rating you gave and any finish your grown-up confirmed will stay saved. A finished mark comes back if you put the book back."), "Remove from my shelf" and "Keep it on my shelf". The payload is the book ID and title only: no `childId`, nickname, date or count (§8.2.11) | No session: redirect to `/child/sign-in`. A parent or admin session: `404`. 1a: a book not on this child's shelf, including an unknown or malformed ID or another child's book, shows "This book is already off your shelf." with "Back to my shelf" and no form. 3a: "Keep it on my shelf" is a link and sends no request |
+| Server action `removeBookFromMyShelf` (UC-SHLF-kid-remove-book steps 4–6) in `src/app/(child)/child/shelf/[bookId]/remove/actions.ts` | A signed-in child; the child comes from the session, never the request | `bookId`, `confirmed` | `{ ok: true, data: null }`; `/child/shelf` is revalidated and the page returns the child to it (step 6) | `NOT_SIGNED_IN`, `NOT_A_CHILD`: nothing written, the page goes to `/child/sign-in`. `INVALID_INPUT` when `bookId` is missing, empty, over 100 characters or not a string. `NOT_CONFIRMED` when `confirmed` is not `true`. 1a: `ALREADY_OFF_SHELF`, nothing written. 5b: `CHILD_NOT_FOUND` when the child was deleted before or during the save, nothing written, with the same message as consent. 5b: `CONSENT_NOT_CONFIRMED` when the family's consent is not confirmed or was revoked, including by a revocation that commits during the save, nothing written; the child sees "Something went wrong. Please ask a grown-up." 5a: `SAVE_FAILED` with an error ID (logged, never shown to the child) when the transaction did not commit, the entry stays and the child may try again; `OUTCOME_UNKNOWN` with an error ID (likewise not shown) when the commit's result is unknown, and the child is told to look at the shelf; a retry after a commit that applied gets `ALREADY_OFF_SHELF`. A rejected call in the browser is shown as `OUTCOME_UNKNOWN` |
+| `removeBookForChild(childSession, { bookId })` in Shelf | Only the action above, and `UC-SHLF-parent-remove-book`'s race test | The child session; the child ID is never a parameter | `ok(null)`; the entry is deleted and nothing else is written | The codes above from `CHILD_NOT_FOUND` on. It never deletes another child's entry |
 
 ### Supporting flows (`OI-46`): child sign-in and sign-out
 
@@ -1122,6 +1267,30 @@ Errors use the §8.2.1 shape. Messages are short and written for a child, and sa
 
 **Step 6 is a result screen, a step of `remove-state.ts`, not a redirect.** Rejected: a redirect to the shelf with a query flag. That adds a URL parameter to a read-only page, and a reload or shared link would repeat the message.
 
+### UC-SHLF-kid-remove-book
+
+**The parent is not told** (team proposal, `OI-83`). The use case writes no notice, and `UC-SHLF-parent-remove-book` calls this use case its counterpart "which does not notify anyone". The parent's shelf view reads fresh, so the book is simply gone the next time the parent looks. No audit entry is written either: §8.2.9 lists parent shelf removals, not a child's. Rejected: a notice to the parent, or an audit entry a later parent view could read, because no step asks for either and the charter rules out notifications a use case does not ask for. If the client wants the parent told, `OI-83` brings a use case change first.
+
+**A child's removal writes no exclusion** (team proposal, `OI-72`, which already names this use case). The book may come back in a later quiz batch or the child's own search, as after a parent's plain removal; the quiz filters only `listExcludedBookIds`, so nothing else changes. POST-3 and the Assumptions hold: the removal itself puts nothing back in the child's recommendations. Rejected: a per-child exclusion, which would give a child's tap the permanent effect of a report (`KD-book-exclusion`, `BR-parent-report-book`) with no undo.
+
+**The removal takes the child lock and the consent lock before the delete, in the order `recordRating` uses** (developer, 2026-11-28). The consent lock refuses a child session that outlives a revoked consent (revocation does not end child sessions until `UC-PAR-revoke-consent` is built), as rating and the move design already do, and it serializes with a revocation: whichever commits first wins and MongoDB reruns the other. §8.2.8 does not require `lockChildForWrite` for a write that only deletes, and the delete would conflict with a child deletion anyway; it is taken so every shelf write a child or parent makes has one lock order a reviewer checks once, at the cost of one increment. Rejected: a bare delete, which would change a child's records after the family revoked consent and break that pattern; and the consent lock alone, which saves one increment and makes this the one shelf write with a different order.
+
+**1a is decided by the delete itself, inside the transaction.** `removeBookForChild` treats "`removeShelfEntryInTx` deleted nothing" as 1a and aborts, as `removeBookForParent` does for its 3b. A double tap, a parent's removal, a report, a block, a rating, a move or a finish decision all write the same entry document, so MongoDB aborts and reruns one of them and exactly one outcome stands. Against a parent: if the child wins, the child gets `ok`, the parent gets `ALREADY_OFF_SHELF`, and there is no removal notice or `shelf.parent-removed` entry; if the parent wins, the child gets `ALREADY_OFF_SHELF` and later sees the parent's removal notice on the shelf. Against a block, the child's 1a message says only that the book is already off the shelf, so the child learns nothing about the block. Rejected: a read before the delete, which two requests can both pass.
+
+**Step 6 returns the child to the shelf, with no result screen.** The action revalidates `/child/shelf` and the page replaces itself with it, so the shelf shows without the book and Back does not reopen the confirmation. Rejected: the parent flow's result screen, which the use case does not have (step 6 "returns the child to the shelf"); and a `?removed=` flag, which adds a URL parameter to a read-only page.
+
+**1a shows a message with a "Back to my shelf" button, not a silent redirect.** This is the accepted reading of 1a's "tells the child the book has already been removed and returns them to the shelf": the child reads the message, and the button returns them. Rejected: redirecting straight to the shelf, which would skip the telling, or showing the message for a few seconds and then redirecting, which a six-year-old may not finish reading.
+
+**The labels are "Remove" on the shelf, then "Remove from my shelf" and "Keep it on my shelf" on the confirmation** (team wording; the client confirms it under `OI-84`). The glossary has no term for the removal itself; its term is **Shelf**, which the child sees as "My Shelf", so the labels say "my shelf" and use no synonym. The shelf's link keeps the "Remove" label it already has on `main` (`ACTION_LABELS` in `shelf-browser.tsx`, beside "Move" and "Rate"), and the confirm button carries step 2's "Remove from shelf" in the child's words. The question reads "Remove _&lt;title&gt;_ from your shelf?". Rejected: renaming the shelf link to "Remove from shelf", which would change the built `UC-SHLF-kid-view-shelf` screen and break its one-word set; and "Take it off", an earlier draft, which says something other than step 2.
+
+**A rejected action call is `OUTCOME_UNKNOWN`, not `SAVE_FAILED`** (developer, 2026-11-28). When the browser's call fails without a response, the request may have reached the server and committed, so "your book is still on your shelf" could be false. The child is told to look at the shelf, and a retry after a removal that did commit finds the book gone (1a). Rejected: `SAVE_FAILED` for a network failure, which could tell a child the book is still there when it is not.
+
+**The confirmation always reads "Any rating you gave and any finish your grown-up confirmed will stay saved. A finished mark comes back if you put the book back."** (team wording, `OI-84`). Step 3 says "any parent-confirmed finish", and the sentence is true whether or not the book has either: "any" covers a book with no rating or no confirmed finish, and "a finished mark" promises no mark to a book whose finish was never confirmed. Rejected: wording that depends on whether a rating or confirmation exists, which adds a read to the page for a difference in wording.
+
+**The action makes no Catalog check, and the page offers a book the Catalog does not return as "this book"** (1b), for the reasons the parent's removal gives above: removing an entry does not depend on the book being active, and a book still on the shelf must stay removable. The child's shelf leaves such an entry out, so the child reaches this only by its path.
+
+**An entry awaiting confirmation can be removed, and that cancels the parent's request** (developer, 2026-11-19, "An entry awaiting confirmation can still be moved or removed" above). Awaiting is derived, not stored: it is a Finished entry with no `finishConfirmations` record (Data model). No parent prompt or request record is stored anywhere, so deleting the entry leaves nothing behind, and the parent's "Confirm finished" is simply gone on the next read. A parent decision racing the removal writes the same entry and loses or wins as above (`UC-SHLF-par-finish-book` 1a).
+
 ### Child sign-in (no use case, `OI-46`)
 
 **A separate `/child/sign-in`, not the parent's `/sign-in`.** Rejected: one form that tells an email from a username, which mixes the two throttle policies and shows a six-year-old a parent screen.
@@ -1246,6 +1415,8 @@ The consent notice names the sign-in times, the activity times and the cookie, e
 
 `UC-SHLF-parent-remove-book` adds no collection or field: `SHELF_ENTRY` and `CHILD_NOTICE` (`book-removed`) are defined above in this Data model, the `shelf.parent-removed` audit shape and `children.writeVersion` in [`design/par.md`](par.md)'s Data model. Every `childId` in this document is the child's internal UUID, stored as a string.
 
+`UC-SHLF-kid-remove-book` adds no collection or field. It deletes one `SHELF_ENTRY`, and the entry's `writeVersion` and `previousCategory`, where present, go with it. `RATING` and `FINISH_CONFIRMATION` are untouched (POST-2, POST-4), and `children.writeVersion` and the Consent Record's `consentWriteVersion` are incremented by the two locks.
+
 ### Additions for the parent's finish confirmation (`UC-SHLF-par-finish-book`)
 
 ```mermaid
@@ -1335,6 +1506,17 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 - **Logging:** an unexpected error is logged through `logUnexpectedError` with an error ID; never the note text, the nickname or a session ID (8.2.7).
 - **Child-facing views:** the child sees only the icon, the rating step and the fixed `finish-declined` wording, which names no parent (8.2.11). The note never reaches a child's screen.
 - **Safety Flagging:** `screenNote` and `insertNoteFlag`, unchanged; the word list is still empty, so every note is saved `check_not_run` until it is written (`RISK-flag-detection-unspecified`).
+
+### Removal by the child (`UC-SHLF-kid-remove-book`)
+
+- **Sessions:** `requireChild()` in the page, its view and the action (8.1); the child ID is the session's.
+- **Validation:** the zod schema in the action is the check that counts (8.2.5); confirming is a fixed choice, not text (`BR-child-structured-responses`).
+- **Persistence:** one transaction with the child lock, the consent lock and the delete (8.2.8).
+- **Error handling:** codes as in the API contract (8.2.1); no response carries an exception's text.
+- **Logging:** an unexpected error is logged with an error ID; no title, nickname or session ID is logged (8.2.7).
+- **Audit and notices:** none (Key decisions).
+- **Child-facing views:** the page shows the book's title and nothing about the child (8.2.11).
+- **Child data inventory:** unchanged; a removal stores nothing new.
 
 ## Tests
 
@@ -1474,6 +1656,35 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 | No exclusion | integration | After a removal, `listExcludedBookIds` for the child does not include the book, and no report is written |
 | Logging | unit | Nothing logged for a failed or refused removal contains the book title, the nickname or the notice text (§8.2.7) |
 
+### UC-SHLF-kid-remove-book
+
+| Use case, flow | Level | Asserts |
+|---|---|---|
+| UC-SHLF-kid-remove-book main, POST-1, POST-2, POST-4 | integration | Under a fixed clock, `removeBookForChild` deletes the child's entry and returns `ok`; the child's rating and finish confirmation for the book are unchanged; no `childNotices` record, audit entry or report exists |
+| UC-SHLF-kid-remove-book POST-3, no exclusion (`OI-72`) | integration | After a removal, `listExcludedBookIds` for the child does not include the book |
+| UC-SHLF-kid-remove-book POST-4, added back | integration | After the entry is inserted again (fixture), `getShelfForChild` and `getShelfForParent` show the confirmed-finished icon and the rating again |
+| UC-SHLF-kid-remove-book, awaiting entry | integration | Removing a Finished entry with no confirmation record succeeds and writes no confirmation; the parent's shelf view no longer shows the book or "Confirm finished" |
+| UC-SHLF-kid-remove-book, parent not told (`OI-83`) | integration | After a removal, the parent's shelf view omits the book on its next load, and nothing is written for the parent: no notice, no audit entry |
+| UC-SHLF-kid-remove-book 3, page | integration | For a book on the child's shelf, `removeBookViewForChild` returns the confirmation with the title; for one the Catalog does not return (a draft, and separately a blocked book whose entry survived) it returns the confirmation with "this book", and removing it succeeds; no session returns the redirect to `/child/sign-in`; a parent or admin session returns `notFound` |
+| UC-SHLF-kid-remove-book 1a, page | integration | A book not on the child's shelf, an unknown ID, a malformed ID, and a book on another child's shelf all return the off-shelf state with no form; the other child's entry is untouched |
+| UC-SHLF-kid-remove-book 1a, action | integration | Removing a book not on the shelf returns `ALREADY_OFF_SHELF`, writes nothing, and leaves the child's `writeVersion` and the family's `consentWriteVersion` unchanged |
+| UC-SHLF-kid-remove-book 1a, double tap | integration | Two removals of the same entry at once leave exactly one deletion; one returns `ok` and the other `ALREADY_OFF_SHELF` |
+| UC-SHLF-kid-remove-book 1a, race, parent and child | integration | In `src/server/shelf/parent-removal.int.test.ts` (`UC-SHLF-parent-remove-book`, #159), both race tests switch the child's side to `removeBookForChild`, with their existing assertions kept. Parent wins: only this test uses the `childRemoves` fixture (`:226`), run from the existing `afterAudit` hook; `removeBookForChild` replaces it there. One removal notice and one `shelf.parent-removed` entry exist, and the child gets `ALREADY_OFF_SHELF`. Child wins: on `main` this test (`:249`–`262`) holds the child's transaction open with a raw session and `deleteOne`, so no existing hook fits. `/implement` adds a new run-once test hook after `removeShelfEntryInTx` (a `vi.mock` wrapper of `@/server/shelf/shelf-entries` that calls the real function, then runs the hook once, the same mechanism as `afterAudit`), and the test uses it to hold `removeBookForChild`'s transaction open while the parent's removal starts. The child gets `ok`, the parent gets `ALREADY_OFF_SHELF`, and no notice or audit entry exists |
+| UC-SHLF-kid-remove-book 3, form steps | unit | In `remove-state.ts`, "Remove from my shelf" moves the confirmation to pending and a second tap while pending changes nothing; `ok` gives the return to the shelf; `ALREADY_OFF_SHELF` gives the 1a message; `SAVE_FAILED` returns to the confirmation with "Your book is still on your shelf"; `OUTCOME_UNKNOWN` gives the look-at-your-shelf message with no "Remove from my shelf" button; a rejected action call gives the same state as `OUTCOME_UNKNOWN`, not `SAVE_FAILED`; `CHILD_NOT_FOUND` and `CONSENT_NOT_CONFIRMED` give the ask-a-grown-up message; the two session codes go to `/child/sign-in` |
+| UC-SHLF-kid-remove-book main, 3a, 1a | end-to-end | The test seeds the child's shelf entry, rating and finish confirmation with direct database fixtures, since no flow on `main` writes all three. From the child's shelf: tap a book, then "Remove"; the confirmation names the book and reads "Any rating you gave and any finish your grown-up confirmed will stay saved. A finished mark comes back if you put the book back."; "Remove from my shelf" is disabled while pending, and the child is back on the shelf without the book. "Keep it on my shelf" returns to the shelf and writes nothing (3a). Opening the remove page of a book already removed shows "This book is already off your shelf." and no form (1a) |
+| UC-SHLF-kid-remove-book 5a, rejected call | end-to-end | With the action's request aborted in the browser (a Playwright route that fails it), the page shows the look-at-your-shelf message and no "Remove from my shelf" button, not "Your book is still on your shelf" |
+| UC-SHLF-kid-remove-book 5a, forced abort | integration | With no `withTransaction` mock, a real failure before commit (the delete runs, then the run-once test hook after `removeShelfEntryInTx`, the hook the 1a race row adds, throws inside the transaction): the transaction rolls back, the entry is still there, `writeVersion` and `consentWriteVersion` are unchanged, and the result is `SAVE_FAILED` with an error ID and no exception text; a retry succeeds |
+| UC-SHLF-kid-remove-book 5a, unknown commit | integration | Only the commit boundary is mocked, reusing #159's commit mock (`parent-removal.int.test.ts:368`) the same way (it wraps `ClientSession.commitTransaction` so the real commit applies, then throws an error labelled `UnknownTransactionCommitResult` with code 50). The result is `OUTCOME_UNKNOWN` with an error ID, one error is logged with that ID, the entry is gone, and a retry gets `ALREADY_OFF_SHELF` |
+| UC-SHLF-kid-remove-book 5b, consent refused | integration | A family whose consent is revoked, and one whose consent was never confirmed, get `CONSENT_NOT_CONFIRMED`; the entry, `writeVersion` and `consentWriteVersion` are unchanged. A successful removal increments `consentWriteVersion` by one |
+| UC-SHLF-kid-remove-book 5b, consent race, revocation first | integration | A revocation (a fixture writing `revokedAt` in its own transaction, until `UC-PAR-revoke-consent` is built, as in #159) that commits before the removal's consent lock: the removal returns `CONSENT_NOT_CONFIRMED`, the entry is kept, and no `writeVersion` or `consentWriteVersion` increment from the removal is kept |
+| UC-SHLF-kid-remove-book 5b, consent race, removal first | integration | The same fixture started after the removal's consent lock and before its commit: the removal commits (the entry is gone), and the revocation, rerun after the conflict, then commits, leaving the family revoked |
+| UC-SHLF-kid-remove-book 5b, child deleted first | integration | When the child's deletion (`UC-PAR-delete-kid-account`) commits first, a removal by the child's still-held session returns `CHILD_NOT_FOUND` and writes nothing |
+| UC-SHLF-kid-remove-book, removal first, then deletion | integration | When the removal commits first, its entry is gone, and the child's deletion that follows still deletes the rest of the child's records, including the kept rating and finish confirmation |
+| UC-SHLF-kid-remove-book, confirmation and input | integration | `confirmed` missing or not `true` returns `NOT_CONFIRMED`; a missing, empty, over-long or non-string `bookId` returns `INVALID_INPUT`, which wins when both are wrong; a `childId` in the body is ignored and only the session's child's entry can be removed; nothing is written on a refusal |
+| UC-SHLF-kid-remove-book, authorization | integration | A signed-out caller gets `NOT_SIGNED_IN`; a parent session and an admin session get `NOT_A_CHILD`; nothing is written |
+| UC-SHLF-kid-remove-book, payload | integration | The page's payload holds the book ID and title only, with no `childId`, nickname, date or count |
+| UC-SHLF-kid-remove-book, logging | integration | Nothing logged for a refused or failed removal contains the book title, the nickname or a session ID (§8.2.7) |
+
 ### Supporting flows (`OI-46`): child sign-in and sign-out
 
 | Flow | Level | Asserts |
@@ -1585,6 +1796,8 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 **For `UC-SHLF-parent-remove-book`:** None. §8.2.8 already lists "a shelf removal and its notice (`UC-SHLF-parent-remove-book`)" as one transaction, and §8.2.9 already lists parent shelf removals. The `lockChildForWrite` rule is already in §8.2.8, from [`design/par.md`](par.md) (`UC-PAR-delete-kid-account`).
 
 **For `UC-SHLF-par-finish-book`:** the team decision that the flag record is the admin's alert (`docs/Team_Decisions.md`, 2026-11-27) is applied in architecture v0.26: §1.2's quality goal row, §4, the Safety Flagging and Notification rows of §5.2, §8.2.8, §8.2.9 and the risk table no longer speak of a separate admin alert. §8.2.8 already lists the finish confirmation's transaction, and the `lockChildForWrite` rule covers its inserts.
+
+**For `UC-SHLF-kid-remove-book`:** None. §8.2.8 already exempts a write that only deletes from the `lockChildForWrite` rule; this design takes the lock anyway (Key decisions), which needs no rule change. §8.2.9 does not list a child's removals, so no audit entry is added.
 
 **For `UC-SHLF-kid-rate-book`:** None. §8.2.8's `lockChildForWrite` rule already covers the rating's inserting write, and `lockConsentForWrite` is the pattern `design/par.md` and `design/rec.md` fix. The README's child data inventory gains a `ratings` row (see Reuse & cross-cutting).
 
@@ -1740,3 +1953,13 @@ Built as designed: `removeBookForParent` in `src/server/shelf/parent-removal.ts`
 - **Editing the note of a blocked book (client, `OI-77`).** 4c says "at any time," but a blocked book has no title to show, and the note box is withheld. The note is kept. Proposed: the note becomes editable again if the book is unblocked (`UC-ADM-unblock-content`).
 - **A superseded note after its flag is resolved (team, for `UC-ADM-flag-review`'s design).** A flagged finish note that an edit replaced is kept, with `supersededAt`, only so the admin can review the flagged text (8c). Nothing here deletes it once the flag is resolved, so as designed it stays until the child's records are deleted. Proposed: when an admin unflags it, the same transaction deletes the superseded note; when the account is suspended, the text is kept only as the dangerous content list keeps it (`OI-27`). `UC-ADM-flag-review`'s design adopts this or changes it.
 - **Reaching a removed book's note (team).** The note of a book removed from the shelf is editable, but only by its URL, because the parent shelf view lists only books on the shelf. Proposed: accept this for now; a list of confirmed books, if wanted, is the parent shelf view's design.
+
+**For `UC-SHLF-kid-remove-book`:**
+
+- **May a child remove a book at all? (client, `OI-82`)** The use case's Description says it needs client confirmation before it is built, and no source describes it. This design is written so the shape is reviewed now, and `/implement` waits for the client's answer or a recorded team decision to go ahead (developer, 2026-11-28). If the client says no, the placeholder page stays, `remove` comes out of the child's `actions`, and the race test keeps its fixture.
+- **Is the parent told? (client, `OI-83`)** Designed as no: no notice and no audit entry.
+- **Can a removed book be recommended again? (client, `OI-72`)** Designed as yes: no exclusion is written.
+- **Wording (client, `OI-84`).** "Remove", "Remove from my shelf", "Keep it on my shelf" and the kept-records sentence are the team's and wait for the client under `OI-84`; the question and the messages in Components are the team's too, and the client has not seen them.
+- **Merge order (team).** #159, merged, holds the race test this design changes; `/implement` swaps its fixture for `removeBookForChild` and adds the hook the child-wins row needs (Tests).
+- **Rating race fixture (team, optional).** #156's `ratings.int.test.ts` also removes the entry with a raw delete in its 1a race row. It exercises the same write conflict, so switching it to `removeBookForChild` is optional and not part of this build.
+- **Inherited:** rating visibility once the entry is gone (`OI-41`).

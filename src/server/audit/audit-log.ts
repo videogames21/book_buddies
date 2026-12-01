@@ -89,6 +89,13 @@ export async function appendChildDeletedAudit(
 // event is about: IDs only, never a title, name, reason or text (§8.2.9).
 export type AuditEntry =
   | {
+      event: "child-data-viewed" | "child-data-exported";
+      actorId: string;
+      actorRole: "parent";
+      childId: string;
+      recordId: string;
+    }
+  | {
       event: "catalog.book_added";
       actorId: string;
       actorRole: "admin";
@@ -112,6 +119,21 @@ export type AuditEntry =
       recordId: ObjectId;
       /** So the deleted entry can still be identified. */
       bookId: string;
+    }
+  | {
+      event:
+        | "catalog.book_blocked"
+        | "report.discarded"
+        | "report.closed_as_blocked";
+      actorId: string;
+      actorRole: "admin";
+      recordId: string;
+    }
+  | {
+      event: "report.parent_warned";
+      actorId: string;
+      actorRole: "admin";
+      recordId: ObjectId;
     };
 
 /** Appends one entry inside the caller's transaction, so it exists only if the change does. */
@@ -135,6 +157,27 @@ export async function ensureAuditCollection(db: Db): Promise<void> {
   await ensureCollection(db, "auditLog", {
     bsonType: "object",
     oneOf: [
+      {
+        required: [
+          "actorId",
+          "actorRole",
+          "event",
+          "childId",
+          "recordId",
+          "occurredAt",
+        ],
+        additionalProperties: false,
+        properties: {
+          _id: { bsonType: "objectId" },
+          actorId: { bsonType: "objectId" },
+          actorRole: { enum: ["parent"] },
+          event: { enum: ["child-data-viewed", "child-data-exported"] },
+          childId: { bsonType: "string" },
+          recordId: { bsonType: "string" },
+          occurredAt: { bsonType: "date" },
+        },
+      },
+
       {
         required: [
           "actorId",
@@ -247,6 +290,36 @@ export async function ensureAuditCollection(db: Db): Promise<void> {
           childId: { bsonType: "string" },
           recordId: { bsonType: "objectId" },
           bookId: { bsonType: "string" },
+          occurredAt: { bsonType: "date" },
+        },
+      },
+      {
+        required: ["actorId", "actorRole", "event", "recordId", "occurredAt"],
+        additionalProperties: false,
+        properties: {
+          _id: { bsonType: "objectId" },
+          actorId: { bsonType: "objectId" },
+          actorRole: { enum: ["admin"] },
+          event: {
+            enum: [
+              "catalog.book_blocked",
+              "report.discarded",
+              "report.closed_as_blocked",
+            ],
+          },
+          recordId: { bsonType: "string" },
+          occurredAt: { bsonType: "date" },
+        },
+      },
+      {
+        required: ["actorId", "actorRole", "event", "recordId", "occurredAt"],
+        additionalProperties: false,
+        properties: {
+          _id: { bsonType: "objectId" },
+          actorId: { bsonType: "objectId" },
+          actorRole: { enum: ["admin"] },
+          event: { enum: ["report.parent_warned"] },
+          recordId: { bsonType: "objectId" },
           occurredAt: { bsonType: "date" },
         },
       },

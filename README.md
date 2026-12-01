@@ -58,6 +58,14 @@ the Resend account. Never put a key in a tracked file.
 
 #### Walkthrough
 
+**Review or download a child's data.**
+
+Sign in as **Parent of Comet** using the demo credentials above. Open **Account
+settings**, then **Review or download child data**. Enter the same password and
+select **Review data**. Find Comet's batch, two responses and one decline reason
+under **Recommendations and reactions**. In **Download a copy**, enter the
+password again and select **Download child data** to export the same records as JSON.
+
 **See a child's shelf.**
 
 1. Open `/child/sign-in` and sign in as `demo_reader`. Tap **My Shelf**.
@@ -187,6 +195,29 @@ page, session handoff and authenticated form, then stops it and checks that both
 ports were released. It also verifies the demo ignores a deliberately unusable
 external database setting. Run checks and the demo at different times or in
 separate checkouts because they share the build directory.
+
+## Observability
+
+The rules are in architecture §8.2.7.
+
+- **Logs:** one JSON object per line on standard output and error. On Vercel they are
+  the deployment's runtime logs; locally they appear in the terminal.
+- **Health check:** `GET /api/health` answers 200 with the database response time and
+  the deployed commit, or 503 when the configuration is invalid or the database does
+  not answer within 3 seconds. A 200 does not show that every setting a feature needs,
+  such as `APP_URL` in production, is present.
+- **Metrics:** request counts, error rates and durations are in the Vercel and MongoDB
+  Atlas dashboards. Nothing notifies the team yet (`TD-no-alerting`).
+
+To make a request fail on purpose and find it, use a preview deployment, never
+production:
+
+1. Set the preview's `MONGODB_URI` to a server that does not exist, such as
+   `mongodb://127.0.0.1:1`, and redeploy it.
+2. Open `/api/health`. It answers 503 with an `errorId`.
+3. Search the preview's runtime logs in Vercel for that `errorId`. The line names where
+   it failed (`health`) and the kind of error.
+4. Restore the variable and redeploy.
 
 ## Review and release dependencies
 

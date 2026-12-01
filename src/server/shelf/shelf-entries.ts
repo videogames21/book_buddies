@@ -118,6 +118,18 @@ export async function removeShelfEntryInTx(
   return deleted?._id ?? null;
 }
 
+export function countShelfEntriesForBook(bookId: string): Promise<number> {
+  return getDb()
+    .collection<ShelfEntryDocument>(SHELF_ENTRIES)
+    .countDocuments({ bookId });
+}
+
+export async function removeShelfEntriesForBookInTx(tx: Tx, bookId: string) {
+  await getDb()
+    .collection<ShelfEntryDocument>(SHELF_ENTRIES)
+    .deleteMany({ bookId }, { session: tx });
+}
+
 /**
  * UC-REC-kid-review steps 4–5 and 4a (design/rec.md): puts the book on the child's shelf
  * in `category` inside the caller's transaction, unless it is already there in any

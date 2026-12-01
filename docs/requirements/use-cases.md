@@ -48,7 +48,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-25]_ | 0.25    | `UC-REC-kid-review`, from its design (`design/rec.md`): step 2 shows each book's title and author, with a cover once covers exist (`OI-65`); 4a covers "Yes" and "Maybe later" for a book already on the shelf, which is neither added again nor moved, and the reaction is still recorded; 7a separates a save that saved nothing from one the system cannot confirm (check the shelf or try again; a retry finds the book already answered); the open issues cite `OI-73` (whether the parent sees decline reasons outside review and export) and `OI-2` (a declined book can be recommended again). | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-27]_ | 0.26 | `UC-SHLF-kid-move-book`, from its design (`design/shlf.md`): main step 6's in-app parent finish prompt is the only exception to the closing no-notice sentence; ordinary moves and already-confirmed books remain parent-silent, and the prompt is the existing `UC-SHLF-par-finish-book` flow rather than an additional notification. Extension 6a applies the proposed Finished-only rating rule (`OI-75`). Extension 5a distinguishes a failed save from an unconfirmed save. | _Pradeep1029_, _Claude_ |
 | _[2026-11-27]_ | 0.27    | `UC-SHLF-par-finish-book`, from its design (`design/shlf.md`): the flag record is the admin's alert, as `design/par.md` decided for `UC-PAR-create-kid-account`, so the Secondary Actors, step 8, POST-5, POST-6, 8a, 8b and the Associated Information no longer speak of a separate alert, and 8b has nothing to retry; 3a shows the book as it now is, since a "not finished yet" leaves no record of who decided, and 1a and 3a say the book isn't waiting for a decision any more where the system cannot tell a child's move from the other parent's "not finished yet" (review of #155); 8a says what the parent sees when the save's outcome is unknown; from the review of #155, 8d refuses every save after consent is revoked, 4c says clearing deletes the note and a blocked book's note cannot be edited, the data table says an earlier note is deleted unless flagged, POST-4 says the recommender does not use finish notes yet (`OI-76`), the open issues cite `OI-76` to `OI-79`, and `UC-ADM-flag-review` no longer speaks of a separate alert (team decision 2026-11-27); 3a says the book's finish was already confirmed, naming no parent, since the same parent in another window can confirm too; 1a refuses a book blocked or set back to draft. Numbered v0.27 because open #150 claims v0.26; whichever merges later renumbers on rebase. | _Ethan Paredez_, _Claude_ |
-| _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating). | _McKenzie Mitchell-Richardson_, _Claude_ |
+| _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; from the review of #161, new extension 5b refuses the removal when consent is not confirmed or is revoked (the same message if the child's account was deleted), 1a shows a message with a "Back to my shelf" button, new extension 1b offers a book the Catalog no longer returns as "this book", and the trigger, step 2 and the open issues cite `OI-84` (the child-facing wording); the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating), and `OI-72` now covers a child's removal as well as a parent's. | _McKenzie Mitchell-Richardson_, _Claude_ |
 
 ---
 
@@ -1453,7 +1453,7 @@ A failed save changes nothing, so the entry is never left in two categories or i
 **Date Created:** _2026-10-04_\
 **Primary Actor:** A Child\
 **Secondary Actors:** none\
-**Trigger:** The child chooses "Remove from shelf" on a book on their shelf.\
+**Trigger:** The child chooses "Remove from shelf" on a book on their shelf (the child-facing wording waits for the client, `OI-84`).\
 **Description:** A child takes a book off their own shelf. This corresponds to the archive behavior in `FEAT-shelf`. No source explicitly describes child-initiated removal; the 2026-09-25 flowchart shows only parent removal, so this use case is included on the basis of `FEAT-shelf` and needs client confirmation before it is built.
 
 **Preconditions:**
@@ -1471,7 +1471,7 @@ A failed save changes nothing, so the entry is never left in two categories or i
 **Main Success Scenario:**
 
 1. The child opens a book on their shelf.
-2. The child chooses "Remove from shelf."
+2. The child chooses "Remove from shelf" (wording: `OI-84`).
 3. The system asks the child to confirm that the book comes off their shelf, and states that their rating and any parent-confirmed finish stay on record. The finished icon is hidden until the book is added back.
 4. The child confirms.
 5. The system removes the shelf entry only. The rating is kept.
@@ -1479,9 +1479,11 @@ A failed save changes nothing, so the entry is never left in two categories or i
 
 **Extensions:**
 
-- 1a. The book is no longer on the shelf. The system tells the child the book has already been removed and returns them to the shelf.
+- 1a. The book is no longer on the shelf. The system shows a message that the book has already been removed, with a "Back to my shelf" button that returns the child to the shelf.
+- 1b. The book is still on the shelf but the Catalog no longer returns it (set back to draft, or blocked while its shelf entry survives). The system still offers the removal, naming the book "this book", and the scenario continues at step 3.
 - 3a. The child cancels. The system makes no change.
 - 5a. Saving fails. Removal is all-or-nothing. When the system knows nothing was saved, it tells the child the book is still on their shelf, keeps the shelf entry, and the child may try again. When the system cannot confirm whether the save completed, it tells the child to look at their shelf. If the removal was saved, the book is gone from the shelf, and trying again finds it already removed (1a).
+- 5b. The family's consent is not confirmed or has been revoked, including during the save. The system refuses the removal and tells the child to ask a grown-up. The entry stays on the shelf. The same message is shown if the child's account has been deleted.
 
 **Priority:** Medium — the child can usually leave a book on the shelf without harm, so this is not a blocking flow.\
 **Frequency of Use:** Occasional, about once a month per active child (estimate).\
@@ -1503,6 +1505,7 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 - A rating whose shelf entry has been removed is not shown on the shelf. The parent view does not show it either (`UC-SHLF-parent-view-shelf` Assumptions, team proposal), and the recommender still uses it. Whether the parent should be able to see it is not specified (`OI-41`).
 - Whether the parent should see that the child removed a book is not specified. Team proposal: no notice and nothing a parent reads; the parent's shelf view simply no longer shows the book (`OI-83`).
 - Whether a removed book can be recommended again is not specified (also open for `UC-SHLF-parent-remove-book`). Team proposal: yes, a removal writes no exclusion (`OI-72`).
+- The child-facing wording ("Remove", "Remove from my shelf", "Keep it on my shelf" and the confirmation's kept-records sentence) is the team's and waits for the client (`OI-84`).
 
 ---
 

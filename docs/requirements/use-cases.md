@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.30
+**Version:** 0.31
 
 ---
 
@@ -51,6 +51,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; from the review of #161, new extension 5b refuses the removal when consent is not confirmed or is revoked (the same message if the child's account was deleted), 1a shows a message with a "Back to my shelf" button, new extension 1b offers a book the Catalog no longer returns as "this book", and the trigger, step 2 and the open issues cite `OI-84` (the child-facing wording); the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating), and `OI-72` now covers a child's removal as well as a parent's. | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
+| _[2026-12-02]_ | 0.31    | Renamed `UC-ADM-suspend-account` to `UC-ADM-suspend-child-account`, so its ID says which account it suspends, as `UC-ADM-suspend-parent-account` does. The use case is unchanged. | Team 05 (with Claude) |
 
 ---
 
@@ -123,7 +124,7 @@ _Data fields are specified as a table:_
 | `PAR`     | Parent — account linking, oversight and privacy rights (`FEAT-parent-account-linking`, `FEAT-parent-review-dashboard`, `FEAT-parent-suggest-book`, `FEAT-parent-book-report`, `FEAT-consent-privacy`, `FEAT-manual-search`, `FEAT-recap-adult`) | `UC-PAR-onboarding`, `UC-PAR-create-sub-parent-account`, `UC-PAR-create-kid-account`, `UC-PAR-suggest-book`, `UC-PAR-view-growth-report`, `UC-PAR-report-book`, `UC-PAR-review-child-data`, `UC-PAR-delete-child-data`, `UC-PAR-revoke-consent`, `UC-PAR-delete-kid-account`, `UC-PAR-approve-shelf-request` |
 | `SHLF`    | Shelf — tracking and rating what a child has read (`FEAT-shelf`, `FEAT-ratings`, `FEAT-manual-search`)                         | `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, `UC-SHLF-kid-dashboard`, `UC-SHLF-kid-move-book`, `UC-SHLF-kid-remove-book`, `UC-SHLF-kid-rate-book`, `UC-SHLF-par-finish-book`, `UC-SHLF-parent-remove-book`, `UC-SHLF-manual-search` |
 | `REC`     | Recommend — quiz and (later) AI-assisted recommendations (`FEAT-onboarding-profile`, `FEAT-reading-level-input`, `FEAT-recommendation-quiz`, `FEAT-ai-recommendation`) | `UC-REC-kid-onboarding`, `UC-REC-recommend-quiz-rules`, `UC-REC-recommend-quiz-ai`, `UC-REC-parent-review`, `UC-REC-kid-review`                                                                                   |
-| `ADM`     | Admin — PII-segregated content and system oversight (`FEAT-admin-pii-segregation`, `FEAT-admin-catalog`, `FEAT-book-tagging`, `FEAT-flag-review`, `FEAT-parent-book-report`) | `UC-ADM-suspend-account`, `UC-ADM-suspend-parent-account`, `UC-ADM-reinstate-account`, `UC-ADM-add-content`, `UC-ADM-edit-content`, `UC-ADM-block-content`, `UC-ADM-unblock-content`, `UC-ADM-view-recommender-stats`, `UC-ADM-view-usage-stats`, `UC-ADM-view-audit-log`, `UC-ADM-flag-review` |
+| `ADM`     | Admin — PII-segregated content and system oversight (`FEAT-admin-pii-segregation`, `FEAT-admin-catalog`, `FEAT-book-tagging`, `FEAT-flag-review`, `FEAT-parent-book-report`) | `UC-ADM-suspend-child-account`, `UC-ADM-suspend-parent-account`, `UC-ADM-reinstate-account`, `UC-ADM-add-content`, `UC-ADM-edit-content`, `UC-ADM-block-content`, `UC-ADM-unblock-content`, `UC-ADM-view-recommender-stats`, `UC-ADM-view-usage-stats`, `UC-ADM-view-audit-log`, `UC-ADM-flag-review` |
 
 Notes on the table above:
 
@@ -2091,9 +2092,9 @@ A change to a book's tags affects only future recommendations. Batches already g
 
 ---
 
-### UC-ADM-suspend-account: Suspend a Child Account
+### UC-ADM-suspend-child-account: Suspend a Child Account
 
-**UC ID and Name:** `UC-ADM-suspend-account`: Suspend a Child Account\
+**UC ID and Name:** `UC-ADM-suspend-child-account`: Suspend a Child Account\
 **Created By:** _Claude_\
 **Date Created:** _2026-10-04_\
 **Primary Actor:** A System Admin\
@@ -2209,7 +2210,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 | Suspension reason | enum: repeated false reports, misuse, other (team proposal)     | required when suspending                          | Admin-visible; shown to the suspended parent                       | —                  |
 | Warning history   | count and dates of false-report warnings                        | system-computed from `UC-ADM-block-content` 3a    | Admin-visible only                                                 | —                  |
 
-**Related Use Cases:** `UC-ADM-block-content` (the false-report warning that usually comes first); `UC-PAR-report-book` (the reports); `UC-ADM-reinstate-account` (the reverse); `UC-ADM-suspend-account` (suspends a child account instead)\
+**Related Use Cases:** `UC-ADM-block-content` (the false-report warning that usually comes first); `UC-PAR-report-book` (the reports); `UC-ADM-reinstate-account` (the reverse); `UC-ADM-suspend-child-account` (suspends a child account instead)\
 **Assumptions:** The children's accounts stay active while a parent is suspended, and safety flags still reach the admin. A Sub Parent's suspension does not affect the Main Parent.\
 **Open Issues:**
 - **Children while the only parent is suspended.** Whether the children should stay active when no parent can sign in (4a) is a team proposal for the client. Leaving them active keeps their access; it also leaves no parent able to act on a safety alert.
@@ -2225,7 +2226,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Primary Actor:** A System Admin\
 **Secondary Actors:** A Parent (is notified of the reinstatement)\
 **Trigger:** The admin taps "Reinstate account" on a suspended child or parent account.\
-**Description:** An admin ends a suspension, so the child or parent can sign in and use BookBuddies again with the same account and data. This is the reverse of `UC-ADM-suspend-account`, of the suspension in `UC-ADM-flag-review`, and of `UC-ADM-suspend-parent-account`, and corresponds to `FEAT-flag-review`.
+**Description:** An admin ends a suspension, so the child or parent can sign in and use BookBuddies again with the same account and data. This is the reverse of `UC-ADM-suspend-child-account`, of the suspension in `UC-ADM-flag-review`, and of `UC-ADM-suspend-parent-account`, and corresponds to `FEAT-flag-review`.
 
 **Preconditions:**
 
@@ -2268,10 +2269,10 @@ A change to a book's tags affects only future recommendations. Batches already g
 
 | Property name        | Data type                                                       | Validation rule              | Security or access concerns     | Glossary reference |
 |----------------------|-----------------------------------------------------------------|------------------------------|---------------------------------|--------------------|
-| Account status       | enum: active, suspended                                         | changed only by `UC-ADM-suspend-account`, `UC-ADM-flag-review`, `UC-ADM-suspend-parent-account` and this use case | Admin-visible; parent-visible | —                  |
+| Account status       | enum: active, suspended                                         | changed only by `UC-ADM-suspend-child-account`, `UC-ADM-flag-review`, `UC-ADM-suspend-parent-account` and this use case | Admin-visible; parent-visible | —                  |
 | Reinstatement reason | enum: suspension in error, issue resolved with the parent, other (team proposal) | required | Admin-visible; parent-visible     | —                  |
 
-**Related Use Cases:** `UC-ADM-suspend-account`, `UC-ADM-flag-review` and `UC-ADM-suspend-parent-account` (the suspensions this reverses); `UC-PAR-revoke-consent` (a different state the admin cannot reverse)\
+**Related Use Cases:** `UC-ADM-suspend-child-account`, `UC-ADM-flag-review` and `UC-ADM-suspend-parent-account` (the suspensions this reverses); `UC-PAR-revoke-consent` (a different state the admin cannot reverse)\
 **Assumptions:** Reinstatement keeps the account's existing password. For a child, a parent who wants a new one resets it (`OI-26`).\
 **Open Issues:**
 - Whether a parent can ask for reinstatement in the app, and whether the admin must speak with the parent first, is not specified.
@@ -2459,7 +2460,7 @@ The two rating measures are set by the client (Q14); the rest of the figure list
 
 Entries carry account references, which the admin resolves to a child only through flagged-content review (`UC-ADM-flag-review`), so the log never becomes a second route to child details (`KD-admin-flag-review`).
 
-**Related Use Cases:** every use case that writes an audit entry, including `UC-SHLF-parent-remove-book`, `UC-PAR-report-book`, `UC-ADM-block-content`, `UC-ADM-edit-content`, `UC-ADM-flag-review`, `UC-ADM-suspend-account`, `UC-ADM-suspend-parent-account`, `UC-PAR-delete-child-data` and `UC-PAR-delete-kid-account`\
+**Related Use Cases:** every use case that writes an audit entry, including `UC-SHLF-parent-remove-book`, `UC-PAR-report-book`, `UC-ADM-block-content`, `UC-ADM-edit-content`, `UC-ADM-flag-review`, `UC-ADM-suspend-child-account`, `UC-ADM-suspend-parent-account`, `UC-PAR-delete-child-data` and `UC-PAR-delete-kid-account`\
 **Assumptions:** There is no export of the log in the MVP (team proposal).\
 **Open Issues:**
 - **Who checks the admin.** The client is, in practice, the only admin, so the person whose actions are logged is the one reading the log. Whether someone else should review admin actions, for example views of child details in flag review, is not specified (`SEC-coppa-program`, `OI-20`).
@@ -2517,7 +2518,7 @@ Entries carry account references, which the admin resolves to a child only throu
 - 6b. The admin taps "Unflag content." The system displays a confirmation asking the admin to confirm that the content does not break the rules. On confirm, the system removes the flag, records the admin, the time, and the decision, marks the entry resolved, and returns to the list. If the admin cancels, no change is made. Use case ends.
 - 8a. The admin cancels the suspension. No change; the system returns to the entry (step 4).
 - 8b. The admin confirms without choosing a classification. The system shows an inline error and does not suspend; returns to step 7.
-- 9a. Ending the active sessions fails. The suspension is kept, because blocking new sign-ins is the control that matters. The system retries and shows the admin that the retry is pending (as in `UC-ADM-suspend-account` 5a).
+- 9a. Ending the active sessions fails. The suspension is kept, because blocking new sign-ins is the control that matters. The system retries and shows the admin that the retry is pending (as in `UC-ADM-suspend-child-account` 5a).
 - 9b. Setting the suspension fails. The system shows an error; the account stays active, nothing is saved to the dangerous content list, and the admin may retry from step 6.
 - 10a. Saving to the dangerous content list fails. The suspension is kept. The system shows the admin that saving failed, keeps the flag open, and retries. The content must not be lost.
 - 11a. The parent notification cannot be sent. The system retries it and keeps the suspension in place. A notification is never only a log entry (`SAF-flag-delivery`).
@@ -2539,7 +2540,7 @@ Entries carry account references, which the admin resolves to a child only throu
 
 Unflagging is the only way an admin clears a flag. An unflagged entry is not saved to the dangerous content list.
 
-**Related Use Cases:** `UC-PAR-create-kid-account` and `UC-SHLF-par-finish-book` (raise the flag that this list shows); `UC-ADM-suspend-account` (the same suspension, but this use case adds the content review, classification, and dangerous content list)\
+**Related Use Cases:** `UC-PAR-create-kid-account` and `UC-SHLF-par-finish-book` (raise the flag that this list shows); `UC-ADM-suspend-child-account` (the same suspension, but this use case adds the content review, classification, and dangerous content list)\
 **Assumptions:** Only parent notes are screened and flagged (`UC-PAR-create-kid-account` and `UC-SHLF-par-finish-book`); children enter no free text, and a rating is one of four fixed options, so neither can be flagged. A flag stays open until an admin resolves it. Any admin may resolve an entry.\
 **Open Issues:**
 - **Exception to `BR-admin-limited-view`:** `business-rules.md` now records this use case as the rule's one exception, as the team's position (2026-10-26). The client still has to confirm it (`OI-15`). A flag from `UC-PAR-create-kid-account` step 5.1 or `UC-SHLF-par-finish-book` step 8 appears in the list with no content; the admin reads it only here.

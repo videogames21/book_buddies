@@ -59,7 +59,9 @@ Review/export extends Accounts & Family with a read coordinator for linked paren
 |---|---|
 | `src/app/(parent)/parent/settings/page.tsx` | New minimal account-settings entry, linked from the parent area, with the UC step 1 link. This entry and its child-data page use the parent session check outside the onboarding redirect so a still-linked parent can reach retained data after revocation. The `/parent` gate routes a `revoked` family here (see Key decisions); [`families.ts`](../src/server/accounts-family/families.ts) `getOnboardingStep` gains that step. |
 | `src/app/(parent)/parent/settings/child-data/page.tsx`, `review-child-data.tsx`, `actions.ts`, `schema.ts` | New selector, password prompt, category view, download control and action boundaries. |
-| `src/server/accounts-family/child-data.ts` | New coordinator; family-scoped reads of child summaries, consent and notes. |
+| `src/app/(parent)/parent/settings/child-data/review-child-data.tsx` | #179: reuse the selector, password form and stale-response guard. Show a native modal dialog after a successful review, with focus returned to Review data when it closes. |
+| `src/app/(parent)/parent/settings/child-data/review-report.tsx`, `review-report.module.css` | #179: extract one report component shared by the dialog and, if OI-64 accepts it, an export-only print layout. Reuse the existing category labels and field value formatters. |
+| `src/server/accounts-family/child-data.ts` | Reused coordinator; family-scoped snapshot and committed audit before release. |
 | `src/server/identity-access/sessions.ts`, `passwords.ts` | Reuse session and hash verification. Add `verifyParentPassword` in Identity & Access. Use the caller’s stored credential and the shared attempt policy below; never accept an email, username, hash or account key from the request. |
 | `src/server/lib/log.ts` | Reuse `logUnexpectedError` and `logSecurityEvent`. Add `reauth-refused` to the `SecurityEvent` union so every refused password re-entry is a security event (`SEC-signin-throttling`); the event carries an event name and result code only (§8.2.7). |
 | `src/server/identity-access/child-credentials.ts`, `src/server/child-identity/child-identity.ts`, `src/server/safety-flagging/note-flags.ts` | Extend with parent-authorized inclusion-projection readers. Each reader verifies family membership through Accounts & Family within the read transaction. |
@@ -804,13 +806,14 @@ sequenceDiagram
   Action->>Data: 5: Scoped snapshot through owning readers
   Data->>Data: 8: Commit view audit before release
   Data-->>UI: 5: Complete categories or no data
+  UI-->>Parent: 5: Open the report dialog on success
   Parent->>UI: 6: Download a copy
   UI->>Action: 6–7: Child ID and fresh password confirmation
   Action->>IAM: 7: Recheck session and shared attempt policy
   Action->>Data: 7: Read and serialize complete snapshot
   Data->>Data: 8: Commit refreshed-view and export audits
   Data-->>UI: 7: Same snapshot for display and file
-  UI-->>Parent: 7: Offer file download
+  UI-->>Parent: 7: Offer the authorized copy using the approved format
 ```
 
 This proposal confirms the password separately for each action; no reusable authorization grant is created. Audit means data was released/offered, not proof the browser displayed or saved it. Step 8 occurs before each release so leaving without downloading still records the view.
@@ -1106,7 +1109,7 @@ Every action independently checks current session and parent role before input v
 
 | Endpoint | Caller / input | Success | Refusals and failures |
 |---|---|---|---|
-| Page `/parent/settings/child-data` | Main or Sub Parent; no password in URL | Only linked-child IDs and display nicknames for the selector. Preselect one child or require selection for multiple children. Category records first appear in the successful review response. | No session: sign-in; wrong role: refusal; no linked children: explanation without review form. |
+| Page `/parent/settings/child-data` | Main or Sub Parent; no password in URL | Only linked-child IDs and display nicknames for the selector. Preselect one child or require selection for multiple children. Category records first appear in the successful review response and render in the report dialog. | No session: sign-in; wrong role: refusal; no linked children: explanation without review form. |
 | Action `reviewChildData` | Parent; child UUID and own current password | Complete category DTO after password confirmation, scoped snapshot and committed view audit | 2a: `CHILD_NOT_FOUND`, identical for missing/unlinked IDs. 4a: `PASSWORD_INCORRECT`. 4b: `TOO_MANY_ATTEMPTS` with shared retry deadline. 5b or audit failure: `LOAD_FAILED`, no DTO. Malformed input: `INVALID_INPUT`. Missing or unsupported parent credential: `REAUTH_UNAVAILABLE`, never bypass confirmation. |
 | Action `exportChildData` | Parent; child UUID and fresh own-password confirmation | Serialized complete document and same snapshot for the page; refreshed-view and export audits committed first | Same session, role, linkage, validation and password refusals. 7a, reader, serialization or audit failure: `EXPORT_FAILED`, no file bytes. If unresolved safety policy (an open flagged-note export decision, `OI-27`) prevents a complete export: `EXPORT_UNAVAILABLE` while `OI-27` is open, no file and no export audit. The action reads all records on the server. |
 
@@ -1197,6 +1200,11 @@ _A decision that affects the whole system rather than this area is an architectu
 **Reset emails are spaced per account.** Anyone can type any email into `/forgot-password`, so the system sends at most one reset email per account within the minimum spacing in `par-field-values.md`, and still gives the same answer. Rejected: no limit, which would let anyone flood a parent's inbox; and the sign-in throttle, which counts wrong passwords, not emails sent.
 
 ### Child-data review decisions for approval
+
+- **Review dialog (#179, step 5).** Open it only after the existing server action succeeds for the current selection. The child selector and its URL remain in place. The dialog has a named heading, a keyboard-accessible Close button and a native focus trap. Opening focuses the heading; closing (including Escape) clears the snapshot and export form, invalidates pending responses, and returns focus to Review data. A later review requires password confirmation. A failure, changed selection or stale response cannot open the dialog. Rejected: passing a snapshot or an authorization flag in a new tab's URL or storage, which would retain private data outside this view.
+- **One report renderer.** Show all twelve existing categories in order with their purposes, including the distinction between an empty category and information not collected. Use a captioned field/value table for each record and retain existing parent-friendly titles, value labels and avatar treatment. Use wrapping or a horizontally scrollable container on narrow screens. Render notes as text. Keep the DTO projection and family boundary unchanged. Rejected: printing raw keys, or displaying unknown extra fields from database documents.
+- **Two implementation slices.** First ship the dialog and tables using the current JSON download and its fresh password prompt. A second slice proposes an explicit Print or save PDF action only after OI-64 records the accepted format. Reuse the existing export action for the fresh authorized snapshot and render the same report into a print-only container after it succeeds. The ordinary screen report is hidden in print CSS. Error responses and stale results never populate the print container. Clear the container after printing, closing, navigation or a child change. The browser owns saving the file; the existing audit records release. Rejected: printing a previously reviewed snapshot as the product's export path or weakening the OI-27 gate. No PDF service, new dependency, or permanent file is needed. Validate pagination and the save-to-PDF flow on supported demo browsers before switching formats.
+
 
 - **One screen/download schema.** Proposed format for teammate approval: one pretty-printed UTF-8 JSON file (`application/json`, fixed filename `bookbuddies-child-data.json`). A versioned document contains `schemaVersion`, UTC `generatedAt`, `childId` and all twelve categories, each with a stable key, plain purpose text and records. The same projected values populate the readable screen. Rejected: raw database dumps (secrets/unrelated fields) and a new PDF/ZIP dependency. This selects the UC’s format-TBD through the design review; it does not claim the client approved a separate PDF/ZIP or a new disclosure policy.
 - **Password confirmation per action.** Enter it to review and again to export, without retaining plaintext. Approving this design accepts that interaction. Rejected: trusting a hidden button or client `verified` flag. A server-side grant could reduce friction but needs an agreed lifetime and binding to the parent, database session and child. No grant lifetime or new token store is needed. If reviewers prefer one prompt, its server-side binding and expiry require a revised design before implementation.
@@ -1750,6 +1758,15 @@ Use invented siblings with different ages, grades, usernames, notes and book cho
 | Revoked route | Integration + browser | With `revokedAt` set on the family's Consent Record, sign-in lands on `/parent`, which routes the parent to `/parent/settings` (not check-email), and the settings page reaches the review page and a successful review of retained data. An `awaiting` family with no `revokedAt` still lands on check-email. |
 | Secrecy/escaping | Integration + browser | Unique hash/password/token sentinels and sibling note never appear in page/action/file/logs. HTML-like note renders literally. Force a real logged failure so silence cannot make the logging check vacuous. |
 
+Additional #179 presentation cases:
+
+| UC flow | Level | Concrete acceptance check |
+|---|---|---|
+| 5, report dialog | Browser | A successful review opens a named dialog with the parent's settings page still in place. Keyboard focus stays in the dialog; Close and Escape clear the snapshot and restore focus. Reopening requires another successful password check. |
+| 5 and 5a, report readability | Browser | Desktop and narrow screens show all category purposes, keyboard-readable tables, literal note text, and both empty and not-collected states. Long text does not overlap adjacent values. |
+| 2a, 4a, 5b, stale response | Browser + integration | Refusal, failed read, or a response arriving after a selection change or view exit exposes no records and cannot open or refill the dialog. |
+| 6–8, approved report format only | Browser + integration | With OI-64 accepted, a fresh export alone populates the print report. Compare it to independent projected fixtures, print to PDF, and verify page breaks, repeating table headers where useful, and no clipped text. Refusal, OI-27, an audit failure or a stale result produces no print report. Closing or leaving clears it. |
+
 After implementation, manually choose the younger sibling, mistype the password, correct it, inspect categories, download/open the file, then switch to the older sibling. Check heading, contents and file after Back/refresh and a failed retry. Inspect desktop and narrow layouts for readable labels, visible focus and correct disclosure. Record screenshots and outcomes.
 
 
@@ -1914,6 +1931,8 @@ Open items and accepted risks for `UC-PAR-suggest-book`:
 ---
 
 ### Child-data review dependencies and open decisions
+
+- #179 changes presentation only until the team and client confirm the copy format and password confirmation in OI-64. Neither the dialog nor an eventual PDF changes the existing flagged-note restriction under OI-27. The view remains available after consent revocation under the existing linked-parent checks. No collection or architecture change.
 
 - **Authentication integration (`OI-63`, `OI-50`).** Main Parent sign-in uses lowercased email and the implemented `sign-in-throttle.ts` and `signInAttempts`. Reuse that policy: five failures, then 30 seconds, doubling after each further failure to 15 minutes; correct confirmation clears the failure count, as sign-in does. Main Parent sign-in already uses `claimSignInAttempt` and `clearSignInAttempts`. Extend that shared path so all password entry points use one Identity & Access operation that reserves/checks an attempt and records its outcome atomically per account; serialize the account’s counter updates with a transaction/conditional version and recheck after contention, including successful confirmations. Do not implement separate read-count-then-increment sequences in the actions. A rate-limited attempt does not run scrypt. All time checks use the shared clock. Every refused re-entry is logged through [`logSecurityEvent`](../src/server/lib/log.ts) as a `reauth-refused` security event (`SEC-signin-throttling`), extending that union in the same change; the event carries a fixed event name and result code and nothing else (§8.2.7). The counter is shared with sign-in, so anyone who knows a parent's email can also hold the signed-in parent in the 15-minute wait and keep them from a COPPA review (`BR-coppa-parent-rights`); `OI-50` owns that question, and a password reset, which clears the count, is the V1 recovery path until it is answered.
 - `verifyParentPassword(parent, password)` reads the current parent `users` record by the authenticated user ID, checks its current role/family, and verifies its stored `passwordHash` through `passwords.ts`. Main Parents use their stored lowercased email as the shared attempt key. Sub Parents use `username:` plus their stored lowercased username (the prefix cannot collide with an email); their eventual sign-in flow must use that same key and counter. Missing credentials fail closed. Neither the child’s password nor another parent’s password authorizes this action. This extends the Main-Parent-only contract. The onboarding owner must review the shared interface before implementation.

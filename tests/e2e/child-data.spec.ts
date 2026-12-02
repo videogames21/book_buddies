@@ -71,6 +71,7 @@ test("a parent confirms their password to review and download the selected child
     createdAt: new Date(),
   });
   const batchId = new ObjectId();
+  const handoffDeadline = new Date("2030-01-12T18:00:00.000Z");
   await db.collection("recommendationBatches").insertOne({
     _id: batchId,
     requestId: randomUUID(),
@@ -79,7 +80,7 @@ test("a parent confirms their password to review and download the selected child
     status: "pending",
     bookIds: [bookId],
     createdAt: new Date(),
-    handoffDeadline: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    handoffDeadline,
   });
   await db.collection("recommendationReactions").insertOne({
     childId,
@@ -136,6 +137,9 @@ test("a parent confirms their password to review and download the selected child
   await expect(
     page.getByText("Waiting for parent review", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByText("12 January 2030 at 18:00 UTC", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(bookId, { exact: true })).toHaveCount(0);
   await expect(page.getByText("notForMe", { exact: true })).toHaveCount(0);
   await expect(page.getByText("tooHard", { exact: true })).toHaveCount(0);
@@ -152,6 +156,7 @@ test("a parent confirms their password to review and download the selected child
     bookTitles: { [bookId]: "The Otter Who Waited" },
   });
   expect(json).toContain("Likes stories about the ocean");
+  expect(json).toContain(handoffDeadline.toISOString());
   expect(json).not.toContain("Private sibling note");
   await expect(
     page.getByRole("heading", { name: "Stored information" }),
@@ -160,4 +165,10 @@ test("a parent confirms their password to review and download the selected child
   await expect(
     page.getByRole("heading", { name: "Stored information" }),
   ).toHaveCount(0);
+  await page.getByLabel("Your password").fill(password);
+  await page.getByRole("button", { name: "Review data" }).click();
+  await expect(
+    page.getByText("Private sibling note", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/Likes stories about the ocean/)).toHaveCount(0);
 });

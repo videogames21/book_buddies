@@ -44,7 +44,29 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
     ).toBeVisible();
 
     await page.goto("/parent");
-    await page.getByRole("link", { name: "Starfish: Moon Garden" }).click();
+    const request = page.getByRole("link", { name: "Starfish: Moon Garden" });
+    await expect(request).toBeVisible();
+
+    await childPage.getByRole("button", { name: "Moon Garden" }).click();
+    await childPage.getByRole("link", { name: "Move", exact: true }).click();
+    await childPage
+      .getByRole("button", { name: "Reading Now", exact: true })
+      .click();
+    await childPage
+      .getByRole("button", { name: "Retract completion", exact: true })
+      .click();
+    await childPage.waitForURL("**/child/shelf");
+    await page.reload();
+    await expect(request).toHaveCount(0);
+
+    await childPage.getByRole("button", { name: "Moon Garden" }).click();
+    await childPage.getByRole("link", { name: "Move", exact: true }).click();
+    await childPage
+      .getByRole("button", { name: "Finished", exact: true })
+      .click();
+    await childPage.waitForURL("**/child/shelf?move=awaiting-parent");
+    await page.reload();
+    await request.click();
     await page
       .getByRole("button", { name: "Confirm finished", exact: true })
       .click();
@@ -67,6 +89,10 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
     await expect(
       page.getByRole("heading", { name: "Books to confirm" }),
     ).toHaveCount(0);
+    await page.goto(`/parent/children/${childId}/shelf`);
+    await expect(
+      page.getByRole("img", { name: "Finish confirmed" }),
+    ).toBeVisible();
 
     await childPage.reload();
     await childPage.getByRole("button", { name: "Moon Garden" }).click();

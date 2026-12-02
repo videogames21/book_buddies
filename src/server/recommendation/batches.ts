@@ -392,6 +392,8 @@ export async function confirmBatch(
     const _id = toBatchId(batchId);
     if (!_id) return refuse("BATCH_NOT_FOUND");
 
+    // The child dashboard reads "a parent confirmed" from `releasedAt` < `handoffDeadline`
+    // (design/shlf.md, UC-SHLF-kid-dashboard Key decisions): keep storing `now()` here.
     const at = now();
     let released: WithId<BatchDocument> | null;
     try {
@@ -493,6 +495,8 @@ export async function releaseExpiredBatchInTx(
   tx: Tx,
   childId: string,
 ): Promise<number> {
+  // Stores exactly `handoffDeadline`, which the child dashboard relies on to tell a
+  // timeout from a parent's confirmation (design/shlf.md, UC-SHLF-kid-dashboard).
   const result = await batches().updateMany(
     { childId, ...expiredPendingFilter(now()) },
     releasePipeline("handoffDeadline"),
@@ -506,6 +510,7 @@ export async function releaseExpiredBatchInTx(
  * read returns; it makes the stored status match it (KD-time-rules-on-read).
  */
 export async function releaseExpiredBatches(): Promise<number> {
+  // Stores exactly `handoffDeadline`, as releaseExpiredBatchInTx does (child dashboard).
   const result = await batches().updateMany(
     expiredPendingFilter(now()),
     releasePipeline("handoffDeadline"),
@@ -563,6 +568,51 @@ export async function listReleasedBatchesForChild(
       releasedAt,
       bookIds: books.map((book) => book.id),
       empty: books.length === 0,
+    });
+  }
+  return result;
+}
+
+export type ConfirmedBatch = {
+  batchId: string;
+  /** The remaining books, in ranked order. */
+  books: ReviewBook[];
+};
+
+/**
+ * UC-SHLF-kid-dashboard step 4 (design/shlf.md, Key decisions): the child's batches a
+ * parent confirmed, newest confirmation first. Confirmed means stored `released` with a
+ * `releasedAt` strictly before `handoffDeadline`: `confirmBatch` stores `now()` and runs
+ * only before the deadline, and the timeout release stores the deadline itself. A batch
+ * with no `releasedAt` is not confirmed. Each holds the remaining books, read with the
+ * child's current age, as `listReleasedBatchesForChild` does. Callers check the child
+ * session first. A missing age or a failed read throws.
+ */
+export async function listConfirmedBatchesForChild(
+  childId: string,
+  tx?: Tx,
+): Promise<ConfirmedBatch[]> {
+  const age = await getChildAgeForRecommendation(childId, tx);
+  if (age === null) throw new Error("no recorded age for the child");
+  const confirmed = await batches()
+    .find(
+      {
+        childId,
+        status: "released",
+        // A missing field sorts below every date, so it must be required first.
+        releasedAt: { $type: "date" },
+        $expr: { $lt: ["$releasedAt", "$handoffDeadline"] },
+      },
+      { projection: { bookIds: 1 }, session: tx },
+    )
+    .sort({ releasedAt: -1, _id: -1 })
+    .toArray();
+  // One batch at a time: a transaction's session takes one operation at a time.
+  const result: ConfirmedBatch[] = [];
+  for (const batch of confirmed) {
+    result.push({
+      batchId: batch._id.toHexString(),
+      books: await remainingBooks(childId, batch.bookIds, { age, tx }),
     });
   }
   return result;

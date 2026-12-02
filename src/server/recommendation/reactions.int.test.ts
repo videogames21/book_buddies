@@ -32,6 +32,7 @@ vi.mock("@/server/lib/config", async (importOriginal) => {
 const {
   deleteChildRecords,
   getRecommendationListForChild,
+  listApprovedPicksForChild,
   listReactionsForExport,
   listReactionsForSignals,
   recordReaction,
@@ -45,6 +46,7 @@ const { insertChildIdentity } =
 const { getDb, getMongoClient, withTransaction } =
   await import("@/server/lib/db");
 const { resetClock, setClock } = await import("@/server/lib/clock");
+const { releaseExpiredBatchInTx } = await import("./batches");
 
 // Invented data only. Every batch here is released before AT.
 const AT = new Date("2026-11-27T15:00:00Z");
@@ -763,6 +765,124 @@ describe("recordReaction (UC-REC-kid-review steps 3–7)", () => {
 
     const result = await react(child, bookId, "notForMe", "other");
     expect(result).toEqual({ ok: true, data: { shelf: "none" } });
+  });
+});
+
+describe("listApprovedPicksForChild (UC-SHLF-kid-dashboard step 4)", () => {
+  const HOUR = 3_600_000;
+  const at = (ms: number) => new Date(AT.getTime() + ms);
+
+  /** A batch a parent confirmed at `releasedAt`, an hour before its deadline. */
+  function confirmed(childId: string, bookIds: string[], releasedAt = EARLIER) {
+    return insertBatch({
+      childId,
+      bookIds,
+      status: "released",
+      releasedAt,
+      handoffDeadline: new Date(releasedAt.getTime() + HOUR),
+    });
+  }
+
+  const picked = async (childId: string) =>
+    (await listApprovedPicksForChild(childId)).map((pick) => pick.bookId);
+
+  it("4, approval: a batch confirmed before its deadline is listed; a timeout release, a release with no releasedAt, a pending batch and a parent suggestion are not", async () => {
+    const { child, parent } = await family();
+    const { childId } = child;
+    // One pending batch per child: the expired one belongs to a sibling.
+    const sibling = (await childOf(parent.familyId)).childId;
+    const ok = await insertBook("active", "Owl Night");
+    const timedOut = await insertBook("active", "Crab Cove");
+    const noTime = await insertBook("active", "Bee Meadow");
+    const pending = await insertBook("active", "Fox Hill");
+    const lapsed = await insertBook("active", "Elk Ridge");
+    const suggested = await insertBook("active", "Otter Bay");
+    await confirmed(childId, [ok]);
+    // released() stores releasedAt equal to the fixture's handoffDeadline: the timeout.
+    await released(childId, [timedOut]);
+    await insertBatch({ childId, bookIds: [noTime], status: "released" });
+    await insertBatch({
+      childId,
+      bookIds: [pending],
+      createdAt: at(-HOUR),
+      handoffDeadline: at(HOUR),
+    });
+    // Pending past its deadline, the timeout release not yet recorded.
+    await insertBatch({
+      childId: sibling,
+      bookIds: [lapsed],
+      createdAt: at(-3 * HOUR),
+      handoffDeadline: at(-HOUR),
+    });
+    await insertSuggestion(childId, suggested);
+
+    expect(await listApprovedPicksForChild(childId)).toEqual([
+      { bookId: ok, title: "Owl Night", author: "A. Writer" },
+    ]);
+    expect(await picked(sibling)).toEqual([]);
+
+    // Recording the timeout release stores exactly handoffDeadline, so the book stays out.
+    await withTransaction((tx) => releaseExpiredBatchInTx(tx, sibling));
+    expect(
+      await col("recommendationBatches").findOne(
+        { bookIds: lapsed },
+        { projection: { _id: 0, status: 1, releasedAt: 1 } },
+      ),
+    ).toEqual({ status: "released", releasedAt: at(-HOUR) });
+    expect(await picked(sibling)).toEqual([]);
+  });
+
+  it("4, reacted: a book answered with any of the three reactions is left out; the rest come newest batch first, in ranked order, once each", async () => {
+    const { child } = await family();
+    const { childId } = child;
+    const [yes, later, no, a, b, c] = await Promise.all(
+      ["Yes", "Later", "No", "Alpha", "Bravo", "Charlie"].map((title) =>
+        insertBook("active", title),
+      ),
+    );
+    await confirmed(childId, [yes, a, b, later], EARLIER);
+    await confirmed(childId, [c, no, a], LATER);
+
+    expect(await picked(childId)).toEqual([c, no, a, yes, b, later]);
+    await react(child, yes, "yes");
+    await react(child, later, "maybeLater");
+    await react(child, no, "notForMe", "other");
+    expect(await picked(childId)).toEqual([c, a, b]);
+  });
+
+  it("4b: a book blocked, set to draft, reported for this child or out of the child's age band after approval is left out with no notice; another child's batches never appear", async () => {
+    const { child, parent } = await family();
+    const { childId } = child;
+    const sibling = await childOf(parent.familyId);
+    const kept = await insertBook("active", "Kept");
+    const blocked = await insertBook("active", "Blocked");
+    const draft = await insertBook("active", "Draft");
+    const reported = await insertBook("active", "Reported");
+    const tooOld = await insertBook("active", "Too Old");
+    const theirs = await insertBook("active", "Theirs");
+    await confirmed(childId, [kept, blocked, draft, reported, tooOld]);
+    await confirmed(sibling.childId, [theirs]);
+
+    const books = getDb().collection<{ _id: string }>("books");
+    await books.updateOne({ _id: blocked }, { $set: { status: "blocked" } });
+    await books.updateOne({ _id: draft }, { $set: { status: "draft" } });
+    await books.updateOne(
+      { _id: tooOld },
+      { $set: { ageMin: 10, ageMax: 12 } },
+    );
+    await exclude(childId, reported);
+
+    expect(await picked(childId)).toEqual([kept]);
+    expect(await picked(sibling.childId)).toEqual([theirs]);
+  });
+
+  it("2a: a failed read throws rather than returning a partial list", async () => {
+    const { child } = await family();
+    await confirmed(child.childId, [await insertBook("active")]);
+    vi.spyOn(Collection.prototype, "find").mockImplementationOnce(() => {
+      throw new Error("invented read failure");
+    });
+    await expect(listApprovedPicksForChild(child.childId)).rejects.toThrow();
   });
 });
 

@@ -43,14 +43,12 @@ async function childWithFinishedBook(
     confirmedByParentId: new ObjectId(),
     confirmedAt: at,
   });
-  await db
-    .collection("ratings")
-    .insertOne({
-      childId: child.childId,
-      bookId,
-      value: "lovedIt",
-      ratedAt: at,
-    });
+  await db.collection("ratings").insertOne({
+    childId: child.childId,
+    bookId,
+    value: "lovedIt",
+    ratedAt: at,
+  });
   return { ...child, bookId };
 }
 

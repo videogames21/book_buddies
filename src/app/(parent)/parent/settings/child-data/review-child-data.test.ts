@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatFieldLabel, formatRecordValue } from "./review-child-data";
+import { explainField } from "./review-report";
 
 const titles = { "book-1": "The Otter Who Waited" };
 
@@ -59,6 +60,23 @@ describe("parent-facing child-data presentation", () => {
     );
     expect(formatFieldLabel("identity", "readingLevelScale")).toBe(
       "Reading-level scale",
+    );
+  });
+
+  it("gives every datum a plain-language explanation and a collection purpose", () => {
+    const category = {
+      key: "notes",
+      label: "Parent notes",
+      purpose: "Gives the recommender context.",
+      records: [],
+    };
+    expect(explainField(category, "text")).toContain(
+      "context for recommendations",
+    );
+    expect(explainField(category, "savedAt")).toBe("When you saved this note.");
+    expect(explainField(category, "futureField")).toContain(category.purpose);
+    expect(explainField({ ...category, key: "consent" }, "confirmedAt")).toBe(
+      "When you confirmed your consent.",
     );
   });
 

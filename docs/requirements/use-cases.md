@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.30
+**Version:** 0.31
 
 ---
 
@@ -51,6 +51,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; from the review of #161, new extension 5b refuses the removal when consent is not confirmed or is revoked (the same message if the child's account was deleted), 1a shows a message with a "Back to my shelf" button, new extension 1b offers a book the Catalog no longer returns as "this book", and the trigger, step 2 and the open issues cite `OI-84` (the child-facing wording); the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating), and `OI-72` now covers a child's removal as well as a parent's. | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
+| _[2026-12-01]_ | 0.31    | `UC-PAR-revoke-consent`, from its design (`design/par.md`): consent is revoked for the whole family, not one child at a time (`OI-45`, team proposal for the client to confirm), so the Description, Secondary Actors, PRE-2, POST-1, POST-2, steps 1, 2 and 5, the Consent status row and the Assumptions say so; step 5 no longer sets a child account to consent revoked; 5a is removed, because the child sessions end in the same save, so a failure there is 5b; new 5c says calmly that consent was already withdrawn; 2a revokes and then offers each child's deletion; new open issues cite `OI-85` (how long a revoked family's data is kept) and `OI-86` (a suspended Main Parent cannot exercise these rights). `UC-PAR-delete-kid-account` 7a does not offer a new child to a family whose consent is revoked. | _McKenzie Mitchell-Richardson_, _Claude_ |
 
 ---
 
@@ -688,30 +689,30 @@ Deletion covers backups only through their own expiry; the backup window must be
 **Created By:** _Claude_\
 **Date Created:** _2026-10-26_\
 **Primary Actor:** The Main Parent\
-**Secondary Actors:** A Child (can no longer sign in); a Sub Parent (is told)\
+**Secondary Actors:** The family's children (can no longer sign in); a Sub Parent (is told)\
 **Trigger:** The Main Parent taps "Stop collecting my child's information" in account settings, or opens the revoke link in the consent confirmation email (`UC-PAR-onboarding` step 5).\
-**Description:** The Main Parent withdraws consent for a child, so BookBuddies stops using the child's information and collects nothing more from them. The COPPA Rule lets the service end for that child, so the child can no longer sign in (`BR-coppa-parent-rights`, `BR-coppa-parental-consent`). The data already held is kept until the Parent deletes it or the retention policy removes it. This corresponds to `FEAT-consent-privacy`.
+**Description:** The Main Parent withdraws the family's consent, so BookBuddies stops using the information of every child in the family and collects nothing more from them. Consent is per family, so revoking covers all of the family's children (`OI-45`, team proposal 2026-12-01, for the client to confirm). The COPPA Rule lets the service end for those children, so they can no longer sign in (`BR-coppa-parent-rights`, `BR-coppa-parental-consent`). The data already held is kept until the Parent deletes it or the retention policy removes it. This corresponds to `FEAT-consent-privacy`.
 
 **Preconditions:**
 
 - PRE-1. The Parent is the family's Main Parent and is logged in, or has opened a valid revoke link from the consent email.
-- PRE-2. The child account is linked to the family and its consent is active.
+- PRE-2. The family's consent is active (confirmed and not revoked).
 
 **Postconditions:**
 
-- POST-1. The consent record shows consent revoked for the child, with the date and the method (settings or email link).
-- POST-2. The child's sessions are ended, and the child cannot sign in.
-- POST-3. Nothing further is collected from or about the child, and the child's data is not used for recommendations, statistics or any other purpose.
-- POST-4. The child's existing data is kept until the Parent deletes it (`UC-PAR-delete-child-data`, `UC-PAR-delete-kid-account`) or the retention policy's deadline passes (`BR-coppa-retention`, `OI-22`).
+- POST-1. The family's consent record shows consent revoked, with the date and the method (settings or email link).
+- POST-2. The sessions of every child in the family are ended, and none of them can sign in.
+- POST-3. Nothing further is collected from or about the family's children, and their data is not used for recommendations, statistics or any other purpose.
+- POST-4. The children's existing data is kept until the Parent deletes it (`UC-PAR-delete-child-data`, `UC-PAR-delete-kid-account`) or the retention policy's deadline passes (`BR-coppa-retention`, `OI-22`).
 - POST-5. Any Sub Parent has an in-app notice.
 
 **Main Success Scenario:**
 
-1. The Parent taps "Stop collecting my child's information" and chooses the child.
-2. The system explains what revoking does: the child can no longer use BookBuddies, nothing more is collected, and the data already held is kept until it is deleted. It offers to delete the data or the account now as well.
+1. The Parent taps "Stop collecting my child's information."
+2. The system explains what revoking does: it covers every child in the family, the children can no longer use BookBuddies, nothing more is collected, and the data already held is kept until it is deleted. It says the Parent can delete each child's data or account once consent is withdrawn.
 3. The system asks the Parent to enter their password.
 4. The Parent enters their password and confirms.
-5. The system records the revocation on the consent record, sets the child account to consent revoked, and ends the child's sessions, in one save.
+5. The system records the revocation on the family's consent record and ends every session of the family's children, in one save.
 6. The system notifies any Sub Parent in-app.
 7. The system confirms the revocation to the Parent. Use case ends.
 
@@ -719,11 +720,11 @@ Deletion covers backups only through their own expiry; the backup window must be
 
 - 1a. The Parent is a Sub Parent. The system does not offer the action (`OI-25`).
 - 1b. The Parent arrived from the email link without being signed in. The system asks the Parent to sign in first, then continues at step 2.
-- 2a. The Parent chooses to delete the data or the account as well. The system revokes consent as in steps 3–5, then continues in `UC-PAR-delete-child-data` or `UC-PAR-delete-kid-account`.
+- 2a. The Parent wants to delete a child's data or account as well. After step 7, the confirmation offers each child's deletion, which continues in `UC-PAR-delete-child-data` or `UC-PAR-delete-kid-account` with that use case's own confirmation.
 - 2b. The Parent cancels. No change.
 - 4a. The password is wrong. The system shows an error and returns to step 3; repeated failures are slowed (`SEC-signin-throttling`).
-- 5a. Ending the child's sessions fails. The revocation is kept, because blocking new sign-ins is what matters; the system retries ending the sessions.
-- 5b. Saving the revocation fails. Nothing changes; the system shows an error and the Parent may retry.
+- 5b. Saving the revocation fails, including ending the children's sessions, which is part of the same save. Nothing changes; the system shows an error and the Parent may retry. (5a, which kept the revocation while sessions were retried, was removed in v0.31.)
+- 5c. Consent was already revoked, for example by a second tap or another tab. Nothing changes; the system says calmly that consent was already withdrawn.
 
 **Priority:** High — the COPPA right to refuse further collection (`BR-coppa-parent-rights`) applies from the first child.\
 **Frequency of Use:** Rare.\
@@ -733,15 +734,17 @@ Deletion covers backups only through their own expiry; the backup window must be
 
 | Property name  | Data type                        | Validation rule                              | Security or access concerns                                                              | Glossary reference |
 |----------------|----------------------------------|----------------------------------------------|------------------------------------------------------------------------------------------|--------------------|
-| Consent status | enum: pending, confirmed, revoked | per child; set to revoked only by this use case | Parent-visible; the admin sees only whether consent exists (`DI-consent-record`)      | Consent Record     |
+| Consent status | enum: pending, confirmed, revoked | per family (`OI-45`); set to revoked only by this use case | Parent-visible; the admin sees only whether consent exists (`DI-consent-record`)      | Consent Record     |
 | Revoke method  | enum: settings, email link       | system-set                                   | Kept on the consent record                                                               | Consent Record     |
 
 A revoked account is not a suspended account: only the Parent can end a revocation, and the admin cannot reinstate it (`UC-ADM-reinstate-account`).
 
 **Related Use Cases:** `UC-PAR-onboarding` (records the consent and sends the email with the revoke link); `UC-PAR-delete-child-data` and `UC-PAR-delete-kid-account` (offered in step 2); `UC-PAR-review-child-data`\
-**Assumptions:** Consent is revoked one child at a time; a parent revoking for every child repeats the use case (team proposal). The consent record is per family (`DI-consent-record`), so it holds a per-child status.\
+**Assumptions:** Consent is revoked for the whole family at once, because the consent record is per family (`DI-consent-record`). A parent who wants one child to stop while another goes on deletes that child's account instead (`UC-PAR-delete-kid-account`) (team proposal 2026-12-01, `OI-45`, for the client to confirm). A revoked family cannot add a child (`UC-PAR-create-kid-account` PRE-3).\
 **Open Issues:**
-- How a parent gives consent again after revoking, and whether that needs a fresh notice and confirmation email, is not specified (`BR-coppa-parental-consent`, `OI-21`).
+- How a parent gives consent again after revoking, and whether that needs a fresh notice and confirmation email, is not specified (`BR-coppa-parental-consent`, `OI-21`). Until it is, a revoked family stays revoked.
+- How long a revoked family's data is kept when the Parent deletes nothing, now that its only purpose is the Parent's review and deletion (`BR-coppa-retention`, `OI-85`).
+- A suspended Main Parent cannot sign in, so cannot revoke consent here, nor review, export or delete the children's data, and V1 offers no other route (`BR-coppa-parent-rights`, `OI-86`).
 - Whether a revoked child's data is kept until the general retention deadline, or deleted sooner, needs the retention period (`OI-22`). The client accepted 12 months of inactivity as a configurable placeholder and may set different periods for different data types (client answers 2026-10-28, Q9). The consent method is likewise configurable (Q13).
 
 ---
@@ -787,7 +790,7 @@ A revoked account is not a suspended account: only the Parent can end a revocati
 - 4a. The password is wrong, or the nickname does not match. The system shows an error and returns to step 3; a wrong password counts toward the account's failed-password count, the same count sign-in uses, and repeated failures are slowed (`SEC-signin-throttling`).
 - 5a. The child has a flagged parent note, open in `UC-ADM-flag-review` or not, or entries on the dangerous content list. The system deletes them with everything else in step 5. Nothing is kept as safety evidence: V1 reports nothing outside the system (`OI-18`), and `FR-DATA-removal` allows no assumed preservation exception (team proposal 2026-11-19, for the client to confirm, `OI-59`).
 - 5b. Deleting fails part way. Nothing is deleted; the system shows an error and the Parent may retry.
-- 7a. This was the family's last child. The Main Parent account stays, and the Parent is offered `UC-PAR-create-kid-account` on the next sign-in, as in `UC-PAR-onboarding` 8a.
+- 7a. This was the family's last child. The Main Parent account stays, and the Parent is offered `UC-PAR-create-kid-account` on the next sign-in, as in `UC-PAR-onboarding` 8a, unless the family's consent is revoked (`UC-PAR-revoke-consent`): then no child can be added, and the Parent goes to account settings.
 
 **Priority:** High — the COPPA deletion right (`BR-coppa-parent-rights`) applies from the first child.\
 **Frequency of Use:** Rare.\

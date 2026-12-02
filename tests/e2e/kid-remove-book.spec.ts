@@ -4,8 +4,8 @@ import { ObjectId } from "mongodb";
 import { closeE2eDb, e2eDb, signInChild } from "./session-fixture";
 import { addBook, shelve } from "./shelf-fixture";
 
-// UC-SHLF-kid-remove-book in the browser (design/shlf.md, Tests: main, 3a, 1a). The
-// child's shelf entry, rating and finish confirmation are seeded directly, since no flow
+// UC-SHLF-kid-remove-book in the browser (design/shlf.md, Tests: main, 3a, 1a, and 5a's
+// rejected call). The child's shelf entry, rating and finish confirmation are seeded directly, since no flow
 // on main writes all three. Invented data only.
 test.afterAll(closeE2eDb);
 
@@ -146,4 +146,26 @@ test("main and 1a: the removal returns to the shelf without the book, keeps the 
   await expect(removeButton(page)).toHaveCount(0);
   await page.getByRole("link", { name: "Back to my shelf" }).click();
   await expect(page).toHaveURL(/\/child\/shelf$/);
+});
+
+test("5a, rejected call: the page says to look at the shelf, with no Remove button, never that the book is still there", async ({
+  page,
+  context,
+}) => {
+  const { bookId } = await childWithFinishedBook(context);
+  await openRemoveFromShelf(page, "Moon Garden");
+  await page.route(`**/child/shelf/${bookId}/remove`, (route) =>
+    route.request().method() === "POST" ? route.abort() : route.fallback(),
+  );
+
+  await removeButton(page).click();
+
+  await expect(
+    page.getByText("We’re not sure that worked. Look at your shelf to check."),
+  ).toBeVisible();
+  await expect(removeButton(page)).toHaveCount(0);
+  await expect(page.getByText("Your book is still on your shelf")).toHaveCount(
+    0,
+  );
+  await page.unrouteAll();
 });

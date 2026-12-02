@@ -51,7 +51,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; from the review of #161, new extension 5b refuses the removal when consent is not confirmed or is revoked (the same message if the child's account was deleted), 1a shows a message with a "Back to my shelf" button, new extension 1b offers a book the Catalog no longer returns as "this book", and the trigger, step 2 and the open issues cite `OI-84` (the child-facing wording); the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating), and `OI-72` now covers a child's removal as well as a parent's. | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
-| _[2026-12-02]_ | 0.31    | `OI-47` resolved (team decision 2026-12-02): in `UC-ADM-suspend-parent-account`, suspending the Main Parent also suspends the family's child accounts and its Sub Parent, and suspending a Sub Parent suspends only that Sub Parent, so the Secondary Actors, Description, POST-3, steps 4 and 6, extension 4a, the Assumptions and the Open Issues change; in `UC-ADM-reinstate-account`, reinstating the Main Parent also reinstates the accounts suspended with it, while an account suspended on its own stays suspended, and an account suspended with the Main Parent cannot be reinstated on its own while the Main Parent stays suspended (Description, step 6, new POST-5, new extension 2c). | _Cabdifataax Maxamuud_, _Claude_ |
+| _[2026-12-02]_ | 0.31    | `OI-47` resolved (team decision 2026-12-02): in `UC-ADM-suspend-parent-account`, suspending the Main Parent also suspends the family's child accounts and its Sub Parent, and suspending a Sub Parent suspends only that Sub Parent, so the Secondary Actors, Description, POST-3, POST-4, steps 4 and 6, extension 4a, the Assumptions and the Open Issues change; an account can carry both its own suspension and the one with its Main Parent and is active only when both are lifted, so in `UC-ADM-reinstate-account` reinstating the Main Parent reinstates the accounts suspended with it unless they also carry their own, and no account in the family can be reinstated while the Main Parent is suspended (Description, step 6, new POST-5, new extension 2c); `UC-ADM-suspend-account` PRE-2 and 2a and `UC-ADM-flag-review` 5a let an account suspended only with its Main Parent also be suspended on its own. | _Cabdifataax Maxamuud_, _Claude_ |
 
 ---
 
@@ -2105,7 +2105,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Preconditions:**
 
 - PRE-1. The admin is logged in with the admin role.
-- PRE-2. The child account exists and is active.
+- PRE-2. The child account exists and is not suspended on its own. It may be suspended with its Main Parent (`UC-ADM-suspend-parent-account`); it then carries both suspensions (`OI-47`).
 
 **Postconditions:**
 
@@ -2127,7 +2127,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Extensions:**
 
 - 1a. No account matches the reference. The system shows a not-found message.
-- 2a. The account is already suspended. The system shows its status; no change.
+- 2a. The account is already suspended on its own. The system shows its status; no change.
 - 4a. The admin cancels. No change.
 - 5a. Ending active sessions fails. The suspension is kept, because blocking new sign-ins is the control that matters. The system retries ending the sessions and shows the admin that retry is pending.
 - 6a. The parent notification cannot be sent. The system retries it and keeps the suspension in place.
@@ -2172,8 +2172,8 @@ A change to a book's tags affects only future recommendations. Batches already g
 
 - POST-1. The parent account's status is suspended, with the reason, the admin and the time recorded.
 - POST-2. The parent's sessions are ended, and the parent cannot sign in while suspended.
-- POST-3. If the suspended parent is the Main Parent, every child account in the family and the Sub Parent, if any, are suspended too, each recorded as suspended with the Main Parent, and their sessions are ended; an account that was already suspended stays suspended on its own record. If it is a Sub Parent, the family's child accounts and the Main Parent are unchanged. No account's data is deleted.
-- POST-4. The suspended parent, and the family's other parent if there is one, have an in-app notice. The suspended parent's notice is shown on their next sign-in attempt.
+- POST-3. If the suspended parent is the Main Parent, every child account in the family and the Sub Parent, if any, are suspended too, each recorded as suspended with the Main Parent, and their sessions are ended. An account already suspended on its own carries both suspensions and stays suspended until both are lifted. If it is a Sub Parent, the family's child accounts and the Main Parent are unchanged. No account's data is deleted.
+- POST-4. The suspended parent, and the family's other parent if there is one, have an in-app notice. The suspended parent's notice is shown on their next sign-in attempt, and so is the Sub Parent's when the Sub Parent was suspended with the Main Parent.
 - POST-5. The suspension is recorded in the audit log (architecture §8.2.9).
 
 **Main Success Scenario:**
@@ -2226,7 +2226,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Primary Actor:** A System Admin\
 **Secondary Actors:** A Parent (is notified of the reinstatement)\
 **Trigger:** The admin taps "Reinstate account" on a suspended child or parent account.\
-**Description:** An admin ends a suspension, so the child or parent can sign in and use BookBuddies again with the same account and data. This is the reverse of `UC-ADM-suspend-account`, of the suspension in `UC-ADM-flag-review`, and of `UC-ADM-suspend-parent-account`, and corresponds to `FEAT-flag-review`. Reinstating a Main Parent also reinstates the child and Sub Parent accounts suspended with it; an account suspended on its own stays suspended (team decision 2026-12-02, `OI-47`).
+**Description:** An admin ends a suspension, so the child or parent can sign in and use BookBuddies again with the same account and data. This is the reverse of `UC-ADM-suspend-account`, of the suspension in `UC-ADM-flag-review`, and of `UC-ADM-suspend-parent-account`, and corresponds to `FEAT-flag-review`. Reinstating a Main Parent also reinstates the child and Sub Parent accounts suspended with it. An account can carry both its own suspension and the one with its Main Parent, and is active again only when both are lifted; while the Main Parent is suspended, no other account in the family can be reinstated (team decision 2026-12-02, `OI-47`).
 
 **Preconditions:**
 
@@ -2239,7 +2239,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - POST-2. The child or parent can sign in with their existing username and password.
 - POST-3. The family's parents have an in-app notice that the account is active again.
 - POST-4. Any dangerous content list entry from the suspension is unchanged.
-- POST-5. For a Main Parent, every account suspended with it by `UC-ADM-suspend-parent-account` is active again, with the reinstatement recorded for each; an account in the family suspended on its own is unchanged.
+- POST-5. For a Main Parent, every account suspended with it by `UC-ADM-suspend-parent-account` is active again, with the reinstatement recorded for each, unless it also carries its own suspension; that account stays suspended until its own suspension is lifted.
 
 **Main Success Scenario:**
 
@@ -2257,7 +2257,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - 1a. No account matches. The system shows a not-found message.
 - 2a. The account is not suspended. The system shows its status and does not offer "Reinstate account."
 - 2b. The suspension came from `UC-ADM-flag-review` with the content marked as breaking the law and for escalation. The system warns the admin that the escalation is still marked open (`OI-18`) and asks for a second confirmation (team proposal).
-- 2c. The account is a child or Sub Parent account suspended with its Main Parent, and the Main Parent is still suspended. The system shows that the account comes back when the Main Parent is reinstated and does not offer "Reinstate account" for it (team decision 2026-12-02, `OI-47`).
+- 2c. The account is a child or Sub Parent account whose Main Parent is suspended, whether or not it also carries its own suspension. The system shows that the account can be reinstated only after the Main Parent is, and does not offer "Reinstate account" for it (team decision 2026-12-02, `OI-47`).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
 - 6a. Saving fails. The account stays suspended; the system shows an error and the admin may retry.
@@ -2515,7 +2515,7 @@ Entries carry account references, which the admin resolves to a child only throu
 - 3a. The entry was resolved by another admin since the list loaded. The system tells the admin, shows the recorded outcome, and returns to the list.
 - 4a. The parent has since changed or removed the note (`BR-parent-content-removal`). The system still shows its retained copy to the admin and says it was changed or removed by the parent.
 - 4b. No passage can be highlighted. The system shows the content without highlights and the flag category.
-- 5a. The account is already suspended. The system shows its status and does not offer "Suspend account." The admin may still unflag the content (6b) or return to the list.
+- 5a. The account is already suspended on its own. The system shows its status and does not offer "Suspend account." An account suspended only with its Main Parent can still be suspended here, and then carries both suspensions (`OI-47`). The admin may still unflag the content (6b) or return to the list.
 - 6a. The admin leaves the entry without choosing. No change; the entry stays open.
 - 6b. The admin taps "Unflag content." The system displays a confirmation asking the admin to confirm that the content does not break the rules. On confirm, the system removes the flag, records the admin, the time, and the decision, marks the entry resolved, and returns to the list. If the admin cancels, no change is made. Use case ends.
 - 8a. The admin cancels the suspension. No change; the system returns to the entry (step 4).

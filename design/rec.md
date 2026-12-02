@@ -174,6 +174,8 @@ classDiagram
 - `src/server/recommendation/reading-profiles.ts` (new, server-only): the only code that touches `readingProfiles`. `saveOnboardingProfile` confirms the child belongs to the family through Accounts & Family, validates the book IDs through the Catalog, and writes with one conditional insert guarded by "no completed profile for this child". A duplicate-key error from the unique `childId` index is mapped to `ONBOARDING_ALREADY_COMPLETE`, not `SAVE_FAILED`. `isOnboardingComplete` is the read the page uses for PRE-3 and that `UC-REC-recommend-quiz-rules` will use later. Amended by the `UC-PAR-delete-kid-account` design (architecture §8.2.8): the child check and the insert become one transaction that first calls Accounts & Family's `lockChildForWrite`, so a save that races the child's deletion returns `CHILD_NOT_FOUND` instead of leaving a profile behind. `deleteChildRecords` here deletes the child's profile ([`design/par.md`](par.md)).
 - `src/server/recommendation/interests.ts` (new, **team-editable**): the fixed interest options, filled from [rec-field-values.md](rec-field-values.md). As built it is not `server-only`, because the form and its schema read it too, like PAR's `grades.ts`. The route folder also holds `access.ts` (the session, family and consent checks the page and action share, kept out of the `"use server"` file) and `paths.ts` (the fixed completion path and the home-page constant, which the form imports).
 - `src/server/catalog/books.ts` (new, minimal, owned by the Catalog): `listPickerBooks` (active, non-blocked books, returned as `PickerBook = { id: string; title: string; author: string }`, sorted by title) and `findActiveBookIds`. "Active" and "blocked" are the Catalog's own status values from `DI-catalog-status`; this design invents none, and fixture books use whatever names that requirement fixes. Draft and blocked books are never returned. Nothing else is designed here; the Catalog's collection, import and admin functions belong to `UC-ADM-add-content`. Until then integration tests insert invented fixture books.
+- **Favorite-book search (#176):** the existing reading-profile page renders the favorite-book picker without catalog rows in the initial HTML or RSC payload. Add a verb-first `searchFavoriteBooks` action under `reading-profile`. Reuse its access check for session, parent role, linked child, confirmed consent, and the completed-onboarding guard.
+- **Catalog search (#176):** add a narrow `searchPickerBooks` reader in `src/server/catalog/books.ts`; return at most 20 active, non-excluded books with only opaque ID, title, author and optional series. Accounts & Family supplies exclusion IDs for the child authorized by the action. Leave `listPickerBooks` in place for other callers.
 - Reused, not changed: `src/server/identity-access/sessions.ts` (`requireParent`), `src/server/accounts-family/child-accounts.ts` (`getChildForFamily`, `isConsentConfirmed`), `src/server/lib/` (`action-result.ts`, `clock.ts`, `db.ts`, `log.ts`, `collections.ts`), and `src/server/setup/ensure-indexes.ts`, which gains one call for the new index.
 - `/parent/children/[childId]/onboarding-complete/page.tsx` is PAR's and is not changed.
 
@@ -257,10 +259,18 @@ sequenceDiagram
     else already complete (1a)
         UI-->>P: Error shown to the parent, no form
     end
-    UI->>CAT: listPickerBooks()
-    UI-->>P: Interest options, catalog picker and privacy notice block (step 2)
+    UI-->>P: Interests, empty favorite-book picker and privacy notice (step 2)
     P->>UI: Select zero or more interests (step 3)
-    P->>UI: Select zero or more favorite books (step 4)
+    opt The parent enters a search
+        P->>UI: Enter part of a title or author (step 4)
+        UI->>ACT: searchFavoriteBooks(childId, query)
+        ACT->>IA: Recheck parent session
+        ACT->>AF: Recheck linkage and consent, read exclusions
+        ACT->>REC: Recheck incomplete onboarding
+        ACT->>CAT: Read up to 20 eligible books
+        ACT-->>UI: Projected results or refusal
+        P->>UI: Open details and add or remove a favorite (step 4)
+    end
     P->>UI: Save
     UI->>ACT: saveReadingProfile(childId, interests, bookIds)
     ACT->>IA: requireParent()
@@ -491,6 +501,14 @@ Nothing in `UC-REC-kid-review` sends a pending batch, `removedBookIds`, `release
 | `/child/recommendations/quiz` (2, 2a) | Child session. No parameters. | Fixed options, the existing online-privacy-notice URL and a random submission ID for this form when no pending batch exists; otherwise the existing-batch acknowledgment with the notice link. Leaving discards the selections. | Same read guards and production notice failure behavior as onboarding. A direct visit or prefetch never writes a failed-request event. |
 | `submitRecommendationQuiz` (3–6) | Child session, one approved option per question and the form's UUID. | `ok` with the acknowledgment “Your recommendations were sent for parent review.” The same UUID returns the acknowledgment for its existing batch. If another pending batch exists, return its acknowledgment without storing the new answers or creating a batch. | Start refusals, including configured mode, are checked again for a new submission. `INVALID_QUIZ` gets a field highlight (3a). `NO_MATCHES` offers restart (4a). `LOAD_FAILED` offers retry (4b). `SAVE_FAILED` offers a retry with the same UUID (6a). |
 
+### Favorite-book search contract (#176)
+
+| Endpoint | Caller / input | Success | Refusals and failures |
+|---|---|---|---|
+| Reading profile page (step 2) | Signed-in parent of a linked child in incomplete onboarding | Interest controls, empty search and persistent selected-books list | Existing role, wrong-family, consent and completed-onboarding outcomes |
+| `searchFavoriteBooks` (step 4) | Same; child UUID and a trimmed query of up to 80 characters. Family comes from the session | A blank query returns an empty list without querying Catalog. Otherwise, up to 20 eligible ID/title/author/series results, ordered by title, author and ID | §8.2.1 codes `NOT_SIGNED_IN`, `NOT_A_PARENT`, `CHILD_NOT_FOUND`, `CONSENT_NOT_CONFIRMED`, `ONBOARDING_ALREADY_COMPLETE`, `INVALID_INPUT`, `SEARCH_FAILED`; no result rows on a refusal |
+| `saveReadingProfile` (step 5, extension 4a) | Existing payload and access checks | Persist only the selected active catalog IDs with the profile | Existing errors; stale draft, blocked or unknown selections fail before write. Proposed: an exclusion added after selection is also `INVALID_BOOK`; preserve every form selection until the parent changes it |
+
 ## Key decisions
 
 **The reading profile lives in Recommendation, keyed by the child ID, not in the Child Identity Store.** Interests and favorite books are not identifying, and the architecture puts them under the opaque ID (§5.2). Rejected: the Child Identity Store, which would widen the one collection `KD-pii-segregation` keeps small. Also rejected: Accounts & Family, whose §5.2 row said it owned the "onboarding answers"; that wording contradicted Recommendation's row and is corrected here.
@@ -584,6 +602,10 @@ _**Changed in review of #137 (2026-11-26): the released read takes the caller's 
 **One message for every empty list.** "No new picks right now. You can ask again." covers a batch the parent emptied (`UC-REC-parent-review` 4a), a list the child has finished, and no requests yet. Rejected: a separate message for a parent-emptied batch, which would tell the child that a parent removed books.
 
 **A block racing a reaction is settled by the Catalog's same-book conditional write (`OI-58`).** A snapshot read of the book's status cannot see a block that commits while the reaction is open, so the block's `removeEntriesForBook` could miss the new shelf entry. The reaction joins the callers of `OI-58`'s write, as `createSuggestion` and the quiz save do. As built, `recordReaction` calls `lockActiveBookForWrite` (the guard the team agreed on 2026-11-26, now on `main`), so it has no fixture-only path and real shelf writes need no separate gate. The race test covers a block that commits first and a reaction that meets an uncommitted block; the ordering where the reaction commits first and the block's `removeEntriesForBook` then removes its entry is `it.todo` until `UC-ADM-block-content` builds that function. (Review of #138 had kept real shelf writes back until the guard existed.) Rejected: an active-status read on the transaction until `OI-58` is agreed. It reads a snapshot, so it can create a shelf entry during a block, and filtering reads only hides that entry: the entry would come back if the book is unblocked and published again.
+
+**Search uses a bounded Catalog projection (#176).** Trim and debounce typed queries. Match them as literal, case-insensitive title or author fragments after escaping regex metacharacters. Exclude draft, blocked and per-child excluded books before applying the database result limit. Ignore out-of-order responses and clear only the results when a query changes; keep choices and interests intact. Search is read-only, creates no record, and logs neither query nor child ID. Rejected: shipping the full catalog in the form payload, exposing a public lookup route, or using externally hosted search for the MVP catalog.
+
+**The favorite list remains visible (#176, step 4).** Show a fixed-height list with an empty message and scrolling when populated. Clicking a search result opens a named dialog with public book details, Add and Close controls, and focus restoration. The remove control is keyboard accessible and names the book. Prevent duplicates and reuse the existing 10-book cap. Store selected IDs separately from returned rows so search, retries and failed saves never reset selections. No schema or architecture change. Rejected: storing favorites as free text or saving on selection.
 
 ## Data model
 
@@ -797,6 +819,17 @@ Not used: Notification (no alert is asked for), the audit log (not in the §8.2.
 | Child data | Integration | Assert absence of raw quiz answers, age, grade, level, note and scores from the batch, response and logs. Check the batch in review/export and deletion integration once those use cases land. |
 | Seed catalog | Integration | Benchmark all eligible combinations over the 134 source rows after import. Record elapsed time and result count internally. The target and traffic assumptions remain `OI-11` and `OI-12`. |
 
+### Favorite-book search acceptance tests (#176)
+
+| Flow | Level | Assertions |
+|---|---|---|
+| 2, initial page | Browser + integration | The page contains the search and empty favorite list, and the initial payload contains no catalog titles or IDs. |
+| 4, search results | Integration + browser | Literal title/author matches are case-insensitive and capped at 20 after filtering. Blank and invalid queries reveal no records; draft, blocked and per-child excluded books never appear. An older result cannot replace the current query. |
+| Access | Integration | Signed-out, child/admin, foreign family, revoked consent and completed onboarding are refused before Catalog reads. The request cannot supply a family, and search errors keep query and child details out of logs. |
+| 4, picker | Browser | Results scroll; keyboard opens and closes details; Add is idempotent; the selected list keeps its size and order as queries change; Remove works by keyboard; the cap is visible. |
+| 4a and 5a | Integration + browser | A book that becomes unavailable before save is refused. A failed save preserves interests and selected books. No search, add or remove writes the profile before Save. |
+| 3–6 | Browser | An empty favorite list can still save; a selection saves its real Catalog IDs and finishes onboarding. |
+
 ## Changes to the architecture-of-record
 
 The rules quiz uses existing boundaries in §5.2 and the report-exclusion decision. `design/adm.md` receives one narrow Recommendation-only exception to the reading-level read rule; the raw annotation still never leaves Catalog. No architecture rule changes are proposed.
@@ -819,6 +852,8 @@ For `UC-REC-kid-review`, edited in `architectural-design.md` in this pull reques
 - §5.2 Shelf: names `addShelfEntryInTx`, the write Recommendation calls when a child's reaction puts a book on the shelf. §5.2 Recommendation already owns "the child's reactions".
 - §8.2.8: a child's reaction with its shelf entry and the deletion of the book's pending parent suggestion joins the list of single transactions.
 - Revision history: a v0.23 row.
+
+No new collection, dependency or architecture change is required for #176; reuse §8.1 and §8.2 for its Server Action and bounded reads. Validate all calls against the existing catalog and family rules.
 
 ## Open questions & risks
 

@@ -95,6 +95,31 @@ async function storedFinish(childId: string, familyId: string) {
   };
 }
 
+// Establish the first command's snapshot before a second session commits.
+// The real driver retries the first command's write conflict.
+function pauseShelfTransaction(childId: string) {
+  const reading = Promise.withResolvers<undefined>();
+  const proceed = Promise.withResolvers<undefined>();
+  let paused = false;
+  vi.mocked(withTransaction).mockImplementationOnce((work) =>
+    realDb.withTransaction(async (tx) => {
+      if (!paused) {
+        paused = true;
+        await shelves().findOne({ childId }, { session: tx });
+        reading.resolve(undefined);
+        await proceed.promise;
+      }
+      return work(tx);
+    }),
+  );
+  return {
+    reading: reading.promise,
+    proceed: () => {
+      proceed.resolve(undefined);
+    },
+  };
+}
+
 describe("parent finish confirmation", () => {
   it("lists only this family's active, unconfirmed Finished books, oldest first", async () => {
     const { parent, childId } = await family();
@@ -382,55 +407,105 @@ describe("parent finish confirmation", () => {
     ).toHaveLength(1);
   });
 
-  it("race: a child move and confirmation have one linearizable outcome", async () => {
+  it("does not confirm a new shelf entry after the original entry was removed", async () => {
     const { parent, childId, bookId, input } = await pending();
+    await shelves().deleteOne({ childId, bookId });
+    expect(await getFinishState(parent.familyId, childId, bookId)).toEqual({
+      kind: "not-waiting",
+      category: undefined,
+    });
+    await insertShelfEntry(childId, bookId, "finished");
+    const replacement = await shelves().findOne({ childId, bookId });
+    expect(replacement?._id.toHexString()).not.toBe(input.expectedEntryId);
+    await expect(confirmFinish(parent, input, null)).resolves.toMatchObject({
+      error: { code: "FINISH_NOT_WAITING" },
+    });
+    expect(await shelves().findOne({ childId, bookId })).toEqual(replacement);
+    expect(
+      await getDb()
+        .collection("finishConfirmations")
+        .countDocuments({ childId }),
+    ).toBe(0);
+  });
 
-    const [move, confirmation] = await Promise.all([
-      moveShelfBook(
-        {
-          userId: new ObjectId().toHexString(),
-          childId,
-          sessionId: new ObjectId(),
-        },
-        { bookId, category: "readingNow", retractConfirmed: true },
-      ),
-      confirmFinish(parent, { ...input, note: "Race note" }, null),
-    ]);
-
-    expect(move).toMatchObject({
-      ok: true,
-      data: { outcome: "moved", category: "readingNow" },
+  it("refuses a confirmation when the child's concurrent retraction commits first", async () => {
+    const { parent, childId, bookId, input } = await pending();
+    const gate = pauseShelfTransaction(childId);
+    const confirmation = confirmFinish(
+      parent,
+      { ...input, note: "Stale note" },
+      null,
+    );
+    try {
+      await gate.reading;
+      const child = {
+        childId,
+        userId: new ObjectId().toHexString(),
+        sessionId: new ObjectId(),
+      };
+      await expect(
+        moveShelfBook(child, {
+          bookId,
+          category: "readingNow",
+          retractConfirmed: true,
+        }),
+      ).resolves.toMatchObject({ ok: true, data: { outcome: "moved" } });
+    } finally {
+      gate.proceed();
+    }
+    await expect(confirmation).resolves.toMatchObject({
+      error: { code: "FINISH_NOT_WAITING" },
+    });
+    expect(await shelves().findOne({ childId, bookId })).toMatchObject({
+      category: "readingNow",
+      writeVersion: 1,
     });
     expect(
-      await getDb().collection("shelfEntries").findOne({ childId, bookId }),
-    ).toMatchObject({ category: "readingNow" });
-    if (confirmation.ok) {
-      // The move linearized after confirmation. Confirmed books may still move.
-      expect(
-        await getDb()
-          .collection("finishConfirmations")
-          .countDocuments({ childId, bookId }),
-      ).toBe(1);
-      expect(
-        await getDb().collection("parentNotes").findOne({ childId, bookId }),
-      ).toMatchObject({ text: "Race note" });
-    } else {
-      // The move linearized first, so the stale Finished page cannot confirm.
-      expect(confirmation).toMatchObject({
-        ok: false,
-        error: { code: "FINISH_NOT_WAITING" },
+      await getDb()
+        .collection("finishConfirmations")
+        .countDocuments({ childId }),
+    ).toBe(0);
+    expect(
+      await getDb().collection("parentNotes").countDocuments({ childId }),
+    ).toBe(0);
+  });
+
+  it("preserves the Finished entry when confirmation wins a race with retraction", async () => {
+    const { parent, childId, bookId, input } = await pending();
+    const child = {
+      childId,
+      userId: new ObjectId().toHexString(),
+      sessionId: new ObjectId(),
+    };
+    const gate = pauseShelfTransaction(childId);
+    const retraction = moveShelfBook(child, {
+      bookId,
+      category: "readingNow",
+      retractConfirmed: true,
+    });
+    try {
+      await gate.reading;
+      await expect(confirmFinish(parent, input, null)).resolves.toMatchObject({
+        ok: true,
       });
-      expect(
-        await getDb()
-          .collection("finishConfirmations")
-          .countDocuments({ childId, bookId }),
-      ).toBe(0);
-      expect(
-        await getDb()
-          .collection("parentNotes")
-          .countDocuments({ childId, bookId }),
-      ).toBe(0);
+    } finally {
+      gate.proceed();
     }
+    await expect(retraction).resolves.toMatchObject({
+      error: { code: "FINISH_ALREADY_CONFIRMED" },
+    });
+    expect(await shelves().findOne({ childId, bookId })).toMatchObject({
+      category: "finished",
+      writeVersion: 1,
+    });
+    await expect(
+      moveShelfBook(child, { bookId, category: "readingNow" }),
+    ).resolves.toMatchObject({ ok: true, data: { outcome: "moved" } });
+    expect(
+      await getDb()
+        .collection("finishConfirmations")
+        .countDocuments({ childId, bookId }),
+    ).toBe(1);
   });
 
   it("race: child deletion wins or follows confirmation without leaving data", async () => {

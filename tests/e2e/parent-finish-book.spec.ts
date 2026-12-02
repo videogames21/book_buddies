@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { ObjectId } from "mongodb";
 import {
   closeE2eDb,
   e2eDb,
@@ -124,8 +126,7 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
   }
 });
 
-test("a failed save preserves the note text without saving", async ({
-  browser,
+test("a failed save stays retryable and a losing tab keeps its unsaved note", async ({
   context,
   page,
 }) => {
@@ -133,41 +134,66 @@ test("a failed save preserves the note text without saving", async ({
     parentRole: "main",
     consentConfirmed: true,
   });
-  const childContext = await browser.newContext();
-  try {
-    const { childId } = await signInChild(childContext);
-    const db = await e2eDb();
-    await db
-      .collection<{ _id: string }>("children")
-      .updateOne({ _id: childId }, { $set: { familyId } });
-    const bookId = await addBook("The Note That Stayed");
-    await shelve(childId, bookId, "finished");
-    const finishPath = `/parent/children/${childId}/shelf/${bookId}/finish`;
-    await page.goto(finishPath);
-    await page
-      .getByRole("button", { name: "Confirm finished", exact: true })
-      .click();
-    const note = page.getByLabel("Note (optional)");
-    const noteText = "Keep this exact note after the failed save";
-    await note.fill(noteText);
-    await page.waitForLoadState("networkidle");
-    await page.route(`**${finishPath}`, (route) =>
-      route.request().method() === "POST" ? route.abort() : route.fallback(),
-    );
-
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-
-    await expect(page.getByRole("alert")).toBeVisible();
-    await expect(note).toHaveValue(noteText);
-    expect(
-      await db
-        .collection("finishConfirmations")
-        .countDocuments({ childId, bookId }),
-    ).toBe(0);
-    expect(
-      await db.collection("parentNotes").countDocuments({ childId, bookId }),
-    ).toBe(0);
-  } finally {
-    await childContext.close();
-  }
+  const db = await e2eDb();
+  const childId = randomUUID();
+  await db
+    .collection<{ _id: string; [field: string]: unknown }>("children")
+    .insertOne({
+      _id: childId,
+      familyId,
+      nickname: "Reader",
+      avatar: "1-1",
+      createdAt: new Date(),
+    });
+  const bookId = await addBook("Moon Garden");
+  await shelve(childId, bookId, "finished");
+  await page.goto(`/parent/children/${childId}/shelf/${bookId}/finish`);
+  await page
+    .getByRole("button", { name: "Confirm finished", exact: true })
+    .click();
+  const otherTab = await context.newPage();
+  await otherTab.goto(page.url());
+  await otherTab
+    .getByRole("button", { name: "Confirm finished", exact: true })
+    .click();
+  await otherTab.getByLabel("Note (optional)").fill("An unsaved second note");
+  const attemptId = new ObjectId(
+    await page.locator('input[name="attemptId"]').inputValue(),
+  );
+  await db.collection("finishConfirmations").insertOne({
+    _id: attemptId,
+    childId: randomUUID(),
+    bookId,
+    confirmedByParentId: new ObjectId(),
+    confirmedAt: new Date(),
+  });
+  const note = page.getByLabel("Note (optional)");
+  await note.fill("A retryable note");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "We couldn't save that. Nothing was saved.",
+  );
+  await expect(note).toHaveValue("A retryable note");
+  await expect(note).toBeEditable();
+  await db.collection("finishConfirmations").deleteOne({ _id: attemptId });
+  await save.click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Finished confirmed. Your child can now rate this book.",
+  );
+  expect(
+    await db.collection("parentNotes").findOne({ childId, bookId }),
+  ).toMatchObject({
+    text: "A retryable note",
+  });
+  await otherTab.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(otherTab.getByRole("main").getByRole("alert")).toHaveText(
+    "This book's finish was already confirmed.",
+  );
+  const unsaved = otherTab.getByLabel("Your note wasn't saved");
+  await expect(unsaved).toHaveValue("An unsaved second note");
+  await expect(unsaved).not.toBeEditable();
+  await expect(
+    otherTab.getByRole("button", { name: "Save", exact: true }),
+  ).toHaveCount(0);
 });

@@ -1811,6 +1811,7 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 
 - **Shelf feedback:** A newly awaiting finish returns the child to the shelf with "Ask a parent to confirm that you finished reading this book." If the book disappears after the picker loads, the action returns to the shelf with "This book isn’t on your shelf right now." Opening the picker for an unavailable book shows "This book isn’t available to move right now." and a **Back to shelf** link.
 - **Retraction:** The warning names the selected destination. Selecting a different category shows a fresh warning for that destination. Only **Retract completion** submits the displayed destination for confirmation.
+- **Confirmation during retraction:** If the parent confirms before the child's retraction commits, the stale retraction leaves the entry in Finished and tells the child that the book is already confirmed. The child can still choose a category to make an ordinary move while retaining the confirmation.
 - **Refusal and retry copy:** Missing consent or child: "Something went wrong. Please ask a grown-up." Invalid choice: "Please choose a category from this page." Known failure: "That didn’t save. Tap the category again." Unconfirmed save: "We couldn’t check that it saved. Look at the book on your shelf before trying again."
 - **Deploy:** Run `npm run db:setup` against the target database before deploying the application so the shelf validator accepts `previousCategory` and `writeVersion`.
 

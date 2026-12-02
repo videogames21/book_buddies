@@ -11,7 +11,7 @@ describe("child-data report document", () => {
     expect(document).toMatch(/^<!doctype html>/);
     expect(document).toContain('<html lang="en">');
     expect(document).toContain("<table>");
-    expect(document).toContain("Why: context for explanations");
+    expect(document).toContain("Why: context for recommendations");
     expect(document).toContain("&lt;b&gt;Ocean stories&lt;/b&gt;");
     expect(document).toContain('<meta name="referrer" content="no-referrer">');
     expect(document).toContain("default-src 'none'; img-src data:");

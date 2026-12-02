@@ -9,7 +9,7 @@ import {
   listRecentRatingSignals,
   listRecentShelfSignalBookIds,
 } from "@/server/shelf/recommendation-signals";
-import type { LENGTHS } from "@/shared/catalog/tags";
+import { GENRES, SUBJECTS, type LENGTHS } from "@/shared/catalog/tags";
 import type { DeclineReason } from "@/shared/recommendation/reactions";
 import { listReactionsForSignals } from "./reactions";
 import { getQuizOnboardingWeights } from "./reading-profiles";
@@ -85,4 +85,45 @@ export async function deriveInterestWeights(
   }
 
   return { byTag, byLength, declinedBookIds };
+}
+
+/** The fixed interest list: the catalog's genres, then its subjects, in their own order. */
+const INTEREST_LIST: readonly string[] = [...GENRES, ...SUBJECTS];
+
+/** The most interests the dashboard draws (UC-SHLF-kid-dashboard 5c, team proposal). */
+const MAX_INTERESTS = 6;
+
+/**
+ * The total at which an interest is drawn at full strength (team proposal, OI-2). Fixed,
+ * never the child's strongest total, so a lone weak interest is not stretched to full
+ * size (design/shlf.md, UC-SHLF-kid-dashboard).
+ */
+export const INTEREST_STRENGTH_CAP = 6;
+
+/** `strength` is between 0 and 1 and stays on the server (§8.2.11). */
+export type Interest = { key: string; label: string; strength: number };
+
+/**
+ * UC-SHLF-kid-dashboard step 5 (design/shlf.md): the child's current interests, strongest
+ * first, ties in the fixed list's order, at most six (5c). An interest is current when
+ * its summed signals are above zero, so one with only negative or zero signals is left
+ * out. Worked out on every call; nothing is saved (POST-2). Returns no stored list. A
+ * failed read throws (2a).
+ */
+export async function getInterestProfileForChild(
+  childId: string,
+  tx?: Tx,
+): Promise<Interest[]> {
+  const { byTag } = await deriveInterestWeights(childId, tx);
+  return INTEREST_LIST.flatMap((key, order) => {
+    const total = byTag.get(key) ?? 0;
+    return total > 0 ? [{ key, total, order }] : [];
+  })
+    .sort((a, b) => b.total - a.total || a.order - b.order)
+    .slice(0, MAX_INTERESTS)
+    .map(({ key, total }) => ({
+      key,
+      label: key,
+      strength: Math.min(1, total / INTEREST_STRENGTH_CAP),
+    }));
 }

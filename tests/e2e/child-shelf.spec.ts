@@ -113,10 +113,7 @@ test("shows the four categories in order, and a tapped book's details without a 
 });
 
 // The way into the remove page is tested in kid-remove-book.spec.ts.
-test("the dashboard leads back to the shelf", async ({
-  page,
-  context,
-}) => {
+test("the dashboard leads back to the shelf", async ({ page, context }) => {
   await childWithBooks(context);
   await openShelf(page);
   // 3e.

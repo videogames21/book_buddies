@@ -99,22 +99,19 @@ test("shows the four categories in order, and a tapped book's details without a 
   // The way into the rating page is tested in kid-rate-book.spec.ts.
 });
 
-test("the move, remove and dashboard placeholders lead back to the shelf", async ({
+test("the remove and dashboard placeholders lead back to the shelf", async ({
   page,
   context,
 }) => {
   await childWithBooks(context);
   await openShelf(page);
-  for (const [link, heading] of [
-    ["Move", "Move a book"],
-    ["Remove", "Remove a book"],
-  ] as const) {
-    await book(page, "River Song").click();
-    await panel(page).getByRole("link", { name: link, exact: true }).click();
-    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
-    await page.getByRole("link", { name: "Back to My Shelf" }).click();
-    await expect(page).toHaveURL(/\/child\/shelf$/);
-  }
+  await book(page, "River Song").click();
+  await panel(page).getByRole("link", { name: "Remove", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Remove a book" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Back to My Shelf" }).click();
+  await expect(page).toHaveURL(/\/child\/shelf$/);
   // 3e.
   await page.getByRole("link", { name: "My Dashboard" }).click();
   await expect(page).toHaveURL(/\/child\/dashboard$/);

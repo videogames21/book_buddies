@@ -1807,6 +1807,13 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 
 ## What the build changed
 
+**Built for `UC-SHLF-kid-move-book` (#77):** The move page replaces its placeholder, and the Shelf transaction saves `previousCategory` and increments `writeVersion` with each actual move. The parent's shelf reads the awaiting state from the entry. The parent home prompt and stale-form rejection belong to `UC-SHLF-par-finish-book`; that use case still needs an implementation.
+
+- **Shelf feedback:** A newly awaiting finish returns the child to the shelf with "Ask a parent to confirm that you finished reading this book." If the book disappears after the picker loads, the action returns to the shelf with "This book isn’t on your shelf right now." Opening the picker for an unavailable book shows "This book isn’t available to move right now." and a **Back to shelf** link.
+- **Retraction:** The warning names the selected destination. Selecting a different category shows a fresh warning for that destination. Only **Retract completion** submits the displayed destination for confirmation.
+- **Refusal and retry copy:** Missing consent or child: "Something went wrong. Please ask a grown-up." Invalid choice: "Please choose a category from this page." Known failure: "That didn’t save. Tap the category again." Unconfirmed save: "We couldn’t check that it saved. Look at the book on your shelf before trying again."
+- **Deploy:** Run `npm run db:setup` against the target database before deploying the application so the shelf validator accepts `previousCategory` and `writeVersion`.
+
 Built as `UC-SHLF-parent-view-shelf` and checked against this design. Deliberate departures:
 
 - **Title and author instead of cover and title**, because no document defines a book cover (`OI-65`).
@@ -1818,7 +1825,7 @@ Built as `UC-SHLF-parent-view-shelf` and checked against this design. Deliberate
 
 **Built for `UC-SHLF-kid-view-shelf` and child sign-in:** the first pull request built the child session rules, `requireChild()`, the child home, sign-out, the keep-alive, the cleanup of ended sessions and the series name in the Catalog read. The second built sign-in with its record, next midnight and time zone, its throttle and device cookie, and the consent notice version. The third built the child's shelf and its notices. Differences from the design are written into the sections above or listed below.
 
-The move, remove, rate and dashboard pages are placeholders for their own use cases, and nothing in the application writes a shelf entry or a `finish-declined` notice yet.
+The dashboard still opens a placeholder. The parent finish use case owns writing the `finish-declined` notice.
 
 ### Design changes in part 1
 

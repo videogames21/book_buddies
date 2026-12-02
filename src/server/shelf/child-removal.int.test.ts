@@ -1,5 +1,6 @@
 import { ClientSession, ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterRemoveEntry } from "../../../tests/fixtures/after-remove-entry";
 import { insertBook } from "../../../tests/fixtures/catalog";
 import { insertChild } from "../../../tests/fixtures/children";
 import { insertConsentRecord } from "../../../tests/fixtures/family";
@@ -15,26 +16,12 @@ import { resetDatabase } from "../../../tests/integration/db";
 // with a parent's removal is in parent-removal.int.test.ts; the page's and the action's
 // rows are under src/app. Invented data only.
 
-// Runs once, inside whichever transaction next deletes a shelf entry, right after the
-// delete: the point where the removal has made every write and not yet committed.
-const afterRemoveEntry = vi.hoisted(() => ({
-  run: null as null | (() => Promise<void>),
-}));
-vi.mock("./shelf-entries", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./shelf-entries")>();
-  return {
-    ...actual,
-    removeShelfEntryInTx: async (
-      ...args: Parameters<typeof actual.removeShelfEntryInTx>
-    ) => {
-      const removed = await actual.removeShelfEntryInTx(...args);
-      const run = afterRemoveEntry.run;
-      afterRemoveEntry.run = null;
-      if (run) await run();
-      return removed;
-    },
-  };
-});
+// The run-once hook after the shelf delete, shared with the other removal suite.
+vi.mock("@/server/shelf/shelf-entries", async (importOriginal) =>
+  (
+    await import("../../../tests/fixtures/after-remove-entry")
+  ).withAfterRemoveEntry(await importOriginal()),
+);
 
 const { removeBookForChild } = await import("./child-removal");
 const { getShelfForChild } = await import("./child-shelf");

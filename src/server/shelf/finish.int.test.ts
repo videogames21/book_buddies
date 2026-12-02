@@ -635,6 +635,7 @@ describe("parent finish confirmation", () => {
     const { parent, input } = await pending();
     const note = "Highly private note text";
     const nickname = "Starfish";
+    const sessionId = "private-parent-session-token";
     const originalInsert = Reflect.get(
       Collection.prototype,
       "insertOne",
@@ -643,7 +644,7 @@ describe("parent finish confirmation", () => {
     insert.mockImplementation(function (this: Collection, ...args) {
       if (this.collectionName === "parentNotes") {
         return Promise.reject(
-          new Error(`${note} ${nickname} ${parent.userId}`),
+          new Error(`${note} ${nickname} ${parent.userId} ${sessionId}`),
         );
       }
       return originalInsert.apply(this, args);
@@ -665,7 +666,7 @@ describe("parent finish confirmation", () => {
     );
     expect(output.length).toBeGreaterThan(0);
     expect(output.join("\n")).toContain("confirmFinish");
-    for (const secret of [note, nickname, parent.userId]) {
+    for (const secret of [note, nickname, parent.userId, sessionId]) {
       expect(output.join("\n")).not.toContain(secret);
     }
   });

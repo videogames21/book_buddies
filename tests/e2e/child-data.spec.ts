@@ -60,7 +60,7 @@ test("a parent reviews grouped data in a modal and downloads an accessible, matc
     _id: bookId,
     title: "The Otter Who Waited",
     author: "A. Writer",
-    matchKey: `the otter who waiteda writer${bookId}`,
+    matchKey: `the otter who waited\u001fa writer\u001f${bookId}`,
     year: 2001,
     genres: ["fantasy"],
     moods: ["calm"],

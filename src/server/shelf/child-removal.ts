@@ -25,11 +25,15 @@ type RefusalCode = Exclude<ChildRemovalErrorCode, "OUTCOME_UNKNOWN">;
 
 const ASK_A_GROWN_UP = "Something went wrong. Please ask a grown-up.";
 
+/** 5a, outcome unknown: the server's one copy, which the action's own catch also uses. */
+export const LOOK_AT_YOUR_SHELF =
+  "We’re not sure that worked. Look at your shelf to check.";
+
 const MESSAGES: Record<ChildRemovalErrorCode, string> = {
   CHILD_NOT_FOUND: ASK_A_GROWN_UP,
   CONSENT_NOT_CONFIRMED: ASK_A_GROWN_UP,
   ALREADY_OFF_SHELF: "This book is already off your shelf.",
-  OUTCOME_UNKNOWN: "We’re not sure that worked. Look at your shelf to check.",
+  OUTCOME_UNKNOWN: LOOK_AT_YOUR_SHELF,
 };
 
 /** Ends the transaction with a refusal; it is not transient, so the driver does not rerun it. */

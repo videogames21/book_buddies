@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.26
+**Version:** 0.27
 
 ---
 
@@ -47,6 +47,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-25]_ | 0.24    | `UC-SHLF-parent-remove-book`, from its design (`design/shlf.md`): the open issues cite `OI-71` (notice wording) and `OI-72` (recommended again), and a new one notes that "Removed by" is shown to no parent; from the review of #121, 5a now separates a failed save (the Parent is told nothing was saved) from one the system cannot confirm (the removal may have been saved, so the Parent checks the shelf before retrying), and new extension 5d refuses the removal, changing nothing, when the family's consent is not confirmed or has been revoked | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-25]_ | 0.25    | `UC-REC-kid-review`, from its design (`design/rec.md`): step 2 shows each book's title and author, with a cover once covers exist (`OI-65`); 4a covers "Yes" and "Maybe later" for a book already on the shelf, which is neither added again nor moved, and the reaction is still recorded; 7a separates a save that saved nothing from one the system cannot confirm (check the shelf or try again; a retry finds the book already answered); the open issues cite `OI-73` (whether the parent sees decline reasons outside review and export) and `OI-2` (a declined book can be recommended again). | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-27]_ | 0.26 | `UC-SHLF-kid-move-book`, from its design (`design/shlf.md`): main step 6's in-app parent finish prompt is the only exception to the closing no-notice sentence; ordinary moves and already-confirmed books remain parent-silent, and the prompt is the existing `UC-SHLF-par-finish-book` flow rather than an additional notification. Extension 6a applies the proposed Finished-only rating rule (`OI-75`). Extension 5a distinguishes a failed save from an unconfirmed save. | _Pradeep1029_, _Claude_ |
+| _[2026-12-01]_ | 0.27 | `UC-ADM-reinstate-account`, from its design (`design/adm.md`): step 7 notifies the family's parents, as POST-3 says; 7a is folded into 6a, because the reinstatement and its notices are saved together. | _Claude_ |
 
 ---
 
@@ -2237,7 +2238,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 4. The system asks the admin to choose a reason and confirm.
 5. The admin chooses a reason and confirms.
 6. The system sets the account to active and records the reinstatement.
-7. The system notifies the parent in-app.
+7. The system notifies the family's parents in-app.
 8. The system shows the account as active to the admin. Use case ends.
 
 **Extensions:**
@@ -2247,8 +2248,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - 2b. The suspension came from `UC-ADM-flag-review` with the content marked as breaking the law and for escalation. The system warns the admin that the escalation is still marked open (`OI-18`) and asks for a second confirmation (team proposal).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
-- 6a. Saving fails. The account stays suspended; the system shows an error and the admin may retry.
-- 7a. The parent notice cannot be saved. The reinstatement stands, and the system retries the notice.
+- 6a. Saving fails, including saving the parent notices. The account stays suspended; the system shows an error and the admin may retry.
 
 **Priority:** Medium — without it, any suspension is permanent.\
 **Frequency of Use:** Rare.\

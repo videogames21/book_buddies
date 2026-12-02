@@ -1539,7 +1539,7 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 3. The child selects one option.
 4. The system validates that the option belongs to the current scale.
 5. The system saves the rating and shows it on the book.
-6. The system shows the child a follow-up: "Thanks, \[nickname\]! Since you \[loved or saved\] \[book\], here are 3 books you might like next." The 3 books come from the rules-based recommender, using the new rating, and are subject to the same exclusions as `UC-REC-recommend-quiz-rules`. The child reacts to them in `UC-REC-kid-review`. Use case ends.
+6. The system shows the child a follow-up: "Thanks, [nickname]! Since you [loved or saved] \[book\], here are 3 books you might like next." The 3 books come from the rules-based recommender, using the new rating, and are subject to the same exclusions as `UC-REC-recommend-quiz-rules`. The child reacts to them in `UC-REC-kid-review`. Use case ends.
 
 **Extensions:**
 

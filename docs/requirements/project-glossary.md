@@ -368,7 +368,7 @@ _**Open:** per-child session length is not stored until a purpose and a retentio
 
 ### Weekly Check-in
 
-A weekly notification to the parent only, asking whether the child has finished a book ("Has \[Child Profile Name\] finished \[book\]? Tap to let them rate it."). Tapping it opens the parent's **Finish Confirmation**; after the child rates the book, the child sees 3 books to read next (`FR-NOT-weekly-reminder`, `UC-SHLF-par-finish-book`, `UC-SHLF-kid-rate-book`; client answers 2026-10-28, Q5, Q14).
+A weekly notification to the parent only, asking whether the child has finished a book ("Has [Child Profile Name] finished [book]? Tap to let them rate it."). Tapping it opens the parent's **Finish Confirmation**; after the child rates the book, the child sees 3 books to read next (`FR-NOT-weekly-reminder`, `UC-SHLF-par-finish-book`, `UC-SHLF-kid-rate-book`; client answers 2026-10-28, Q5, Q14).
 
 _**Open:** the channel (the client says push; the architecture is in-app only), the day and time, and which shelves trigger it (`OI-30`)._
 

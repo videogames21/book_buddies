@@ -14,6 +14,7 @@ import { lockConsentForWrite } from "@/server/accounts-family/families";
 import {
   getFinishNote,
   insertParentNote,
+  type NoteState,
 } from "@/server/accounts-family/parent-notes";
 import type { AvatarKey } from "@/server/accounts-family/avatars";
 import { appendNoteFlagAudit } from "@/server/audit/audit-log";
@@ -35,6 +36,10 @@ import {
   type ShelfCategory,
   type ShelfEntryDocument,
 } from "./shelf-collections";
+
+export function finishNoteState(screening: ScreenResult | null): NoteState {
+  return screening?.state ?? "check_not_run";
+}
 
 export type AwaitingFinish = {
   childId: string;
@@ -247,7 +252,7 @@ export async function confirmFinish(
           tx,
           childId,
           note,
-          screening?.state ?? "check_not_run",
+          finishNoteState(screening),
           bookId,
         );
         if (screening?.state === "flagged") {

@@ -263,11 +263,11 @@ export type ReactionSignal = Pick<
  * The quiz's reaction reader (UC-REC-recommend-quiz-rules; design/rec-field-values.md):
  * the latest reaction per book, by `reactedAt` descending then reaction ID ascending,
  * for the 20 most recent distinct books, newest first, then book ID ascending. Only the
- * given child's, on the quiz's transaction. A failed read throws.
+ * given child's, on the caller's transaction when given. A failed read throws.
  */
 export async function listReactionsForSignals(
   childId: string,
-  tx: Tx,
+  tx?: Tx,
 ): Promise<ReactionSignal[]> {
   return reactions()
     .aggregate<ReactionSignal>(

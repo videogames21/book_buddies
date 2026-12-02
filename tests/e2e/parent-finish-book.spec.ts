@@ -71,10 +71,17 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
       .getByRole("button", { name: "Confirm finished", exact: true })
       .click();
     const note = page.getByLabel("Note (optional)");
+    await note.fill("x".repeat(250));
+    await expect(
+      page.getByRole("button", { name: "Save", exact: true }),
+    ).toBeEnabled();
+    await expect(page.getByText("250 of 250 characters")).toBeVisible();
     await note.fill("x".repeat(251));
     await expect(
       page.getByRole("button", { name: "Save", exact: true }),
     ).toBeDisabled();
+    await expect(note).toHaveValue("x".repeat(251));
+    await expect(page.getByText("251 of 250 characters")).toBeVisible();
     await note.fill("More stories about the moon");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(
@@ -112,6 +119,54 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
     ).toMatchObject({
       value: "lovedIt",
     });
+  } finally {
+    await childContext.close();
+  }
+});
+
+test("a failed save preserves the note text without saving", async ({
+  browser,
+  context,
+  page,
+}) => {
+  const { familyId } = await signInParent(context, {
+    parentRole: "main",
+    consentConfirmed: true,
+  });
+  const childContext = await browser.newContext();
+  try {
+    const { childId } = await signInChild(childContext);
+    const db = await e2eDb();
+    await db
+      .collection<{ _id: string }>("children")
+      .updateOne({ _id: childId }, { $set: { familyId } });
+    const bookId = await addBook("The Note That Stayed");
+    await shelve(childId, bookId, "finished");
+    const finishPath = `/parent/children/${childId}/shelf/${bookId}/finish`;
+    await page.goto(finishPath);
+    await page
+      .getByRole("button", { name: "Confirm finished", exact: true })
+      .click();
+    const note = page.getByLabel("Note (optional)");
+    const noteText = "Keep this exact note after the failed save";
+    await note.fill(noteText);
+    await page.waitForLoadState("networkidle");
+    await page.route(`**${finishPath}`, (route) =>
+      route.request().method() === "POST" ? route.abort() : route.fallback(),
+    );
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(note).toHaveValue(noteText);
+    expect(
+      await db
+        .collection("finishConfirmations")
+        .countDocuments({ childId, bookId }),
+    ).toBe(0);
+    expect(
+      await db.collection("parentNotes").countDocuments({ childId, bookId }),
+    ).toBe(0);
   } finally {
     await childContext.close();
   }

@@ -53,5 +53,5 @@ The full rules are in `design/architectural-design.md` §8; cite the subsection 
 - **Logging (8.2.7):** never log passwords, session IDs, emails, usernames, child details, reflection text, report comments or flagged passages.
 - **Transactions (8.2.8):** paired writes (for example a reflection with its flag and alerts) are one MongoDB transaction. Single-actor state changes use conditional updates. Reuse one Mongo client per instance.
 - **Audit (8.2.9):** append-only, IDs only.
-- **Child-facing views (8.2.11):** show book data, the child's nickname and avatar only, with no counts, streaks, levels or comparisons.
+- **Child-facing views (8.2.11):** show book data, the child's nickname and avatar, and what `BR-kid-no-metrics` allows about the child's own reading, with no streaks, page counts, reading level or comparisons.
 - **Exclusions (`KD-book-exclusion`):** every recommendation and search query filters blocked books *and* the child's per-child report exclusions.

@@ -207,6 +207,24 @@ The catalog entry point joins at step 5 (1a). Cancellation calls no write. Warn 
 
 Adding a book reaches no parent or child screen. A block changes what they see on the next load. After warning a parent, the admin returns to the book's report detail. If that was the last report, the detail shows no open reports and a link back to the queue.
 
+### Admin sign-in (`OI-61`, #174)
+
+| Entry point | Caller | Request | Success | Failure |
+|---|---|---|---|---|
+| `/admin/sign-in` | Anyone who opens the admin URL | None | Admin email/password form. An existing admin session goes to `/admin/catalog`. | The form reads no account or child data. |
+| `signInAdmin` server action | Anyone who submits the admin form | Email and password, parsed with the existing email/password schema | Revocable database session for a verified admin, session cookie and navigation to `/admin/catalog`. | `INVALID_CREDENTIALS` for malformed input, wrong credentials, unknown email or a different role. `TOO_MANY_ATTEMPTS` while throttled. `SIGN_IN_FAILED` on an unexpected error. |
+| Protected admin page | Caller with a session | Existing page inputs | Existing page after `requireAdminPage()` succeeds. | No session redirects to `/admin/sign-in`. Another signed-in role remains forbidden. |
+
+Add the page, form and action under `src/app/(admin)/admin/sign-in/`. Identity & Access looks up the normalized email with `findAdminByEmail`, verifies the stored hash or the existing decoy hash, and uses `checkPasswordAttempt` with the existing adult timing policy. Prefix this throttle key with `admin:` so attempts against an admin do not affect the parent throttle and switching forms earns no additional guesses against the same account. Log the existing refusal event and error code under §8.2.7. After successful verification, use the existing database session helpers to replace any current session. Failed verification leaves that session intact. The admin page stays separate from the family sign-in links. Provisioning remains manual under §8.1. Credential delivery and rotation for real admins still need team agreement under `OI-61`.
+
+Remove `ALLOW_ADMIN_PARENT_SIGNIN` from the parent lookup, demo and e2e configuration and `.env.example`. Remove the admin fallback in `/parent`. Update the demo instructions and admin browser tests to use the dedicated URL. The parent action accepts only Main Parent credentials again. Every protected admin page and action retains its own role check. There is no change to the user or session collections.
+
+| Test level | Asserts |
+|---|---|
+| Integration | A valid admin gets an admin session. Unknown emails, bad passwords and Main Parent credentials receive the same refusal with no new session. The parent action refuses admin credentials even if the retired flag is set. |
+| Integration | Repeated and concurrent bad admin attempts trigger the existing wait policy. Admin and parent attempts are isolated, including for the same submitted email. No refusal log contains credentials. |
+| End-to-end | A signed-out visitor to the catalog or reports reaches the dedicated form and a valid admin reaches the catalog. A signed-in parent or child remains forbidden. The family sign-in has no admin link. |
+
 ## Key decisions
 
 **The duplicate check is the unique indexes, not a read before the insert.** Steps 5 and 6 are one insert against a unique `matchKey` and a unique ISBN-13. Rejected: "check, then insert", which lets two admins add one book at the same moment and leaves two copies (`DI-book-id`, `FR-ADM-catalog`).
@@ -400,7 +418,7 @@ What this design had to assume, and where each answer belongs.
 - **Client confirmation of the draft-then-publish rule (client; `OI-43`).** The team decided that every added book is draft until an admin publishes it. The use cases (`UC-ADM-add-content`, `UC-ADM-edit-content`, `UC-ADM-unblock-content`), `DI-catalog-status` and architecture §5.2 are written that way. An unblocked book now returns to draft and needs a publish, which the team may want to soften.
 - **Client confirmation of the value lists (client; `OI-42`).** The lists and limits in [`adm-field-values.md`](adm-field-values.md) are agreed by the team, from the seed spreadsheet. `/implement` builds `tags.ts` from them.
 - **Custom tag normalization (client).** Case and spacing only, no plural merging, as `UC-ADM-add-content` Open Issues leave it. Filed together with the other custom-tag questions already open in the use case.
-- **TEMPORARY, remove with `OI-61`: admin sign-in rig.** To demo this use case, an admin signs in on the Main Parent sign-in page, only when `ALLOW_ADMIN_PARENT_SIGNIN=1` (set by `npm run demo` and the e2e server, never in production), and `/parent` redirects them to `/admin/catalog` (`signInMainParent`, `findAdminByEmail`, `src/app/(parent)/parent/page.tsx`). This departs from `design/par.md` (see its sign-in row). When `OI-61` is answered, design the real admin sign-in, remove the rig and restore the test that refuses an admin on the parent sign-in page.
+- **Temporary demo sign-in (`OI-61`).** The current build uses `ALLOW_ADMIN_PARENT_SIGNIN`. Remove it in the implementation of [Admin sign-in](#admin-sign-in-oi-61-174).
 - **Admin accounts (team).** The design assumes an admin is a hand-created user with role `admin` (architecture §8.1, "Admin accounts are created by hand"); `UC-ADM-add-admin` is post-MVP. Tests use fixtures of that shape.
 - **Build order of shared files (team).** `lib/`, the audit function, `sessions.ts` and `ensure-indexes.ts` are shared with PAR and REC. Whoever builds first creates them; the others extend them.
 - **The `mongodb` dependency (person).** The design decides on the native driver (Key decisions); a person confirms the package and its version before `/implement` adds it, and that the version supports `timeoutMS` on `withTransaction` (otherwise the fallback in the Components section applies).

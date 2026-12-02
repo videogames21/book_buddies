@@ -683,6 +683,10 @@ Nothing is written: no step touches a collection except to read it (POST-2). An 
 
 ### UC-SHLF-parent-view-shelf: view a child's shelf and ratings
 
+**Parent home entry (#174).** After `/parent` authenticates the parent and applies the existing onboarding routing, show a **Children** section with links to `/parent/children/{childId}/shelf`. Use the same `listChildrenForFamily(session.familyId)` read as `/parent/shelf`, in its existing order. The server renders each nickname and avatar with an opaque ID in the link. The destination still checks the session, family and shelf access itself. Hide the section for an empty family. The existing picker continues to serve direct visits. The growth report dashboard belongs to #61, and the Settings back link belongs to #171.
+
+Test that a linked parent can open each child's shelf from `/parent`, another family's entries are absent, and the destination denies a manually entered foreign ID. The same read must work for a linked Sub Parent session. Also test that an unauthenticated, awaiting-confirmation or revoked Main Parent follows the existing redirect before the page reads or renders the list.
+
 ```mermaid
 sequenceDiagram
     actor P as Parent
@@ -1912,7 +1916,6 @@ Built as designed: `removeBookForParent` in `src/server/shelf/parent-removal.ts`
 - **#79 icons (team).** The four choices have glossary labels but no icons are specified; the build uses placeholder emoji, and the real icons wait for the client.
 - **#79 withdrawing a confirmation (team).** If a later design lets a parent withdraw a finish confirmation, its write should also increment the entry's `writeVersion`, so a rating racing the withdrawal conflicts. Until then the confirmation is read on the rating's transaction.
 
-- **No dashboard to tap "View Shelf" from yet (team).** The use case triggers from a child's dashboard, which no design or code provides. Until it exists, the entry is the `/parent/shelf` picker. Confirm which design owns the dashboard and its link.
 - **Link targets in other designs (team).** The paths for "Confirm finished", "Edit note", "Remove from shelf" and "Report" are proposed here. `UC-PAR-report-book` and `UC-SHLF-parent-remove-book` have adopted theirs. `UC-SHLF-par-finish-book` adopts its path for both "Confirm finished" and "Edit note" (#80). The controls are rendered now, and until those pages are built they lead to a 404.
 - **Book covers (client, `OI-65`).** The use case says each entry shows its cover, but no document gives a book a cover: the Catalog's book has only a title, an author and a status, and the admin form collects none. This view shows title and author, as the recommendation picker does. If the client wants covers, the Catalog, the add-content form and this view change together.
 - **Rating visibility (client, `OI-41`).** This design shows a rating on any entry still on the shelf and hides it once the entry is removed or the book is blocked. Both are team proposals written into the use case and not yet confirmed by the client; if the client wants otherwise, the rating rule and its tests change.

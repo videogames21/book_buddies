@@ -1,4 +1,5 @@
 import "server-only";
+import { MongoError } from "mongodb";
 import {
   getFamilyIdForChild,
   lockChildForWrite,
@@ -19,9 +20,13 @@ export type ChildRemovalErrorCode =
   | "CHILD_NOT_FOUND"
   | "CONSENT_NOT_CONFIRMED"
   | "ALREADY_OFF_SHELF"
+  | "SAVE_FAILED"
   | "OUTCOME_UNKNOWN";
 
-type RefusalCode = Exclude<ChildRemovalErrorCode, "OUTCOME_UNKNOWN">;
+type RefusalCode = Exclude<
+  ChildRemovalErrorCode,
+  "SAVE_FAILED" | "OUTCOME_UNKNOWN"
+>;
 
 const ASK_A_GROWN_UP = "Something went wrong. Please ask a grown-up.";
 
@@ -33,6 +38,7 @@ const MESSAGES: Record<ChildRemovalErrorCode, string> = {
   CHILD_NOT_FOUND: ASK_A_GROWN_UP,
   CONSENT_NOT_CONFIRMED: ASK_A_GROWN_UP,
   ALREADY_OFF_SHELF: "This book is already off your shelf.",
+  SAVE_FAILED: "Your book is still on your shelf.",
   OUTCOME_UNKNOWN: LOOK_AT_YOUR_SHELF,
 };
 
@@ -43,14 +49,23 @@ class RemovalRefused extends Error {
   }
 }
 
+/** The driver could not learn whether the commit applied (5a, outcome unknown). */
+function isOutcomeUnknown(err: unknown): boolean {
+  return (
+    err instanceof MongoError &&
+    err.hasErrorLabel("UnknownTransactionCommitResult")
+  );
+}
+
 /**
  * One transaction, in the order `recordRating` uses: the child lock (5b), the family,
  * the consent lock (5b), then the delete that alone decides 1a. A refusal aborts it, so
  * neither lock's increment is kept. The callback holds no state outside the
  * transaction, so a rerun after a conflict is harmless.
  *
- * Any other error is reported as `OUTCOME_UNKNOWN`: until 5a is built, this flow never
- * tells the child the book is still on the shelf, because it may not be.
+ * 5a: any other error ended the transaction before it committed, so nothing was kept and
+ * the answer is `SAVE_FAILED`; only an error labelled `UnknownTransactionCommitResult`
+ * leaves the outcome open, and that is `OUTCOME_UNKNOWN`.
  */
 export async function removeBookForChild(
   childSession: ChildSession,
@@ -76,10 +91,9 @@ export async function removeBookForChild(
     if (err instanceof RemovalRefused) {
       return fail(err.code, MESSAGES[err.code]);
     }
-    return fail(
-      "OUTCOME_UNKNOWN",
-      MESSAGES.OUTCOME_UNKNOWN,
-      logUnexpectedError("removeBookForChild", err),
-    );
+    const errorId = logUnexpectedError("removeBookForChild", err);
+    return isOutcomeUnknown(err)
+      ? fail("OUTCOME_UNKNOWN", MESSAGES.OUTCOME_UNKNOWN, errorId)
+      : fail("SAVE_FAILED", MESSAGES.SAVE_FAILED, errorId);
   }
 }

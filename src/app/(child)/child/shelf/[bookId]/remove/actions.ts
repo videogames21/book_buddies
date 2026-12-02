@@ -61,7 +61,8 @@ export async function removeBookFromMyShelf(
     if (result.ok) revalidateShelf();
     return result;
   } catch (err) {
-    // Until 5a is built, an unexpected error never claims the book is still on the shelf.
+    // Never claims the book is still on the shelf (developer, 2026-12-01): only
+    // removeBookForChild knows that its transaction did not commit.
     return fail(
       "OUTCOME_UNKNOWN",
       LOOK_AT_YOUR_SHELF,

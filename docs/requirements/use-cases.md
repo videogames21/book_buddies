@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.30
+**Version:** 0.31
 
 ---
 
@@ -51,6 +51,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; from the review of #161, new extension 5b refuses the removal when consent is not confirmed or is revoked (the same message if the child's account was deleted), 1a shows a message with a "Back to my shelf" button, new extension 1b offers a book the Catalog no longer returns as "this book", and the trigger, step 2 and the open issues cite `OI-84` (the child-facing wording); the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating), and `OI-72` now covers a child's removal as well as a parent's. | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
+| _[2026-12-02]_ | 0.31    | `OI-47` resolved (team decision 2026-12-02): in `UC-ADM-suspend-parent-account`, suspending the Main Parent also suspends the family's child accounts and its Sub Parent, and suspending a Sub Parent suspends only that Sub Parent, so the Secondary Actors, Description, POST-3, steps 4 and 6, extension 4a, the Assumptions and the Open Issues change; in `UC-ADM-reinstate-account`, reinstating the Main Parent also reinstates the accounts suspended with it, while an account suspended on its own stays suspended, and an account suspended with the Main Parent cannot be reinstated on its own while the Main Parent stays suspended (Description, step 6, new POST-5, new extension 2c). | _Cabdifataax Maxamuud_, _Claude_ |
 
 ---
 
@@ -2158,9 +2159,9 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Created By:** _Claude_\
 **Date Created:** _2026-10-26_\
 **Primary Actor:** A System Admin\
-**Secondary Actors:** A Parent (the suspended Main or Sub Parent, who is notified); the family's other parent, if any (is notified)\
+**Secondary Actors:** A Parent (the suspended Main or Sub Parent, who is notified); the family's other parent, if any (is notified, and is suspended too when the Main Parent is suspended)\
 **Trigger:** The admin taps "Suspend parent account" on a parent account, usually from a reported book after warning that parent about false reports (`UC-ADM-block-content` 3a).\
-**Description:** An admin suspends a Main or Sub Parent account so that parent can no longer sign in, for example after repeated false book reports, which `BR-parent-report-book` says may be punished. The admin has the authority to suspend accounts (team decision 2026-10-26). The family's children keep their accounts. This corresponds to `FEAT-parent-book-report`.
+**Description:** An admin suspends a Main or Sub Parent account so that parent can no longer sign in, for example after repeated false book reports, which `BR-parent-report-book` says may be punished. The admin has the authority to suspend accounts (team decision 2026-10-26). Suspending the Main Parent also suspends the family's child accounts and its Sub Parent, if any; suspending a Sub Parent suspends only that Sub Parent (team decision 2026-12-02, `OI-47`). This corresponds to `FEAT-parent-book-report`.
 
 **Preconditions:**
 
@@ -2171,7 +2172,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 
 - POST-1. The parent account's status is suspended, with the reason, the admin and the time recorded.
 - POST-2. The parent's sessions are ended, and the parent cannot sign in while suspended.
-- POST-3. The family's child accounts, their data, and the family's other parent account are unchanged.
+- POST-3. If the suspended parent is the Main Parent, every child account in the family and the Sub Parent, if any, are suspended too, each recorded as suspended with the Main Parent, and their sessions are ended; an account that was already suspended stays suspended on its own record. If it is a Sub Parent, the family's child accounts and the Main Parent are unchanged. No account's data is deleted.
 - POST-4. The suspended parent, and the family's other parent if there is one, have an in-app notice. The suspended parent's notice is shown on their next sign-in attempt.
 - POST-5. The suspension is recorded in the audit log (architecture §8.2.9).
 
@@ -2180,9 +2181,9 @@ A change to a book's tags affects only future recommendations. Batches already g
 1. The admin finds the parent account by its account reference, or by the parent's name, username or email (`BR-admin-limited-view`).
 2. The system shows the account's status, whether it is a Main or Sub Parent, the number of child accounts in the family, and the false-report warnings already sent to it.
 3. The admin taps "Suspend parent account."
-4. The system asks the admin to choose a reason and confirm, and states that the family's children keep their accounts.
+4. The system asks the admin to choose a reason and confirm, and states which accounts will be suspended: for a Main Parent, the family's child accounts and Sub Parent too; for a Sub Parent, only that account.
 5. The admin chooses a reason and confirms.
-6. The system sets the parent account to suspended and ends its sessions, in one save, and records the suspension.
+6. The system sets the parent account, and for a Main Parent the family's other accounts (POST-3), to suspended and ends their sessions, in one save, and records the suspension.
 7. The system creates the in-app notices.
 8. The system shows the account as suspended to the admin. Use case ends.
 
@@ -2190,7 +2191,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 
 - 1a. No account matches. The system shows a not-found message.
 - 2a. The account is already suspended. The system shows its status; no change.
-- 4a. The parent is the Main Parent and the family has no Sub Parent. The system warns the admin that no parent will be able to sign in, so no one can review the children's shelves or receive safety alerts in the app until reinstatement; the admin must confirm again (team proposal).
+- 4a. The parent is the Main Parent. The system warns the admin that every child account in the family, and the Sub Parent if there is one, will be suspended too and no one in the family will be able to sign in until the Main Parent is reinstated; the admin must confirm again (team proposal).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
 - 6a. Ending the sessions fails. The suspension is kept, because blocking new sign-ins is the control that matters; the system retries ending the sessions.
@@ -2210,9 +2211,9 @@ A change to a book's tags affects only future recommendations. Batches already g
 | Warning history   | count and dates of false-report warnings                        | system-computed from `UC-ADM-block-content` 3a    | Admin-visible only                                                 | —                  |
 
 **Related Use Cases:** `UC-ADM-block-content` (the false-report warning that usually comes first); `UC-PAR-report-book` (the reports); `UC-ADM-reinstate-account` (the reverse); `UC-ADM-suspend-account` (suspends a child account instead)\
-**Assumptions:** The children's accounts stay active while a parent is suspended, and safety flags still reach the admin. A Sub Parent's suspension does not affect the Main Parent.\
+**Assumptions:** A Sub Parent's suspension does not affect the Main Parent or the children. Safety flags already raised still reach the admin while a family is suspended.\
 **Open Issues:**
-- **Children while the only parent is suspended.** Whether the children should stay active when no parent can sign in (4a) is a team proposal for the client. Leaving them active keeps their access; it also leaves no parent able to act on a safety alert.
+- **Children while a parent is suspended (answered 2026-12-02, team decision, `OI-47`).** Suspending the Main Parent suspends the family's children and Sub Parent; suspending a Sub Parent does not.
 - How many false reports justify a suspension, and whether the admin must warn first, is not specified (`UC-ADM-block-content` Open Issues).
 
 ---
@@ -2225,7 +2226,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Primary Actor:** A System Admin\
 **Secondary Actors:** A Parent (is notified of the reinstatement)\
 **Trigger:** The admin taps "Reinstate account" on a suspended child or parent account.\
-**Description:** An admin ends a suspension, so the child or parent can sign in and use BookBuddies again with the same account and data. This is the reverse of `UC-ADM-suspend-account`, of the suspension in `UC-ADM-flag-review`, and of `UC-ADM-suspend-parent-account`, and corresponds to `FEAT-flag-review`.
+**Description:** An admin ends a suspension, so the child or parent can sign in and use BookBuddies again with the same account and data. This is the reverse of `UC-ADM-suspend-account`, of the suspension in `UC-ADM-flag-review`, and of `UC-ADM-suspend-parent-account`, and corresponds to `FEAT-flag-review`. Reinstating a Main Parent also reinstates the child and Sub Parent accounts suspended with it; an account suspended on its own stays suspended (team decision 2026-12-02, `OI-47`).
 
 **Preconditions:**
 
@@ -2238,6 +2239,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - POST-2. The child or parent can sign in with their existing username and password.
 - POST-3. The family's parents have an in-app notice that the account is active again.
 - POST-4. Any dangerous content list entry from the suspension is unchanged.
+- POST-5. For a Main Parent, every account suspended with it by `UC-ADM-suspend-parent-account` is active again, with the reinstatement recorded for each; an account in the family suspended on its own is unchanged.
 
 **Main Success Scenario:**
 
@@ -2246,7 +2248,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 3. The admin taps "Reinstate account."
 4. The system asks the admin to choose a reason and confirm.
 5. The admin chooses a reason and confirms.
-6. The system sets the account to active and records the reinstatement.
+6. The system sets the account, and for a Main Parent the accounts suspended with it (POST-5), to active in one save, and records the reinstatement.
 7. The system notifies the parent in-app.
 8. The system shows the account as active to the admin. Use case ends.
 
@@ -2255,6 +2257,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - 1a. No account matches. The system shows a not-found message.
 - 2a. The account is not suspended. The system shows its status and does not offer "Reinstate account."
 - 2b. The suspension came from `UC-ADM-flag-review` with the content marked as breaking the law and for escalation. The system warns the admin that the escalation is still marked open (`OI-18`) and asks for a second confirmation (team proposal).
+- 2c. The account is a child or Sub Parent account suspended with its Main Parent, and the Main Parent is still suspended. The system shows that the account comes back when the Main Parent is reinstated and does not offer "Reinstate account" for it (team decision 2026-12-02, `OI-47`).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
 - 6a. Saving fails. The account stays suspended; the system shows an error and the admin may retry.

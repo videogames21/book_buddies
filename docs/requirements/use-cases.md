@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.31
+**Version:** 0.32
 
 ---
 
@@ -52,6 +52,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
 | _[2026-12-02]_ | 0.31    | `OI-47` resolved (team decision 2026-12-02): in `UC-ADM-suspend-parent-account`, suspending the Main Parent also suspends the family's child accounts and its Sub Parent, and suspending a Sub Parent suspends only that Sub Parent, so the Secondary Actors, Description, POST-3, POST-4, steps 4 and 6, extension 4a, the Assumptions and the Open Issues change; an account can carry both its own suspension and the one with its Main Parent and is active only when both are lifted, so in `UC-ADM-reinstate-account` reinstating the Main Parent reinstates the accounts suspended with it unless they also carry their own, and no account in the family can be reinstated while the Main Parent is suspended (Description, step 6, new POST-5, new extension 2c); `UC-ADM-suspend-account` PRE-2 and 2a, `UC-ADM-suspend-parent-account` PRE-2 and 2a, and `UC-ADM-flag-review` 5a let an account suspended only with its Main Parent also be suspended on its own. | _Cabdifataax Maxamuud_, _Claude_ |
+| _[2026-12-01]_ | 0.32    | `UC-SHLF-kid-dashboard`, from its build (#76): the interests on the dashboard are the catalog's genres and subjects, the keys the recommender's signals score, not the onboarding options (developer decision 2026-12-01). | _Tam Nguyen_, _Claude_ |
 
 ---
 
@@ -1370,7 +1371,7 @@ The child interface shows no streaks, reading level, or comparisons (`BR-kid-no-
 | Property name           | Data type                                                    | Validation rule                                                                                  | Security or access concerns                                         | Glossary reference |
 |-------------------------|--------------------------------------------------------------|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|--------------------|
 | Approved recommendations | list of catalog book references                              | each book was approved by a parent as in step 4; none blocked or excluded for this child         | Visible to the child and parent                                     | Recommendation Batch |
-| Reading interests (derived interest profile) | list of interest names, each with a relative strength | names come from the fixed interest list (`UC-REC-kid-onboarding`); the strength is never shown as a number | Visible to the child and parent; never visible to the system admin except by internal child ID (`BR-admin-limited-view`); included in the parent's export and removed by both deletion use cases | —                  |
+| Reading interests (derived interest profile) | list of interest names, each with a relative strength | names come from the catalog's fixed genre and subject lists, the keys the recommender's signals score (`design/rec-field-values.md`); the parent's onboarding choices (`UC-REC-kid-onboarding`) count toward them; the strength is never shown as a number | Visible to the child and parent; never visible to the system admin except by internal child ID (`BR-admin-limited-view`); included in the parent's export and removed by both deletion use cases | —                  |
 | Shelf history entry     | event type (added, moved, finished, rated), book reference, time | finished only once a parent confirmed it; at most one entry per change                      | Visible to the child and parent                                     | Shelf (`FEAT-shelf`) |
 | Time group              | enum: Today, This week, Earlier                              | system-set from the entry's time (UTC stored, shown in the child's local time)                   | Shown in words, not as a date or count                              | —                  |
 

@@ -15,9 +15,22 @@ test.afterAll(closeE2eDb);
 const FINISH_NOTICE =
   "Whoops! Looks like you didn’t finish your book. It went back to where it was.";
 
+/**
+ * The Child Identity record every real child has from account creation; the dashboard
+ * reads the age for its recommended books (UC-SHLF-kid-dashboard).
+ */
+async function withIdentity(childId: string) {
+  await (
+    await e2eDb()
+  )
+    .collection("childIdentities")
+    .insertOne({ childId, age: 7, grade: "2", createdAt: new Date() });
+}
+
 /** A signed-in child with a confirmed, rated book in a series and one awaiting. */
 async function childWithBooks(context: Parameters<typeof signInChild>[0]) {
   const child = await signInChild(context);
+  await withIdentity(child.childId);
   const confirmed = await addBook("Moon Garden", { seriesName: "Night Tales" });
   const waiting = await addBook("River Song");
   await shelve(child.childId, confirmed, "readingNow");
@@ -99,7 +112,7 @@ test("shows the four categories in order, and a tapped book's details without a 
   // The way into the rating page is tested in kid-rate-book.spec.ts.
 });
 
-test("the remove and dashboard placeholders lead back to the shelf", async ({
+test("the remove placeholder and the dashboard lead back to the shelf", async ({
   page,
   context,
 }) => {
@@ -163,6 +176,7 @@ test("after OK, Back does not bring the notice back", async ({
   context,
 }) => {
   const { childId } = await signInChild(context);
+  await withIdentity(childId);
   const db = await e2eDb();
   await db
     .collection("childNotices")

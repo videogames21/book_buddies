@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useId, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
+import { flushSync } from "react-dom";
 import {
   AVATAR_KEYS,
   avatarSrc,
@@ -390,6 +391,30 @@ export function ReviewChildData({
   const [busy, setBusy] = useState(false);
   const selection = useRef(0);
   const inFlight = useRef(false);
+  const reviewForm = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    function clearReview() {
+      selection.current++;
+      reviewForm.current?.reset();
+      // Clear the revealed records before the browser can freeze this document.
+      flushSync(() => {
+        setSnapshot(null);
+        setMessage("");
+      });
+    }
+
+    function clearRestoredReview(event: PageTransitionEvent) {
+      if (event.persisted) clearReview();
+    }
+
+    window.addEventListener("pagehide", clearReview);
+    window.addEventListener("pageshow", clearRestoredReview);
+    return () => {
+      window.removeEventListener("pagehide", clearReview);
+      window.removeEventListener("pageshow", clearRestoredReview);
+    };
+  }, []);
 
   async function submit(
     event: SubmitEvent<HTMLFormElement>,
@@ -470,7 +495,11 @@ export function ReviewChildData({
           </option>
         ))}
       </select>
-      <form key={childId} onSubmit={(event) => void submit(event, "review")}>
+      <form
+        key={childId}
+        ref={reviewForm}
+        onSubmit={(event) => void submit(event, "review")}
+      >
         <p>
           <label>
             Your password{" "}

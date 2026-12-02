@@ -113,13 +113,47 @@ test("a parent confirms their password to review and download the selected child
   await page.goto("/parent/settings/child-data");
   await page.getByLabel("Child", { exact: true }).selectOption(childId);
   await expect(page.getByText(/Likes stories/)).toHaveCount(0);
-  await page.getByLabel("Your password").fill("wrong");
+  await page.getByLabel("Your password", { exact: true }).fill("wrong");
   await page.getByRole("button", { name: "Review data" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "That password is incorrect." }),
   ).toBeVisible();
 
-  await page.getByLabel("Your password").fill(password);
+  const actionPath = "**/parent/settings/child-data";
+  const fetched = Promise.withResolvers<undefined>();
+  const release = Promise.withResolvers<undefined>();
+  await page.route(actionPath, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const response = await route.fetch();
+    fetched.resolve(undefined);
+    await release.promise;
+    await route.fulfill({ response });
+  });
+  try {
+    await page.getByLabel("Your password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Review data" }).click();
+    await fetched.promise;
+    await page.getByLabel("Child", { exact: true }).selectOption(siblingId);
+    release.resolve(undefined);
+    await expect(
+      page.getByRole("button", { name: "Review data" }),
+    ).toBeEnabled();
+    await expect(page.getByText(/Likes stories about the ocean/)).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole("button", { name: "Download child data" }),
+    ).toHaveCount(0);
+    await expect(page.getByLabel("Your password", { exact: true })).toHaveValue(
+      "",
+    );
+  } finally {
+    release.resolve(undefined);
+    await page.unroute(actionPath);
+  }
+
+  await page.getByLabel("Child", { exact: true }).selectOption(childId);
+  await page.getByLabel("Your password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Review data" }).click();
   await expect(
     page.getByText("<b>Likes stories about the ocean</b>", { exact: true }),
@@ -165,10 +199,44 @@ test("a parent confirms their password to review and download the selected child
   await expect(
     page.getByRole("heading", { name: "Stored information" }),
   ).toHaveCount(0);
-  await page.getByLabel("Your password").fill(password);
+  await page.getByLabel("Your password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Review data" }).click();
   await expect(
     page.getByText("Private sibling note", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/Likes stories about the ocean/)).toHaveCount(0);
+
+  await page
+    .getByLabel("Your password", { exact: true })
+    .fill("unsent password");
+  const disclosureAfterHide = await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    );
+    return document.body.textContent?.includes("Private sibling note");
+  });
+  expect(disclosureAfterHide).toBe(false);
+  await expect(page.getByLabel("Your password", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(
+    page.getByRole("button", { name: "Download child data" }),
+  ).toHaveCount(0);
+
+  await page.getByLabel("Your password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Review data" }).click();
+  await expect(
+    page.getByText("Private sibling note", { exact: true }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    );
+  });
+  await expect(
+    page.getByText("Private sibling note", { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("Your password", { exact: true })).toHaveValue(
+    "",
+  );
 });

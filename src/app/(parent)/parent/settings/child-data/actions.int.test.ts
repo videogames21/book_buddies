@@ -1,5 +1,5 @@
 import type { ChildDataSnapshot } from "@/shared/accounts-family/child-data";
-import { ObjectId } from "mongodb";
+import { Collection, ObjectId } from "mongodb";
 import { beforeEach, expect, it, vi } from "vitest";
 import { insertChild } from "../../../../../../tests/fixtures/children";
 import { insertConsentedMainParent } from "../../../../../../tests/fixtures/family";
@@ -211,4 +211,98 @@ it("lets a linked parent view a flagged note but returns no file or export audit
       .collection("auditLog")
       .countDocuments({ event: "child-data-exported" }),
   ).resolves.toBe(0);
+});
+
+it.each([
+  ["review", "child-data-viewed", "LOAD_FAILED"],
+  ["export", "child-data-exported", "EXPORT_FAILED"],
+] as const)(
+  "returns no %s data when its audit fails and allows a clean retry",
+  async (intent, event, code) => {
+    const { childId } = await fixture();
+    const privateNote = "Private book preference";
+    await withTransaction((tx) =>
+      insertParentNote(tx, childId, privateNote, "none"),
+    );
+    const request = intent === "review" ? reviewChildData : exportChildData;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with apply(this)
+    const original = Collection.prototype.insertOne;
+    let attempts = 0;
+    const insert = vi
+      .spyOn(Collection.prototype, "insertOne")
+      .mockImplementation(function (
+        this: Collection,
+        ...args: Parameters<Collection["insertOne"]>
+      ) {
+        if (this.collectionName === "auditLog") {
+          attempts += 1;
+          if (args[0].event === event)
+            return Promise.reject(
+              new Error(`Fixture write failure: ${privateNote}`),
+            );
+        }
+        return original.apply(this, args);
+      });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await request({ childId, password });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code, errorId: expect.any(String) as unknown },
+      });
+      expect(result).not.toHaveProperty("data");
+      expect(attempts).toBe(intent === "review" ? 1 : 2);
+      expect(log).toHaveBeenCalledOnce();
+      expect(JSON.stringify([result, log.mock.calls])).not.toContain(
+        privateNote,
+      );
+    } finally {
+      insert.mockRestore();
+      log.mockRestore();
+    }
+    const audit = getDb().collection("auditLog");
+    expect(await audit.countDocuments({ childId })).toBe(0);
+    const retry = await request({ childId, password });
+    if (!retry.ok) throw new Error("Expected a successful retry");
+    expect(JSON.parse(retry.data)).toMatchObject({ childId });
+    expect(
+      await audit.countDocuments({ childId, event: "child-data-viewed" }),
+    ).toBe(1);
+    expect(
+      await audit.countDocuments({ childId, event: "child-data-exported" }),
+    ).toBe(intent === "export" ? 1 : 0);
+  },
+);
+
+it("requires a current session and family relationship again before export", async () => {
+  const { parent, childId } = await fixture();
+  await expect(reviewChildData({ childId, password })).resolves.toMatchObject({
+    ok: true,
+  });
+  vi.mocked(requireParent).mockResolvedValue(
+    fail("NOT_SIGNED_IN", "Please sign in."),
+  );
+  await expect(exportChildData({ childId, password })).resolves.toMatchObject({
+    error: { code: "NOT_SIGNED_IN" },
+  });
+  vi.mocked(requireParent).mockResolvedValue(
+    ok({ ...parent, parentRole: "main" }),
+  );
+  const otherFamily = await insertConsentedMainParent();
+  await getDb()
+    .collection<{ _id: string; familyId: ObjectId }>("children")
+    .updateOne(
+      { _id: childId },
+      { $set: { familyId: new ObjectId(otherFamily.familyId) } },
+    );
+  await expect(exportChildData({ childId, password })).resolves.toMatchObject({
+    error: { code: "CHILD_NOT_FOUND" },
+  });
+  const audits = await getDb()
+    .collection("auditLog")
+    .find({ childId })
+    .toArray();
+  expect(audits.map(({ event }) => event as unknown)).toEqual([
+    "child-data-viewed",
+  ]);
 });

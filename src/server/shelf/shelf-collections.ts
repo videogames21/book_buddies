@@ -37,9 +37,9 @@ export type ShelfEntryDocument = {
   /** The source of an unconfirmed move into Finished, used by a parent's decline. */
   previousCategory?: Exclude<ShelfCategory, "finished">;
   /**
-   * Absent until a rating first increments it. It carries no meaning to a reader: a rating
-   * writes it so the rating conflicts with a move or removal of the same entry
-   * (UC-SHLF-kid-rate-book; design/shlf.md, Key decisions).
+   * Absent until a real move or rating first increments it. It carries no meaning to a
+   * reader: every real move increments it, and a rating writes it so the rating conflicts
+   * with a move or removal of the same entry (design/shlf.md, Key decisions).
    */
   writeVersion?: number;
 };

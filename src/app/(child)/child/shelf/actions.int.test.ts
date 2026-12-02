@@ -36,6 +36,7 @@ vi.mock("@/server/catalog/books", async (importOriginal) => {
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const { default: ChildShelfPage } = await import("./page");
+const renderShelf = () => ChildShelfPage({ searchParams: Promise.resolve({}) });
 const { dismissChildNotice } = await import("./actions");
 const { createRemovalNoticeInTx, markNoticeSeen } =
   await import("@/server/notification/child-notices");
@@ -112,7 +113,7 @@ describe("/child/shelf", () => {
       "readingNow",
     );
     const at = fiveMinutesOn();
-    const page = await ChildShelfPage();
+    const page = await renderShelf();
     expect(await activeAt(at)).toBe(1);
     const shown = JSON.stringify(page.props);
     expect(shown).toContain("Mine");
@@ -125,14 +126,12 @@ describe("/child/shelf", () => {
     vi.mocked(getBooksForShelf).mockRejectedValueOnce(
       new Error("invented failure"),
     );
-    await expect(ChildShelfPage()).rejects.toThrow("invented failure");
+    await expect(renderShelf()).rejects.toThrow("invented failure");
   });
 
   it("sends a visitor with no session to the child sign-in", async () => {
     mockedAuth.mockResolvedValue(null);
-    expect(await digestOf(() => ChildShelfPage())).toContain(
-      ";/child/sign-in;",
-    );
+    expect(await digestOf(renderShelf)).toContain(";/child/sign-in;");
   });
 
   it("gives a parent and an admin a 404", async () => {
@@ -140,7 +139,7 @@ describe("/child/shelf", () => {
     const admin = await insertUserWithRole("admin");
     for (const userId of [parent.userId, admin.userId]) {
       mockedAuth.mockResolvedValue({ user: { id: userId } });
-      expect(await digestOf(() => ChildShelfPage())).toContain("404");
+      expect(await digestOf(renderShelf)).toContain("404");
     }
   });
 });

@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.29
+**Version:** 0.30
 
 ---
 
@@ -50,6 +50,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-27]_ | 0.27    | `UC-SHLF-par-finish-book`, from its design (`design/shlf.md`): the flag record is the admin's alert, as `design/par.md` decided for `UC-PAR-create-kid-account`, so the Secondary Actors, step 8, POST-5, POST-6, 8a, 8b and the Associated Information no longer speak of a separate alert, and 8b has nothing to retry; 3a shows the book as it now is, since a "not finished yet" leaves no record of who decided, and 1a and 3a say the book isn't waiting for a decision any more where the system cannot tell a child's move from the other parent's "not finished yet" (review of #155); 8a says what the parent sees when the save's outcome is unknown; from the review of #155, 8d refuses every save after consent is revoked, 4c says clearing deletes the note and a blocked book's note cannot be edited, the data table says an earlier note is deleted unless flagged, POST-4 says the recommender does not use finish notes yet (`OI-76`), the open issues cite `OI-76` to `OI-79`, and `UC-ADM-flag-review` no longer speaks of a separate alert (team decision 2026-11-27); 3a says the book's finish was already confirmed, naming no parent, since the same parent in another window can confirm too; 1a refuses a book blocked or set back to draft. Numbered v0.27 because open #150 claims v0.26; whichever merges later renumbers on rebase. | _Ethan Paredez_, _Claude_ |
 | _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; from the review of #161, new extension 5b refuses the removal when consent is not confirmed or is revoked (the same message if the child's account was deleted), 1a shows a message with a "Back to my shelf" button, new extension 1b offers a book the Catalog no longer returns as "this book", and the trigger, step 2 and the open issues cite `OI-84` (the child-facing wording); the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating), and `OI-72` now covers a child's removal as well as a parent's. | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
+| _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
 
 ---
 
@@ -443,7 +444,7 @@ If the account record is created but the invite email fails (4a), the account re
 
 1. The Parent navigates to the child's dashboard.
 2. The Parent taps "View Recap."
-3. The system generates or retrieves a short qualitative snapshot of the period's reading activity, per `BR-recap-qualitative-only`.
+3. The system generates or retrieves the child's reading journey, interests and activity for the period, per `BR-recap-qualitative-only`.
 4. The system displays the recap to the Parent.
 
 **Extensions:**
@@ -454,20 +455,20 @@ If the account record is created but the invite email fails (4a), the account re
 
 **Priority:** Medium — the client asked for a weekly dashboard on 2026-10-28 (Q10), which put it in the MVP (team decision 2026-10-29; it was post-MVP in `vision-and-scope.md` before that). It is an engagement feature, not a blocking gate.\
 **Frequency of Use:** Periodic; weekly or monthly per the recap's own cadence.\
-**Business Rules:** `BR-recap-qualitative-only`, `BR-kid-no-metrics`
+**Business Rules:** `BR-recap-qualitative-only`
 
 **Associated Information:**
 
 | Property name | Data type               | Validation rule                                                                                                | Security or access concerns                                                                  | Glossary reference |
 |---------------|-------------------------|----------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|--------------------|
 | Recap period  | enum (weekly, monthly)  | required                                                                                                       | Parent-only                                                                                  | —                  |
-| Recap text    | system-generated string | must not include counts, streaks, or peer comparisons, per `BR-recap-qualitative-only` and `BR-kid-no-metrics` | Parent-only; never shown to the child; never visible to the system admin (`BR-admin-limited-view`) | —                  |
+| Recap text    | system-generated string | must not include peer comparisons or performance summaries, per `BR-recap-qualitative-only` | Parent-only; never shown to the child; never visible to the system admin (`BR-admin-limited-view`) | —                  |
 
 **Related Use Cases:** `UC-SHLF-parent-view-shelf` (the everyday shelf view, not this recap)\
 **Assumptions:** none beyond what's listed in Open Issues.\
 **Open Issues:**
-- **Qualitative only vs. a dashboard.** `BR-recap-qualitative-only` bars tallies, charts and progress bars, but the client describes a dashboard of activity and progress over time (Q10). Confirm what the parent view may show, then update the rule or this use case.
-- **Child view.** The child's version is `UC-SHLF-kid-dashboard` (recommended books, a radar chart of interests, shelf activity and history; badges are left out until `OI-14` is settled). Whether it complies with `BR-kid-no-metrics` and architecture §8.2.11 is open (`OI-31`).
+- **Qualitative only vs. a dashboard (answered 2026-12-01).** `BR-recap-qualitative-only` now lets the parent see the child's reading journey, interests and activity over time (client answers 2026-10-28, Q10), as a parent may review their child's data (`BR-coppa-parent-rights`). It still bars peer comparisons and performance summaries (`OI-31`).
+- **Child view.** The child's version is `UC-SHLF-kid-dashboard` (recommended books, a radar chart of interests, shelf activity and history; badges are left out until `OI-14` is settled). `BR-kid-no-metrics` allows it (team decision 2026-12-01), and also allows a count of books read, badges and progress, which that screen does not show yet.
 
 ### UC-PAR-report-book: Report a Book for a Child
 
@@ -1168,7 +1169,7 @@ Quality attributes: the batch should return quickly for the 134-book seed catalo
 
 **Priority:** High — the child's accept/decline is the step that moves a recommendation onto the shelf.\
 **Frequency of Use:** Several times per active child per week, following each recommendation request.\
-**Business Rules:** `BR-parent-rec-not-forced` (the child may accept or decline any recommendation, including parent suggestions), `BR-kid-no-metrics` (no counts or comparisons shown to the child), `BR-child-structured-responses`
+**Business Rules:** `BR-parent-rec-not-forced` (the child may accept or decline any recommendation, including parent suggestions), `BR-kid-no-metrics` (what a child may and may not be shown), `BR-child-structured-responses`
 
 **Associated Information:**
 
@@ -1189,7 +1190,7 @@ Quality attributes: the batch should return quickly for the 134-book seed catalo
 
 ## [SHLF] Shelf Feature Area
 
-_The shelf is the child's record of what they are reading, want to read, or have finished. Books reach the shelf only through the child's own reaction in `UC-REC-kid-review`; a parent can remove a book from the shelf but cannot add one (`BR-parent-rec-not-forced`). The four categories follow `FEAT-shelf` as shown in the 2026-09-25 flowchart, and `FR-SHLF-categories` in the SRS. The shelf shows no counts, streaks, or comparisons to other children (`BR-kid-no-metrics`)._
+_The shelf is the child's record of what they are reading, want to read, or have finished. Books reach the shelf only through the child's own reaction in `UC-REC-kid-review`; a parent can remove a book from the shelf but cannot add one (`BR-parent-rec-not-forced`). The four categories follow `FEAT-shelf` as shown in the 2026-09-25 flowchart, and `FR-SHLF-categories` in the SRS. The shelf shows no streaks or comparisons to other children (`BR-kid-no-metrics`), and no counts._
 
 ### UC-SHLF-parent-view-shelf: View a Child's Shelf and Ratings
 
@@ -1245,7 +1246,7 @@ _The shelf is the child's record of what they are reading, want to read, or have
 The view runs from a stored shelf and does not recompute anything, so a failed load leaves the child's data untouched. Quality attributes: `USE-parent-light` (the parent reaches the shelf in one tap from the dashboard).
 
 **Related Use Cases:** `UC-SHLF-parent-remove-book` (invoked from step 4); `UC-SHLF-kid-view-shelf` (the child's view of the same shelf); `UC-PAR-report-book` (also invoked from this view); `UC-SHLF-par-finish-book` (invoked from step 5 to confirm a finish or edit a note); `UC-ADM-block-content` (extension 5b); `UC-PAR-view-growth-report` (a separate weekly dashboard, not this view)\
-**Assumptions:** A secondary parent sees the same shelf as the primary parent, per `UC-PAR-create-sub-parent-account`. The parent view shows no counts or totals, a team proposal that keeps this view consistent with `BR-kid-no-metrics`. A rating belongs to the child and the book. This view shows it for any entry still on the shelf, whatever its category, so a confirmed book that the child moved back to Reading Now to re-read keeps its icon, its "Edit note" and its rating on screen (team proposal, `OI-41`). A rating whose shelf entry has been removed, by the child, a parent or a block, is kept for the recommender but is not shown in this view (team proposal, `OI-41`).\
+**Assumptions:** A secondary parent sees the same shelf as the primary parent, per `UC-PAR-create-sub-parent-account`. The parent view shows no counts or totals, a team proposal (`BR-kid-no-metrics` governs only child screens). A rating belongs to the child and the book. This view shows it for any entry still on the shelf, whatever its category, so a confirmed book that the child moved back to Reading Now to re-read keeps its icon, its "Edit note" and its rating on screen (team proposal, `OI-41`). A rating whose shelf entry has been removed, by the child, a parent or a block, is kept for the recommender but is not shown in this view (team proposal, `OI-41`).\
 **Open Issues:**
 - Whether a parent should see when a child moved a book, or any history of moves, is not specified anywhere in the requirements.
 - Step 3 shows each book's cover, but no catalog field, form field or seed column defines one. The built view shows title and author until the client answers (`OI-65`).
@@ -1308,7 +1309,7 @@ The view runs from a stored shelf and does not recompute anything, so a failed l
 | Book details         | catalog fields: title, author, series name      | shown when the child taps a book; the reading level and every other tag are not shown (team proposal) | Visible to the child and parent | Seed Catalog         |
 | Child's own rating   | enum: Loved it, Liked it, It was okay, Not for me      | shown only if the child has rated the book; rated only after a parent confirmed the finish (`UC-SHLF-par-finish-book`) | Visible to the child and parent; shown as words, never a number | Rating |
 
-The child interface shows no counts, streaks, reading level, or comparisons (`BR-kid-no-metrics`; `UI-kid-no-metrics` in the SRS). Quality attributes: `USE-child-first-run` (a child finds the shelf without adult help).
+The child interface shows no streaks, reading level, or comparisons (`BR-kid-no-metrics`; `UI-kid-no-metrics` in the SRS), and this screen shows no counts. Quality attributes: `USE-child-first-run` (a child finds the shelf without adult help).
 
 **Related Use Cases:** `UC-SHLF-kid-move-book`, `UC-SHLF-kid-remove-book`, `UC-SHLF-kid-rate-book` (all invoked from step 5); `UC-SHLF-kid-dashboard` (invoked from extension 3e); `UC-REC-kid-review` (the flow that places accepted books here); `UC-SHLF-parent-view-shelf` (the parent's view of the same data)\
 **Assumptions:** Books reach the shelf through `UC-REC-kid-review` or, with parent approval, through `UC-SHLF-manual-search`. `UC-SHLF-kid-move-book` only changes a book already on the shelf.\
@@ -1361,7 +1362,7 @@ The child interface shows no counts, streaks, reading level, or comparisons (`BR
 
 **Priority:** Medium — an engagement feature the client asked for, not needed for the shelf or the recommendation flow to work.\
 **Frequency of Use:** About weekly per active child (estimate).\
-**Business Rules:** `BR-kid-anonymous-profile`, `BR-kid-no-metrics` (see Open Issues), `BR-parent-account-linked`, `BR-parent-ultimate-say`, `BR-parent-report-book`, `BR-parent-shelf-removal`, `BR-parent-note` (the parent's note is never shown here)
+**Business Rules:** `BR-kid-anonymous-profile`, `BR-kid-no-metrics`, `BR-parent-account-linked`, `BR-parent-ultimate-say`, `BR-parent-report-book`, `BR-parent-shelf-removal`, `BR-parent-note` (the parent's note is never shown here)
 
 **Associated Information:**
 
@@ -1377,7 +1378,7 @@ The dashboard carries book data, the child's nickname and avatar, and nothing el
 **Related Use Cases:** `UC-SHLF-kid-view-shelf` (invokes this use case); `UC-REC-parent-review` (the parent's approval of a batch); `UC-REC-kid-review` (invoked from step 7); `UC-SHLF-par-finish-book` and `UC-SHLF-kid-rate-book` (the confirmed finish, the rating and the follow-up books); `UC-REC-kid-onboarding` (the starting interests); `UC-PAR-view-growth-report` (the parent's counterpart)\
 **Assumptions:** The dashboard is read when opened and always current; there is no weekly snapshot. How the interest strengths are worked out from the child's choices, ratings and shelf activity is part of the rules-based recommender and is not yet specified (`OI-2`).\
 **Open Issues:**
-- **Does this screen break the no-metrics rule?** `BR-kid-no-metrics` and architecture §8.2.11 allow no counts, streaks, levels or comparisons on a child's screen. The radar chart and the history are written to show none of those (no numbers, no scale, words and time groups only), but the team or client must confirm they comply (`OI-31`). Architecture §8.2.11 describes this screen.
+- **No-metrics rule (answered 2026-12-01).** `BR-kid-no-metrics` allows this screen (team decision, `docs/Team_Decisions.md`). It also allows a count of books read, badges and progress, which this use case does not show; adding them is a change to this use case and its design. Badges also wait for `OI-14`.
 - **Approval.** Step 4 shows a book only after a parent explicitly confirmed it. `UC-REC-parent-review` extension 2a still releases an unopened batch to the child unchanged, so such a book reaches `UC-REC-kid-review` but not this list. Confirm that this difference is intended, and whether the follow-up books after a rating also wait for a parent (`OI-32`).
 - The interest list contents, and the cap of 6 axes, are not specified (`UC-REC-kid-onboarding` Associated Information).
 - The screen is `FEAT-kid-dashboard` in `vision-and-scope.md`, and `BR-kid-data-stored` lists reading interests.
@@ -1455,7 +1456,7 @@ A failed save changes nothing, so the entry is never left in two categories or i
 **Primary Actor:** A Child\
 **Secondary Actors:** none\
 **Trigger:** The child chooses "Remove from shelf" on a book on their shelf (the child-facing wording waits for the client, `OI-84`).\
-**Description:** A child takes a book off their own shelf. This corresponds to the archive behavior in `FEAT-shelf`. No source explicitly describes child-initiated removal; the 2026-09-25 flowchart shows only parent removal, so this use case is included on the basis of `FEAT-shelf` and needs client confirmation before it is built.
+**Description:** A child takes a book off their own shelf. This corresponds to the archive behavior in `FEAT-shelf`. No source explicitly describes child-initiated removal; the 2026-09-25 flowchart shows only parent removal, so this use case is included on the basis of `FEAT-shelf`. The team decided on 2026-12-01 that a child may remove a book, as a child can already decline a recommended book (`OI-82`).
 
 **Preconditions:**
 
@@ -1502,7 +1503,7 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 **Related Use Cases:** `UC-SHLF-kid-view-shelf` (invokes this use case from a shelf entry); `UC-SHLF-parent-remove-book` (the parent's counterpart, which does notify the child)\
 **Assumptions:** A child-removed book is not put back into the recommendation list automatically; a later recommendation is a new request under `UC-REC-recommend-quiz-rules`.\
 **Open Issues:**
-- No source confirms that a child may remove their own shelf entries (see Description, `OI-82`).
+- Whether a child may remove their own shelf entries is decided (team decision 2026-12-01, `OI-82`): yes.
 - A rating whose shelf entry has been removed is not shown on the shelf. The parent view does not show it either (`UC-SHLF-parent-view-shelf` Assumptions, team proposal), and the recommender still uses it. Whether the parent should be able to see it is not specified (`OI-41`).
 - Whether the parent should see that the child removed a book is not specified. Team proposal: no notice and nothing a parent reads; the parent's shelf view simply no longer shows the book (`OI-83`).
 - Whether a removed book can be recommended again is not specified (also open for `UC-SHLF-parent-remove-book`). Team proposal: yes, a removal writes no exclusion (`OI-72`).
@@ -1636,7 +1637,7 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 | Property name           | Data type                          | Validation rule                                                                                   | Security or access concerns                                                                                                                    | Glossary reference |
 |-------------------------|------------------------------------|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|--------------------|
 | Finish status           | enum: none, awaiting, confirmed    | awaiting when the child moves a book to Finished; confirmed only by this use case; once confirmed it stays confirmed, including after the book leaves the shelf | Parent-visible; the child sees only the icon and whether the rating step is available, not the status                               | —                  |
-| Confirmed-finished icon | derived from finish status         | shown on a book whose finish is confirmed, wherever it sits on the shelf; not shown when the book is not on the shelf                          | Visible to the child and the parent; shows no count (`BR-kid-no-metrics`)                                                                      | Shelf (`FEAT-shelf`) |
+| Confirmed-finished icon | derived from finish status         | shown on a book whose finish is confirmed, wherever it sits on the shelf; not shown when the book is not on the shelf                          | Visible to the child and the parent; shows no count                                                                      | Shelf (`FEAT-shelf`) |
 | Child notice            | in-app message                     | created only when a parent says "not finished yet"; fixed wording; shown on the child's next shelf visit until the child taps OK | Visible to the child; does not name the parent | —                  |
 | Previous category       | enum: Reading Now, Want to Read, Maybe Later | system-set when the child moves a book to Finished; used only by "Not finished yet"    | Not shown to anyone                                                                                                                            | —                  |
 | Confirmed by            | reference to the parent account    | system-set                                                                                        | Parent-visible; not shown to the child                                                                                                         | —                  |

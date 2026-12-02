@@ -116,11 +116,17 @@ export async function listPickerBooks(): Promise<PickerBook[]> {
 }
 
 /** The subset of `ids` that are active catalog books. */
-export async function findActiveBookIds(ids: string[]): Promise<string[]> {
+export async function findActiveBookIds(
+  ids: string[],
+  tx?: Tx,
+): Promise<string[]> {
   if (ids.length === 0) return [];
   const books = await getDb()
     .collection<BookFields>(BOOKS)
-    .find({ _id: { $in: ids }, status: "active" }, { projection: { _id: 1 } })
+    .find(
+      { _id: { $in: ids }, status: "active" },
+      { projection: { _id: 1 }, session: tx },
+    )
     .toArray();
   return books.map((book) => book._id);
 }

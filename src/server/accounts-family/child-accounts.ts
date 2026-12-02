@@ -48,7 +48,10 @@ export type CreatedChild = {
   password: string;
 };
 
-export async function isConsentConfirmed(familyId: string): Promise<boolean> {
+export async function isConsentConfirmed(
+  familyId: string,
+  tx?: Tx,
+): Promise<boolean> {
   const record = await getDb()
     .collection(CONSENT_RECORDS)
     .findOne(
@@ -57,7 +60,7 @@ export async function isConsentConfirmed(familyId: string): Promise<boolean> {
         confirmedAt: { $type: "date" },
         revokedAt: { $exists: false },
       },
-      { projection: { _id: 1 } },
+      { projection: { _id: 1 }, session: tx },
     );
   return record !== null;
 }

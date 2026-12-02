@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { confirmFinish } from "./actions";
-import { MAX_FINISH_NOTE_LENGTH } from "./schema";
+import { finishNoteLength, MAX_FINISH_NOTE_LENGTH } from "./schema";
 import type { FinishInput } from "@/server/shelf/finish";
 import styles from "./finish.module.css";
 
@@ -17,7 +17,7 @@ export function FinishForm({
   const [isRefreshing, startRefresh] = useTransition();
   const [showNote, setShowNote] = useState(false);
   const [note, setNote] = useState("");
-  const length = note.trim().length;
+  const length = finishNoteLength(note);
   const tooLong = length > MAX_FINISH_NOTE_LENGTH;
 
   const error = result && !result.ok ? result.error : null;

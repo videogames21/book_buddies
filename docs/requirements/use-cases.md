@@ -52,7 +52,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
 | _[2026-12-02]_ | 0.31    | `OI-47` resolved (team decision 2026-12-02): in `UC-ADM-suspend-parent-account`, suspending the Main Parent also suspends the family's child accounts and its Sub Parent, and suspending a Sub Parent suspends only that Sub Parent, so the Secondary Actors, Description, POST-3, POST-4, steps 4 and 6, extension 4a, the Assumptions and the Open Issues change; an account can carry both its own suspension and the one with its Main Parent and is active only when both are lifted, so in `UC-ADM-reinstate-account` reinstating the Main Parent reinstates the accounts suspended with it unless they also carry their own, and no account in the family can be reinstated while the Main Parent is suspended (Description, step 6, new POST-5, new extension 2c); `UC-ADM-suspend-account` PRE-2 and 2a, `UC-ADM-suspend-parent-account` PRE-2 and 2a, and `UC-ADM-flag-review` 5a let an account suspended only with its Main Parent also be suspended on its own. | _Cabdifataax Maxamuud_, _Claude_ |
-| _[2026-12-02]_ | 0.32 | `UC-PAR-review-child-data` displays the records in a separate review dialog with readable category tables (#179). The export format remains under `OI-64`. | _Pradeep1029_ |
+| _[2026-12-02]_ | 0.32 | `UC-PAR-review-child-data` presents field explanations in readable tables and offers a matching self-contained HTML file. One password confirmation covers review and one download (`OI-64` resolved for now). | _Pradeep1029_ |
 
 ---
 
@@ -571,7 +571,7 @@ A report is final. There is no way for the Parent or the admin to remove the exc
 
 **Postconditions:**
 
-- POST-1. The Parent has seen each category of the child's data, with its purpose and its contents.
+- POST-1. The Parent has seen each category of the child's data, with its purpose, its contents and an explanation of what each field means and why it is kept.
 - POST-2. If the Parent asked for an export, a file of the child's data was offered to that Parent only.
 - POST-3. The view, and any export, is recorded in the audit log with IDs only (architecture §8.2.9).
 - POST-4. No data has been changed.
@@ -582,9 +582,9 @@ A report is final. There is no way for the Parent or the admin to remove the exc
 2. The system asks which child, if the Parent has more than one.
 3. The system asks the Parent to enter their password again, so the person reviewing is that child's parent (`BR-coppa-parent-rights`: the requester must be confirmed as the parent).
 4. The Parent enters their password.
-5. The system opens a separate review dialog and displays the child's data in readable tables by category, each with the purpose it is held for: identity (nickname, internal child ID, age, grade, optional reading level, username, avatar); reading profile (interests, favorite books) and the interest profile built from the child's choices, ratings and shelf activity; the parent note and any safety flag on it; recommendations and reactions, including decline reasons; shelf and shelf history; ratings; shelf requests; usage records (sign-in and action times); books reported for the child and their per-child exclusions; notifications; books a parent suggested to the child, with any note (`UC-PAR-suggest-book`); and the family's consent record. The child's password is never shown.
-6. The Parent taps "Download a copy."
-7. The system generates a file of the same data and offers it to the Parent as a download.
+5. The system opens a separate review dialog and displays the child's data in readable tables by category, with each category's purpose and an explanation of what each field means and why it is kept: identity (nickname, internal child ID, age, grade, optional reading level, username, avatar); reading profile (interests, favorite books) and the interest profile built from the child's choices, ratings and shelf activity; the parent note and any safety flag on it; recommendations and reactions, including decline reasons; shelf and shelf history; ratings; shelf requests; usage records (sign-in and action times); books reported for the child and their per-child exclusions; notifications; books a parent suggested to the child, with any note (`UC-PAR-suggest-book`); and the family's consent record. The child's password is never shown.
+6. The Parent taps "Download a copy." The confirmation from step 4 covers this download.
+7. The system generates a readable, self-contained HTML file that matches the current report, including field explanations, and offers it for download.
 8. The system records the view and the export. Use case ends.
 
 **Extensions:**
@@ -595,7 +595,8 @@ A report is final. There is no way for the Parent or the admin to remove the exc
 - 5a. A category holds no data. The system shows the category with an empty-state line rather than hiding it, so the Parent sees the full list of what could be held.
 - 5b. Loading fails. The system shows a retry message and no partial data.
 - 6a. The Parent leaves without exporting. Use case ends after step 5; the view is still recorded.
-- 7a. Generating the file fails. The system shows an error and offers a retry; no partial file is offered.
+- 7a. Preparing the file fails. The system shows an error and offers a retry without offering a partial file. If the confirmation was already used, the Parent starts a new review.
+- 7b. The review confirmation is no longer valid. The system prompts the Parent to start a new review before offering a download.
 
 **Priority:** High — the COPPA review right (`BR-coppa-parent-rights`) applies from the first child.\
 **Frequency of Use:** Rare; on request.\
@@ -606,17 +607,15 @@ A report is final. There is no way for the Parent or the admin to remove the exc
 | Property name     | Data type                       | Validation rule                                  | Security or access concerns                                                                                   | Glossary reference |
 |-------------------|---------------------------------|--------------------------------------------------|---------------------------------------------------------------------------------------------------------------|--------------------|
 | Data categories   | fixed list with stated purposes | system-defined; must match the privacy notice    | Parent-visible; the list must be the same one the online privacy notice gives (`BR-coppa-notice`)             | —                  |
-| Export file       | file                            | system-generated; format TBD (team proposal: a readable document plus a machine-readable file) | Offered only to the requesting Parent, over the authenticated session; never emailed; not kept after download | —                  |
-| Re-authentication | password check                  | required before step 5                           | Counted with sign-in attempts (`SEC-signin-throttling`)                                                      | —                  |
+| Export file       | file                            | system-generated, self-contained HTML with the same data and explanations as the report | Offered only to the requesting Parent, over the authenticated session; never emailed; not kept after download | —                  |
+| Re-authentication | password check                  | one check before step 5 covers the review and one download                           | Counted with sign-in attempts (`SEC-signin-throttling`)                                                      | —                  |
 
 Quality attributes: `SEC-role-authorization` (a parent reaches only linked children's data); `USE-parent-light`.
 
 **Related Use Cases:** `UC-PAR-delete-child-data`, `UC-PAR-delete-kid-account`, `UC-PAR-revoke-consent` (the parent's other COPPA rights); `UC-SHLF-parent-view-shelf` (the everyday view of the shelf and ratings)\
-**Assumptions:** A Sub Parent may review and export, since a Sub Parent has the same access to linked children as the Main Parent (`OI-25`). The data shown is only what is linked to this child; other families' data and aggregate statistics are not included.\
+**Assumptions:** A Sub Parent may review and export, since a Sub Parent has the same access to linked children as the Main Parent (`OI-25`). The data shown is only what is linked to this child; other families' data and aggregate statistics are not included. Re-entering the password is accepted for requester confirmation for now (`OI-64`).\
 **Open Issues:**
-- The export format is a team proposal.
 - Whether the export may include a parent note with a safety flag, and whether the Parent sees entries about the child on the dangerous content list, is not decided (`OI-27`).
-- Whether re-entering the password is enough to confirm the requester is the parent is a team proposal; the COPPA Rule asks only that the method not be unduly burdensome.
 
 ---
 

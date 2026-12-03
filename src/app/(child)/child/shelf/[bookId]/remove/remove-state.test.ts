@@ -44,7 +44,9 @@ describe("nextChildRemoveState (UC-SHLF-kid-remove-book)", () => {
   it("5a: SAVE_FAILED returns to the confirmation with “Your book is still on your shelf”, and Remove works again", () => {
     const failed = nextChildRemoveState(PENDING, answer("SAVE_FAILED"));
     expect(failed).toEqual({ step: "confirm", saveFailed: true });
-    expect(SAVE_FAILED_MESSAGE).toBe("Your book is still on your shelf.");
+    expect(SAVE_FAILED_MESSAGE).toBe(
+      "That didn’t work. Your book is still on your shelf. You can try again.",
+    );
     expect(nextChildRemoveState(failed, { type: "remove" })).toEqual(PENDING);
   });
 

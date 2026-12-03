@@ -334,7 +334,8 @@ describe("removeBookForChild (UC-SHLF-kid-remove-book)", () => {
       ok: false,
       error: {
         code: "SAVE_FAILED",
-        message: "Your book is still on your shelf.",
+        message:
+          "That didn’t work. Your book is still on your shelf. You can try again.",
         errorId: expect.any(String) as unknown,
       },
     });

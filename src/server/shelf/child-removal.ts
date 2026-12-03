@@ -38,7 +38,8 @@ const MESSAGES: Record<ChildRemovalErrorCode, string> = {
   CHILD_NOT_FOUND: ASK_A_GROWN_UP,
   CONSENT_NOT_CONFIRMED: ASK_A_GROWN_UP,
   ALREADY_OFF_SHELF: "This book is already off your shelf.",
-  SAVE_FAILED: "Your book is still on your shelf.",
+  SAVE_FAILED:
+    "That didn’t work. Your book is still on your shelf. You can try again.",
   OUTCOME_UNKNOWN: LOOK_AT_YOUR_SHELF,
 };
 

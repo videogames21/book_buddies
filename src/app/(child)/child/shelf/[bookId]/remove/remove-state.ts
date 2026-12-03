@@ -32,7 +32,8 @@ export const STOP_MESSAGES: Record<StopReason, string> = {
 };
 
 /** 5a, nothing saved: shown on the confirmation, whose button works again. */
-export const SAVE_FAILED_MESSAGE = "Your book is still on your shelf.";
+export const SAVE_FAILED_MESSAGE =
+  "That didn’t work. Your book is still on your shelf. You can try again.";
 
 const STOP_REASONS: Record<string, StopReason> = {
   ALREADY_OFF_SHELF: "alreadyOffShelf", // 1a

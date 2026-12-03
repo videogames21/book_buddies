@@ -167,5 +167,4 @@ test("5a, rejected call: the page says to look at the shelf, with no Remove butt
   await expect(page.getByText("Your book is still on your shelf")).toHaveCount(
     0,
   );
-  await page.unrouteAll();
 });

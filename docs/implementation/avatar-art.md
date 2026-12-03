@@ -6,7 +6,9 @@ The images in `public/avatars` come from Kenney Vleugels's Animal Pack Redux. Th
 - [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - Source archive SHA-256: `03cc5aa8ae80fabd4c711040e7beee34b09f2373a05d9e871dccea00d289b651`
 
-Each listed file comes from `PNG/Round/` in the archive. BookBuddies stores avatar keys on existing child accounts, so the filenames and key order stay stable. Account creation and child-data review both resolve them through `avatarSrc`.
+Each listed file comes from `PNG/Round/` in the archive. We center each original on a transparent square using its longer side, with no cropping or resampling. BookBuddies keeps the existing stored keys, filenames and key order.
+
+All avatar views resolve the files through `avatarSrc`. The `?v=kenney-redux-1` suffix gives both direct images and Next.js-optimized variants a new cache key. Bump it when artwork changes again so a demo run uses the current assets without a manual cache clear.
 
 | Existing avatar key | Source file |
 | --- | --- |

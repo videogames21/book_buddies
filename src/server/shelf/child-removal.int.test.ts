@@ -1,5 +1,6 @@
-import { ClientSession, ObjectId } from "mongodb";
+import { ClientSession, MongoServerError, ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterRemoveEntry } from "../../../tests/fixtures/after-remove-entry";
 import { insertBook } from "../../../tests/fixtures/catalog";
 import { insertChild } from "../../../tests/fixtures/children";
 import { insertConsentRecord } from "../../../tests/fixtures/family";
@@ -15,26 +16,12 @@ import { resetDatabase } from "../../../tests/integration/db";
 // with a parent's removal is in parent-removal.int.test.ts; the page's and the action's
 // rows are under src/app. Invented data only.
 
-// Runs once, inside whichever transaction next deletes a shelf entry, right after the
-// delete: the point where the removal has made every write and not yet committed.
-const afterRemoveEntry = vi.hoisted(() => ({
-  run: null as null | (() => Promise<void>),
-}));
-vi.mock("./shelf-entries", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./shelf-entries")>();
-  return {
-    ...actual,
-    removeShelfEntryInTx: async (
-      ...args: Parameters<typeof actual.removeShelfEntryInTx>
-    ) => {
-      const removed = await actual.removeShelfEntryInTx(...args);
-      const run = afterRemoveEntry.run;
-      afterRemoveEntry.run = null;
-      if (run) await run();
-      return removed;
-    },
-  };
-});
+// The run-once hook after the shelf delete, shared with the other removal suite.
+vi.mock("@/server/shelf/shelf-entries", async (importOriginal) =>
+  (
+    await import("../../../tests/fixtures/after-remove-entry")
+  ).withAfterRemoveEntry(await importOriginal()),
+);
 
 const { removeBookForChild } = await import("./child-removal");
 const { getShelfForChild } = await import("./child-shelf");
@@ -332,6 +319,100 @@ describe("removeBookForChild (UC-SHLF-kid-remove-book)", () => {
     });
     expect(await col("consentRecords").findOne()).toEqual(consentBefore);
     expect(await count("shelfEntries", { childId })).toBe(0);
+  });
+
+  it("5a, forced abort: a failure after the delete rolls back fully; SAVE_FAILED with an error ID, and a retry succeeds", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { child, childId, familyId } = await consentedFamily();
+    const bookId = await bookOnShelf(childId);
+    const before = await stored(childId, familyId);
+    afterRemoveEntry.run = () => Promise.reject(new Error("store down"));
+
+    const result = await removeBookForChild(child, { bookId });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "SAVE_FAILED",
+        message:
+          "That didn’t work. Your book is still on your shelf. You can try again.",
+        errorId: expect.any(String) as unknown,
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain("store down");
+    expect(await stored(childId, familyId)).toEqual(before);
+
+    expect(await removeBookForChild(child, { bookId })).toEqual({
+      ok: true,
+      data: null,
+    });
+    expect(await count("shelfEntries", { childId, bookId })).toBe(0);
+  });
+
+  it("5a, unknown commit: the commit applies and its answer is lost; OUTCOME_UNKNOWN, logged once, and a retry is ALREADY_OFF_SHELF", async () => {
+    const { child, childId } = await consentedFamily();
+    const bookId = await bookOnShelf(childId);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with apply(this)
+    const commit = ClientSession.prototype.commitTransaction;
+    let lost = false;
+    vi.spyOn(ClientSession.prototype, "commitTransaction").mockImplementation(
+      async function (this: ClientSession, ...args) {
+        await commit.apply(this, args);
+        if (lost) return;
+        lost = true;
+        // As parent-removal.int.test.ts: the label with MaxTimeMSExpired, so
+        // withTransaction stops retrying and throws it.
+        const err = new MongoServerError({
+          message: "commit outcome unknown",
+          code: 50,
+        });
+        err.addErrorLabel("UnknownTransactionCommitResult");
+        throw err;
+      },
+    );
+
+    const result = await removeBookForChild(child, { bookId });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "OUTCOME_UNKNOWN",
+        message: "We’re not sure that worked. Look at your shelf to check.",
+        errorId: expect.any(String) as unknown,
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain("commit outcome unknown");
+    expect(logged).toHaveBeenCalledTimes(1);
+    const errorId = result.ok ? "" : (result.error.errorId ?? "");
+    expect(String(logged.mock.calls[0]?.[0])).toContain(errorId);
+    expect(await count("shelfEntries", { childId, bookId })).toBe(0);
+
+    expect(await removeBookForChild(child, { bookId })).toMatchObject({
+      ok: false,
+      error: { code: "ALREADY_OFF_SHELF" },
+    });
+  });
+
+  it("logging: a failed or refused removal logs no title, nickname or session ID (§8.2.7)", async () => {
+    const lines: string[] = [];
+    for (const level of ["error", "warn", "info", "log"] as const) {
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+        lines.push(args.map(String).join(" "));
+      });
+    }
+    const { child, childId } = await consentedFamily();
+    const bookId = await bookOnShelf(childId, "Moon Garden");
+    await removeBookForChild(child, { bookId: new ObjectId().toHexString() });
+    afterRemoveEntry.run = () =>
+      Promise.reject(new Error("Starfish took Moon Garden off the shelf"));
+    await removeBookForChild(child, { bookId });
+
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(line).not.toMatch(/Moon Garden|Starfish/);
+      expect(line).not.toContain(child.sessionId.toHexString());
+    }
   });
 
   it("removal first, then deletion: the deletion still removes the kept rating and confirmation", async () => {

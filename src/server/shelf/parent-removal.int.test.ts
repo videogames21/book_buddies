@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ClientSession, Collection, MongoServerError, ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterRemoveEntry } from "../../../tests/fixtures/after-remove-entry";
 import { insertBook } from "../../../tests/fixtures/catalog";
 import { insertChild } from "../../../tests/fixtures/children";
 import { insertConsentRecord } from "../../../tests/fixtures/family";
@@ -35,27 +36,12 @@ vi.mock("@/server/audit/audit-log", async (importOriginal) => {
   };
 });
 
-// Runs once, inside whichever transaction next deletes a shelf entry, right after the
-// delete. The child-wins race uses it to hold the child's removal open while the
-// parent's starts (design/shlf.md, UC-SHLF-kid-remove-book, the 1a race row).
-const afterRemoveEntry = vi.hoisted(() => ({
-  run: null as null | (() => Promise<void>),
-}));
-vi.mock("./shelf-entries", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./shelf-entries")>();
-  return {
-    ...actual,
-    removeShelfEntryInTx: async (
-      ...args: Parameters<typeof actual.removeShelfEntryInTx>
-    ) => {
-      const removed = await actual.removeShelfEntryInTx(...args);
-      const run = afterRemoveEntry.run;
-      afterRemoveEntry.run = null;
-      if (run) await run();
-      return removed;
-    },
-  };
-});
+// The run-once hook after the shelf delete, shared with the other removal suite.
+vi.mock("@/server/shelf/shelf-entries", async (importOriginal) =>
+  (
+    await import("../../../tests/fixtures/after-remove-entry")
+  ).withAfterRemoveEntry(await importOriginal()),
+);
 
 const { removeBookForParent } = await import("./parent-removal");
 const { removeBookForChild } = await import("./child-removal");

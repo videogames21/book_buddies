@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.27
+**Version:** 0.34
 
 ---
 
@@ -47,7 +47,12 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-25]_ | 0.24    | `UC-SHLF-parent-remove-book`, from its design (`design/shlf.md`): the open issues cite `OI-71` (notice wording) and `OI-72` (recommended again), and a new one notes that "Removed by" is shown to no parent; from the review of #121, 5a now separates a failed save (the Parent is told nothing was saved) from one the system cannot confirm (the removal may have been saved, so the Parent checks the shelf before retrying), and new extension 5d refuses the removal, changing nothing, when the family's consent is not confirmed or has been revoked | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-25]_ | 0.25    | `UC-REC-kid-review`, from its design (`design/rec.md`): step 2 shows each book's title and author, with a cover once covers exist (`OI-65`); 4a covers "Yes" and "Maybe later" for a book already on the shelf, which is neither added again nor moved, and the reaction is still recorded; 7a separates a save that saved nothing from one the system cannot confirm (check the shelf or try again; a retry finds the book already answered); the open issues cite `OI-73` (whether the parent sees decline reasons outside review and export) and `OI-2` (a declined book can be recommended again). | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-27]_ | 0.26 | `UC-SHLF-kid-move-book`, from its design (`design/shlf.md`): main step 6's in-app parent finish prompt is the only exception to the closing no-notice sentence; ordinary moves and already-confirmed books remain parent-silent, and the prompt is the existing `UC-SHLF-par-finish-book` flow rather than an additional notification. Extension 6a applies the proposed Finished-only rating rule (`OI-75`). Extension 5a distinguishes a failed save from an unconfirmed save. | _Pradeep1029_, _Claude_ |
-| _[2026-12-01]_ | 0.27 | `UC-ADM-reinstate-account`, from its design (`design/adm.md`): step 7 notifies the family's parents, as POST-3 says; 7a is folded into 6a, because the reinstatement and its notices are saved together. | _Claude_ |
+| _[2026-11-27]_ | 0.27    | `UC-SHLF-par-finish-book`, from its design (`design/shlf.md`): the flag record is the admin's alert, as `design/par.md` decided for `UC-PAR-create-kid-account`, so the Secondary Actors, step 8, POST-5, POST-6, 8a, 8b and the Associated Information no longer speak of a separate alert, and 8b has nothing to retry; 3a shows the book as it now is, since a "not finished yet" leaves no record of who decided, and 1a and 3a say the book isn't waiting for a decision any more where the system cannot tell a child's move from the other parent's "not finished yet" (review of #155); 8a says what the parent sees when the save's outcome is unknown; from the review of #155, 8d refuses every save after consent is revoked, 4c says clearing deletes the note and a blocked book's note cannot be edited, the data table says an earlier note is deleted unless flagged, POST-4 says the recommender does not use finish notes yet (`OI-76`), the open issues cite `OI-76` to `OI-79`, and `UC-ADM-flag-review` no longer speaks of a separate alert (team decision 2026-11-27); 3a says the book's finish was already confirmed, naming no parent, since the same parent in another window can confirm too; 1a refuses a book blocked or set back to draft. Numbered v0.27 because open #150 claims v0.26; whichever merges later renumbers on rebase. | _Ethan Paredez_, _Claude_ |
+| _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; from the review of #161, new extension 5b refuses the removal when consent is not confirmed or is revoked (the same message if the child's account was deleted), 1a shows a message with a "Back to my shelf" button, new extension 1b offers a book the Catalog no longer returns as "this book", and the trigger, step 2 and the open issues cite `OI-84` (the child-facing wording); the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating), and `OI-72` now covers a child's removal as well as a parent's. | _McKenzie Mitchell-Richardson_, _Claude_ |
+| _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
+| _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
+| _[2026-12-02]_ | 0.31    | `OI-47` resolved (team decision 2026-12-02): in `UC-ADM-suspend-parent-account`, suspending the Main Parent also suspends the family's child accounts and its Sub Parent, and suspending a Sub Parent suspends only that Sub Parent, so the Secondary Actors, Description, POST-3, POST-4, steps 4 and 6, extension 4a, the Assumptions and the Open Issues change; an account can carry both its own suspension and the one with its Main Parent and is active only when both are lifted, so in `UC-ADM-reinstate-account` reinstating the Main Parent reinstates the accounts suspended with it unless they also carry their own, and no account in the family can be reinstated while the Main Parent is suspended (Description, step 6, new POST-5, new extension 2c); `UC-ADM-suspend-account` PRE-2 and 2a, `UC-ADM-suspend-parent-account` PRE-2 and 2a, and `UC-ADM-flag-review` 5a let an account suspended only with its Main Parent also be suspended on its own. | _Cabdifataax Maxamuud_, _Claude_ |
+| _[2026-12-01]_ | 0.34 | `UC-ADM-reinstate-account`, from its design (`design/adm.md`): step 7 notifies the family's parents, as POST-3 says; 7a is folded into 6a, because the reinstatement and its notices are saved together. Numbered v0.34 on merging `main`, which holds up to v0.31; open #178, #183 and #190 claim v0.32 and v0.33. | _Claude_ |
 
 ---
 
@@ -441,7 +446,7 @@ If the account record is created but the invite email fails (4a), the account re
 
 1. The Parent navigates to the child's dashboard.
 2. The Parent taps "View Recap."
-3. The system generates or retrieves a short qualitative snapshot of the period's reading activity, per `BR-recap-qualitative-only`.
+3. The system generates or retrieves the child's reading journey, interests and activity for the period, per `BR-recap-qualitative-only`.
 4. The system displays the recap to the Parent.
 
 **Extensions:**
@@ -452,20 +457,20 @@ If the account record is created but the invite email fails (4a), the account re
 
 **Priority:** Medium — the client asked for a weekly dashboard on 2026-10-28 (Q10), which put it in the MVP (team decision 2026-10-29; it was post-MVP in `vision-and-scope.md` before that). It is an engagement feature, not a blocking gate.\
 **Frequency of Use:** Periodic; weekly or monthly per the recap's own cadence.\
-**Business Rules:** `BR-recap-qualitative-only`, `BR-kid-no-metrics`
+**Business Rules:** `BR-recap-qualitative-only`
 
 **Associated Information:**
 
 | Property name | Data type               | Validation rule                                                                                                | Security or access concerns                                                                  | Glossary reference |
 |---------------|-------------------------|----------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|--------------------|
 | Recap period  | enum (weekly, monthly)  | required                                                                                                       | Parent-only                                                                                  | —                  |
-| Recap text    | system-generated string | must not include counts, streaks, or peer comparisons, per `BR-recap-qualitative-only` and `BR-kid-no-metrics` | Parent-only; never shown to the child; never visible to the system admin (`BR-admin-limited-view`) | —                  |
+| Recap text    | system-generated string | must not include peer comparisons or performance summaries, per `BR-recap-qualitative-only` | Parent-only; never shown to the child; never visible to the system admin (`BR-admin-limited-view`) | —                  |
 
 **Related Use Cases:** `UC-SHLF-parent-view-shelf` (the everyday shelf view, not this recap)\
 **Assumptions:** none beyond what's listed in Open Issues.\
 **Open Issues:**
-- **Qualitative only vs. a dashboard.** `BR-recap-qualitative-only` bars tallies, charts and progress bars, but the client describes a dashboard of activity and progress over time (Q10). Confirm what the parent view may show, then update the rule or this use case.
-- **Child view.** The child's version is `UC-SHLF-kid-dashboard` (recommended books, a radar chart of interests, shelf activity and history; badges are left out until `OI-14` is settled). Whether it complies with `BR-kid-no-metrics` and architecture §8.2.11 is open (`OI-31`).
+- **Qualitative only vs. a dashboard (answered 2026-12-01).** `BR-recap-qualitative-only` now lets the parent see the child's reading journey, interests and activity over time (client answers 2026-10-28, Q10), as a parent may review their child's data (`BR-coppa-parent-rights`). It still bars peer comparisons and performance summaries (`OI-31`).
+- **Child view.** The child's version is `UC-SHLF-kid-dashboard` (recommended books, a radar chart of interests, shelf activity and history; badges are left out until `OI-14` is settled). `BR-kid-no-metrics` allows it (team decision 2026-12-01), and also allows a count of books read, badges and progress, which that screen does not show yet.
 
 ### UC-PAR-report-book: Report a Book for a Child
 
@@ -1166,7 +1171,7 @@ Quality attributes: the batch should return quickly for the 134-book seed catalo
 
 **Priority:** High — the child's accept/decline is the step that moves a recommendation onto the shelf.\
 **Frequency of Use:** Several times per active child per week, following each recommendation request.\
-**Business Rules:** `BR-parent-rec-not-forced` (the child may accept or decline any recommendation, including parent suggestions), `BR-kid-no-metrics` (no counts or comparisons shown to the child), `BR-child-structured-responses`
+**Business Rules:** `BR-parent-rec-not-forced` (the child may accept or decline any recommendation, including parent suggestions), `BR-kid-no-metrics` (what a child may and may not be shown), `BR-child-structured-responses`
 
 **Associated Information:**
 
@@ -1187,7 +1192,7 @@ Quality attributes: the batch should return quickly for the 134-book seed catalo
 
 ## [SHLF] Shelf Feature Area
 
-_The shelf is the child's record of what they are reading, want to read, or have finished. Books reach the shelf only through the child's own reaction in `UC-REC-kid-review`; a parent can remove a book from the shelf but cannot add one (`BR-parent-rec-not-forced`). The four categories follow `FEAT-shelf` as shown in the 2026-09-25 flowchart, and `FR-SHLF-categories` in the SRS. The shelf shows no counts, streaks, or comparisons to other children (`BR-kid-no-metrics`)._
+_The shelf is the child's record of what they are reading, want to read, or have finished. Books reach the shelf only through the child's own reaction in `UC-REC-kid-review`; a parent can remove a book from the shelf but cannot add one (`BR-parent-rec-not-forced`). The four categories follow `FEAT-shelf` as shown in the 2026-09-25 flowchart, and `FR-SHLF-categories` in the SRS. The shelf shows no streaks or comparisons to other children (`BR-kid-no-metrics`), and no counts._
 
 ### UC-SHLF-parent-view-shelf: View a Child's Shelf and Ratings
 
@@ -1243,7 +1248,7 @@ _The shelf is the child's record of what they are reading, want to read, or have
 The view runs from a stored shelf and does not recompute anything, so a failed load leaves the child's data untouched. Quality attributes: `USE-parent-light` (the parent reaches the shelf in one tap from the dashboard).
 
 **Related Use Cases:** `UC-SHLF-parent-remove-book` (invoked from step 4); `UC-SHLF-kid-view-shelf` (the child's view of the same shelf); `UC-PAR-report-book` (also invoked from this view); `UC-SHLF-par-finish-book` (invoked from step 5 to confirm a finish or edit a note); `UC-ADM-block-content` (extension 5b); `UC-PAR-view-growth-report` (a separate weekly dashboard, not this view)\
-**Assumptions:** A secondary parent sees the same shelf as the primary parent, per `UC-PAR-create-sub-parent-account`. The parent view shows no counts or totals, a team proposal that keeps this view consistent with `BR-kid-no-metrics`. A rating belongs to the child and the book. This view shows it for any entry still on the shelf, whatever its category, so a confirmed book that the child moved back to Reading Now to re-read keeps its icon, its "Edit note" and its rating on screen (team proposal, `OI-41`). A rating whose shelf entry has been removed, by the child, a parent or a block, is kept for the recommender but is not shown in this view (team proposal, `OI-41`).\
+**Assumptions:** A secondary parent sees the same shelf as the primary parent, per `UC-PAR-create-sub-parent-account`. The parent view shows no counts or totals, a team proposal (`BR-kid-no-metrics` governs only child screens). A rating belongs to the child and the book. This view shows it for any entry still on the shelf, whatever its category, so a confirmed book that the child moved back to Reading Now to re-read keeps its icon, its "Edit note" and its rating on screen (team proposal, `OI-41`). A rating whose shelf entry has been removed, by the child, a parent or a block, is kept for the recommender but is not shown in this view (team proposal, `OI-41`).\
 **Open Issues:**
 - Whether a parent should see when a child moved a book, or any history of moves, is not specified anywhere in the requirements.
 - Step 3 shows each book's cover, but no catalog field, form field or seed column defines one. The built view shows title and author until the client answers (`OI-65`).
@@ -1306,7 +1311,7 @@ The view runs from a stored shelf and does not recompute anything, so a failed l
 | Book details         | catalog fields: title, author, series name      | shown when the child taps a book; the reading level and every other tag are not shown (team proposal) | Visible to the child and parent | Seed Catalog         |
 | Child's own rating   | enum: Loved it, Liked it, It was okay, Not for me      | shown only if the child has rated the book; rated only after a parent confirmed the finish (`UC-SHLF-par-finish-book`) | Visible to the child and parent; shown as words, never a number | Rating |
 
-The child interface shows no counts, streaks, reading level, or comparisons (`BR-kid-no-metrics`; `UI-kid-no-metrics` in the SRS). Quality attributes: `USE-child-first-run` (a child finds the shelf without adult help).
+The child interface shows no streaks, reading level, or comparisons (`BR-kid-no-metrics`; `UI-kid-no-metrics` in the SRS), and this screen shows no counts. Quality attributes: `USE-child-first-run` (a child finds the shelf without adult help).
 
 **Related Use Cases:** `UC-SHLF-kid-move-book`, `UC-SHLF-kid-remove-book`, `UC-SHLF-kid-rate-book` (all invoked from step 5); `UC-SHLF-kid-dashboard` (invoked from extension 3e); `UC-REC-kid-review` (the flow that places accepted books here); `UC-SHLF-parent-view-shelf` (the parent's view of the same data)\
 **Assumptions:** Books reach the shelf through `UC-REC-kid-review` or, with parent approval, through `UC-SHLF-manual-search`. `UC-SHLF-kid-move-book` only changes a book already on the shelf.\
@@ -1342,7 +1347,7 @@ The child interface shows no counts, streaks, reading level, or comparisons (`BR
 4. In Recommended for You, the system lists each recommended book that a parent has approved, with its cover and title. A book counts as approved when a parent confirmed its batch in `UC-REC-parent-review`, or when it was recommended after a parent confirmed a finished book (`UC-SHLF-par-finish-book`, `UC-SHLF-kid-rate-book` step 6).
 5. In My Interests, the system draws a radar chart with one axis for each of the child's current reading interests, named in words. The shape shows which interests are stronger, with no numbers, scale marks or percentages, and no comparison with other children.
 6. In My Shelf History, the system lists what the child did with their books, newest first, in plain words and grouped under "Today," "This week" and "Earlier." The entries are: a book added to the shelf, moved to another category, finished (once a parent confirmed it) and rated, with the child's own rating.
-7. The child taps a recommended book. The system opens it with the choices to accept, defer or decline (`UC-REC-kid-review`).
+7. The child taps a recommended book. The system opens the child's recommendation list, where the book has the choices to accept, defer or decline (`UC-REC-kid-review`) (team proposal, `design/shlf.md`).
 8. The child taps back to the shelf. Use case ends.
 
 **Extensions:**
@@ -1355,11 +1360,11 @@ The child interface shows no counts, streaks, reading level, or comparisons (`BR
 - 5c. The child has more than 6 current interests. The system draws the 6 strongest (team proposal).
 - 6a. The child has no shelf activity yet. The system shows a short empty-state message and no zero or count.
 - 6b. A history entry is about a book that is now blocked or excluded for this child, or removed by a parent. The system leaves the entry out. A parent's removal has its own one-time notice (`BR-parent-shelf-removal`).
-- 7a. The tapped book is no longer available. The system shows a short message and stays on the dashboard.
+- 7a. The tapped book is no longer available. It is not in the recommendation list, and the system shows no message about it (team proposal, `design/shlf.md`).
 
 **Priority:** Medium — an engagement feature the client asked for, not needed for the shelf or the recommendation flow to work.\
 **Frequency of Use:** About weekly per active child (estimate).\
-**Business Rules:** `BR-kid-anonymous-profile`, `BR-kid-no-metrics` (see Open Issues), `BR-parent-account-linked`, `BR-parent-ultimate-say`, `BR-parent-report-book`, `BR-parent-shelf-removal`, `BR-parent-note` (the parent's note is never shown here)
+**Business Rules:** `BR-kid-anonymous-profile`, `BR-kid-no-metrics`, `BR-parent-account-linked`, `BR-parent-ultimate-say`, `BR-parent-report-book`, `BR-parent-shelf-removal`, `BR-parent-note` (the parent's note is never shown here)
 
 **Associated Information:**
 
@@ -1375,7 +1380,7 @@ The dashboard carries book data, the child's nickname and avatar, and nothing el
 **Related Use Cases:** `UC-SHLF-kid-view-shelf` (invokes this use case); `UC-REC-parent-review` (the parent's approval of a batch); `UC-REC-kid-review` (invoked from step 7); `UC-SHLF-par-finish-book` and `UC-SHLF-kid-rate-book` (the confirmed finish, the rating and the follow-up books); `UC-REC-kid-onboarding` (the starting interests); `UC-PAR-view-growth-report` (the parent's counterpart)\
 **Assumptions:** The dashboard is read when opened and always current; there is no weekly snapshot. How the interest strengths are worked out from the child's choices, ratings and shelf activity is part of the rules-based recommender and is not yet specified (`OI-2`).\
 **Open Issues:**
-- **Does this screen break the no-metrics rule?** `BR-kid-no-metrics` and architecture §8.2.11 allow no counts, streaks, levels or comparisons on a child's screen. The radar chart and the history are written to show none of those (no numbers, no scale, words and time groups only), but the team or client must confirm they comply (`OI-31`). Architecture §8.2.11 describes this screen.
+- **No-metrics rule (answered 2026-12-01).** `BR-kid-no-metrics` allows this screen (team decision, `docs/Team_Decisions.md`). It also allows a count of books read, badges and progress, which this use case does not show; adding them is a change to this use case and its design. Badges also wait for `OI-14`.
 - **Approval.** Step 4 shows a book only after a parent explicitly confirmed it. `UC-REC-parent-review` extension 2a still releases an unopened batch to the child unchanged, so such a book reaches `UC-REC-kid-review` but not this list. Confirm that this difference is intended, and whether the follow-up books after a rating also wait for a parent (`OI-32`).
 - The interest list contents, and the cap of 6 axes, are not specified (`UC-REC-kid-onboarding` Associated Information).
 - The screen is `FEAT-kid-dashboard` in `vision-and-scope.md`, and `BR-kid-data-stored` lists reading interests.
@@ -1452,8 +1457,8 @@ A failed save changes nothing, so the entry is never left in two categories or i
 **Date Created:** _2026-10-04_\
 **Primary Actor:** A Child\
 **Secondary Actors:** none\
-**Trigger:** The child chooses "Remove from shelf" on a book on their shelf.\
-**Description:** A child takes a book off their own shelf. This corresponds to the archive behavior in `FEAT-shelf`. No source explicitly describes child-initiated removal; the 2026-09-25 flowchart shows only parent removal, so this use case is included on the basis of `FEAT-shelf` and needs client confirmation before it is built.
+**Trigger:** The child chooses "Remove from shelf" on a book on their shelf (the child-facing wording waits for the client, `OI-84`).\
+**Description:** A child takes a book off their own shelf. This corresponds to the archive behavior in `FEAT-shelf`. No source explicitly describes child-initiated removal; the 2026-09-25 flowchart shows only parent removal, so this use case is included on the basis of `FEAT-shelf`. The team decided on 2026-12-01 that a child may remove a book, as a child can already decline a recommended book (`OI-82`).
 
 **Preconditions:**
 
@@ -1470,7 +1475,7 @@ A failed save changes nothing, so the entry is never left in two categories or i
 **Main Success Scenario:**
 
 1. The child opens a book on their shelf.
-2. The child chooses "Remove from shelf."
+2. The child chooses "Remove from shelf" (wording: `OI-84`).
 3. The system asks the child to confirm that the book comes off their shelf, and states that their rating and any parent-confirmed finish stay on record. The finished icon is hidden until the book is added back.
 4. The child confirms.
 5. The system removes the shelf entry only. The rating is kept.
@@ -1478,9 +1483,11 @@ A failed save changes nothing, so the entry is never left in two categories or i
 
 **Extensions:**
 
-- 1a. The book is no longer on the shelf. The system tells the child the book has already been removed and returns them to the shelf.
+- 1a. The book is no longer on the shelf. The system shows a message that the book has already been removed, with a "Back to my shelf" button that returns the child to the shelf.
+- 1b. The book is still on the shelf but the Catalog no longer returns it (set back to draft, or blocked while its shelf entry survives). The system still offers the removal, naming the book "this book", and the scenario continues at step 3.
 - 3a. The child cancels. The system makes no change.
-- 5a. Saving fails. The system shows an error and keeps the shelf entry; removal is all-or-nothing.
+- 5a. Saving fails. Removal is all-or-nothing. When the system knows nothing was saved, it tells the child the book is still on their shelf, keeps the shelf entry, and the child may try again. When the system cannot confirm whether the save completed, it tells the child to look at their shelf. If the removal was saved, the book is gone from the shelf, and trying again finds it already removed (1a).
+- 5b. The family's consent is not confirmed or has been revoked, including during the save. The system refuses the removal and tells the child to ask a grown-up. The entry stays on the shelf. The same message is shown if the child's account has been deleted.
 
 **Priority:** Medium — the child can usually leave a book on the shelf without harm, so this is not a blocking flow.\
 **Frequency of Use:** Occasional, about once a month per active child (estimate).\
@@ -1498,10 +1505,11 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 **Related Use Cases:** `UC-SHLF-kid-view-shelf` (invokes this use case from a shelf entry); `UC-SHLF-parent-remove-book` (the parent's counterpart, which does notify the child)\
 **Assumptions:** A child-removed book is not put back into the recommendation list automatically; a later recommendation is a new request under `UC-REC-recommend-quiz-rules`.\
 **Open Issues:**
-- No source confirms that a child may remove their own shelf entries (see Description).
+- Whether a child may remove their own shelf entries is decided (team decision 2026-12-01, `OI-82`): yes.
 - A rating whose shelf entry has been removed is not shown on the shelf. The parent view does not show it either (`UC-SHLF-parent-view-shelf` Assumptions, team proposal), and the recommender still uses it. Whether the parent should be able to see it is not specified (`OI-41`).
-- Whether the parent should see that the child removed a book is not specified.
-- Whether a removed book can be recommended again is not specified (also open for `UC-SHLF-parent-remove-book`).
+- Whether the parent should see that the child removed a book is not specified. Team proposal: no notice and nothing a parent reads; the parent's shelf view simply no longer shows the book (`OI-83`).
+- Whether a removed book can be recommended again is not specified (also open for `UC-SHLF-parent-remove-book`). Team proposal: yes, a removal writes no exclusion (`OI-72`).
+- The child-facing wording ("Remove", "Remove from my shelf", "Keep it on my shelf" and the confirmation's kept-records sentence) is the team's and waits for the client (`OI-84`).
 
 ---
 
@@ -1574,9 +1582,9 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 **Created By:** _Claude_\
 **Date Created:** _2026-10-29_\
 **Primary Actor:** A Parent (Main or Sub Parent)\
-**Secondary Actors:** A Child (can rate the book once the finish is confirmed); the System Admin (receives an alert if the parent's note is flagged, and reads it only in `UC-ADM-flag-review`)\
+**Secondary Actors:** A Child (can rate the book once the finish is confirmed); the System Admin (sees a flagged note in the flag review list, and reads it only in `UC-ADM-flag-review`)\
 **Trigger:** Either (a) the child moves a book to Finished in `UC-SHLF-kid-move-book` and the Parent taps the in-app prompt or the weekly check-in notification that asks them to confirm; (b) the Parent taps "Confirm finished" on a Finished book in `UC-SHLF-parent-view-shelf`; or (c) the Parent taps "Edit note" on a book whose finish is already confirmed.\
-**Description:** A parent confirms whether their child really finished a book the child moved to Finished. If the parent confirms, the child can rate the book (`UC-SHLF-kid-rate-book`) and the book is marked with a confirmed-finished icon for good. The child is told to have a parent confirm, and until then the book is grayed out on the Finished shelf without the icon. If the parent says "not finished yet," the book goes back to the shelf category it came from and the child is told. The child can also retract an unconfirmed completion themselves (`UC-SHLF-kid-move-book`). After confirming, the parent may add a short note, which the recommender can use, and may edit it at any time. The note is screened by the internal word list, and a match is flagged for the admin (`UC-ADM-flag-review`). This corresponds to `FEAT-shelf` and `FEAT-ratings`, and is a team decision of 2026-10-29.
+**Description:** A parent confirms whether their child really finished a book the child moved to Finished. If the parent confirms, the child can rate the book (`UC-SHLF-kid-rate-book`) and the book is marked with a confirmed-finished icon for good. The child is told to have a parent confirm, and until then the book is grayed out on the Finished shelf without the icon. If the parent says "not finished yet," the book goes back to the shelf category it came from and the child is told. The child can also retract an unconfirmed completion themselves (`UC-SHLF-kid-move-book`). After confirming, the parent may add a short note, kept for the recommender (it does not use finish notes yet, `OI-76`), and may edit or clear it at any time. The note is screened by the internal word list, and a match is flagged for the admin (`UC-ADM-flag-review`). This corresponds to `FEAT-shelf` and `FEAT-ratings`, and is a team decision of 2026-10-29.
 
 **Preconditions:**
 
@@ -1589,9 +1597,9 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 - POST-1. If confirmed: the book's finish is confirmed, with the confirming parent and the time recorded, and the book carries the confirmed-finished icon. The icon and the confirmation stay wherever the child later moves the book on the shelf: Reading Now, Want to Read, Maybe Later or Finished. Removing the book from the shelf hides the icon but keeps the confirmation; the icon returns if the book is added back.
 - POST-2. If confirmed: the child can rate the book (`UC-SHLF-kid-rate-book`).
 - POST-3. If the Parent said "not finished yet": the book is back in the category it was in before the child moved it, its finish is no longer awaiting, and the child has a pending notice that shows the next time they open their shelf.
-- POST-4. If the Parent entered or edited a note, it is saved for this child and this book and is available to the recommender. It is never shown to the child.
-- POST-5. If the note matched the internal word list, it is marked flagged and an in-app alert has been issued to the system admin. The alert carries no note content. No automatic action is taken and nothing is sent to an outside service (`BR-note-safety-flagging`).
-- POST-6. The confirmation (or move back), the note, the flag and the alert were saved together.
+- POST-4. If the Parent entered or edited a note, it is saved for this child and this book. The recommender does not use finish notes yet; it uses the note from `UC-PAR-create-kid-account` until how finish notes count is settled (`OI-76`, developer 2026-11-27). It is never shown to the child.
+- POST-5. If the note matched the internal word list, it is marked flagged, and the flag appears in the system admin's flag review list (`UC-ADM-flag-review`), which is the admin's alert, as for the note of `UC-PAR-create-kid-account` (team decision 2026-11-27, `docs/Team_Decisions.md`). The flag carries no note content. No automatic action is taken and nothing is sent to an outside service (`BR-note-safety-flagging`).
+- POST-6. The confirmation (or move back and the child's notice), the note and the flag were saved together.
 
 **Main Success Scenario:**
 
@@ -1602,24 +1610,25 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 5. The system shows an optional note box with the prompt: "Share anything that may help BookBuddies better understand your child's reading interests and provide more relevant recommendations. Please do not include personal, identifying, sensitive, or confidential information, such as full names, school names, addresses, or contact information." The limit is 250 characters.
 6. The Parent writes a note or skips it, and taps "Save."
 7. The system checks the note, if any, against the internal word list.
-8. The system saves the confirmation, the note, any flag and any admin alert in one save, marks the book with the confirmed-finished icon, and makes the rating step available to the child.
+8. The system saves the confirmation, the note and any flag in one save, marks the book with the confirmed-finished icon, and makes the rating step available to the child. A flag appears in the admin's flag review list.
 9. The system confirms to the Parent. Use case ends.
 
 **Extensions:**
 
-- 1a. The book is no longer in Finished when the Parent acts, for example because the child moved it back, or the book was removed or blocked. The system clears the awaiting state, tells the Parent, and makes no other change. This includes a child retracting an unconfirmed completion (`UC-SHLF-kid-move-book` 3c). If the Parent had already tapped "Confirm finished" or "Not finished yet" and saved when the child moved or removed the book, the system shows a message that the child moved or removed the book, which cancelled the request, and saves nothing.
+- 1a. The book is no longer in Finished when the Parent acts, for example because the child moved it back, or the book was removed or blocked. The system clears the awaiting state, tells the Parent, and makes no other change. This includes a child retracting an unconfirmed completion (`UC-SHLF-kid-move-book` 3c). If the Parent had already tapped "Confirm finished" or "Not finished yet" and saved when the child moved or removed the book, the system says the book isn't waiting for a decision any more, shows it as it now is, and saves nothing. The system cannot tell a child's move from the other parent's "not finished yet" (3a), so the message names neither. If the book has been blocked or set back to draft in the Catalog, including while the page was open, the system says the book isn't available right now and saves nothing, even if it is still in Finished.
 - 2a. The Parent does not open the prompt. The book stays in Finished and awaiting confirmation, the child cannot rate it, and the prompt stays until the Parent acts. It does not expire.
 - 2b. The request is for a child not linked to the Parent. The system denies it and shows nothing (`SEC-role-authorization`).
-- 3a. The other parent decided first. The system shows the recorded outcome and makes no change.
+- 3a. The book was decided first, by the other parent or by the same Parent in another window. If it was confirmed, the system says the book's finish was already confirmed and shows it as confirmed. If "not finished yet" was chosen, that is not recorded apart from the move, so the system cannot tell it from a child's move: it says the book isn't waiting for a decision any more and shows it back in its earlier category, as in 1a. Either way it makes no change and does not say who decided.
 - 4a. The Parent leaves without deciding. No change; the book stays awaiting confirmation.
 - 4b. The Parent taps "Not finished yet." The system moves the book back to the category it was in before the child moved it, clears the awaiting state, and offers no note box or rating step. In the same save, the system creates a notice for the child, shown the next time they open their shelf: "Whoops! Looks like you didn't finish your book. It went back to where it was." If the earlier category is no longer known, the book goes to Reading Now (team proposal). Use case ends.
-- 4c. The Parent chose trigger (c) to edit a note. The system shows the book's current note (empty if none); the Parent changes, adds or clears it and taps "Save"; the system continues at step 7. The confirmation and icon are unchanged. The Parent can do this at any time.
+- 4c. The Parent chose trigger (c) to edit a note. The system shows the book's current note (empty if none); the Parent changes, adds or clears it and taps "Save"; the system continues at step 7. Clearing the note deletes it, and a changed note replaces the earlier one, which is deleted unless it is flagged (8c). The confirmation and icon are unchanged. The Parent can do this at any time, except while the book is blocked, when the note is kept but cannot be edited, even from a page opened before the block (`OI-77`).
 - 6a. The Parent skips the note. The system saves the confirmation with no note.
 - 6b. The note is longer than 250 characters. The system shows an inline error, disables Save and keeps the text.
 - 7a. The word-list check cannot run. The system saves the note unflagged and records that the check did not run, so an admin can re-run it. It does not discard the note or block the confirmation. *Team proposal; confirm with the client.*
-- 8a. Saving fails. The system shows an error and keeps the text on screen. Nothing is saved, so no alert is issued and the child still cannot rate the book (`ROB-no-data-loss`).
-- 8b. The alert cannot reach the admin at once. The flag stays pending and the system retries delivery. An alert is never only a log entry (`SAF-flag-delivery`).
+- 8a. Saving fails. The system shows an error and keeps the text on screen. Nothing is saved, so no flag is stored and the child still cannot rate the book (`ROB-no-data-loss`). If the system cannot tell whether the save went through, it says so and shows the book as it now is, rather than saying nothing was saved.
+- 8b. The admin is not signed in. The flag is saved with the note and stays in the admin's flag review list until they next sign in; there is nothing to deliver or retry. A flag is never only a log entry (`SAF-flag-delivery`).
 - 8c. The Parent edits a note that is already flagged and open in `UC-ADM-flag-review`. The system saves the new text and re-screens it, and keeps the original flagged text for the admin's review. An edit does not close the flag.
+- 8d. The family's consent is not confirmed or has been revoked, including by a revocation saved while the decision or note is being saved. This applies to "Confirm finished", "Not finished yet" (4b) and an edited note (4c). The system saves nothing and says it couldn't save that right now, without giving a reason. Nothing changes: the book stays where it is, and no confirmation, note, flag or notice is created (developer, 2026-11-27, as `UC-SHLF-parent-remove-book` 5d).
 
 **Priority:** Medium — it gates the rating step, and the rating is an input to the recommender. It does not block the core recommendation loop.\
 **Frequency of Use:** Once per finished book; roughly one to two per active child per week (estimate).\
@@ -1630,24 +1639,26 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 | Property name           | Data type                          | Validation rule                                                                                   | Security or access concerns                                                                                                                    | Glossary reference |
 |-------------------------|------------------------------------|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|--------------------|
 | Finish status           | enum: none, awaiting, confirmed    | awaiting when the child moves a book to Finished; confirmed only by this use case; once confirmed it stays confirmed, including after the book leaves the shelf | Parent-visible; the child sees only the icon and whether the rating step is available, not the status                               | —                  |
-| Confirmed-finished icon | derived from finish status         | shown on a book whose finish is confirmed, wherever it sits on the shelf; not shown when the book is not on the shelf                          | Visible to the child and the parent; shows no count (`BR-kid-no-metrics`)                                                                      | Shelf (`FEAT-shelf`) |
+| Confirmed-finished icon | derived from finish status         | shown on a book whose finish is confirmed, wherever it sits on the shelf; not shown when the book is not on the shelf                          | Visible to the child and the parent; shows no count                                                                      | Shelf (`FEAT-shelf`) |
 | Child notice            | in-app message                     | created only when a parent says "not finished yet"; fixed wording; shown on the child's next shelf visit until the child taps OK | Visible to the child; does not name the parent | —                  |
 | Previous category       | enum: Reading Now, Want to Read, Maybe Later | system-set when the child moves a book to Finished; used only by "Not finished yet"    | Not shown to anyone                                                                                                                            | —                  |
 | Confirmed by            | reference to the parent account    | system-set                                                                                        | Parent-visible; not shown to the child                                                                                                         | —                  |
 | Confirmed at            | timestamp                          | system-set                                                                                        | Parent-visible                                                                                                                                 | —                  |
-| Finish note             | string                             | optional; at most 250 characters; shown with the privacy prompt in step 5; editable at any time  | Parent-visible; used by the recommender; never shown to the child; the system admin sees it only if flagged, in `UC-ADM-flag-review` (`OI-15`) | —                  |
-| Note flag               | enum: none, flagged, check not run | system-set by the internal word list (`BR-note-safety-flagging`)                                  | Admin-visible only through `UC-ADM-flag-review`                                                                                                | —                  |
+| Finish note             | string                             | optional; at most 250 characters; shown with the privacy prompt in step 5; editable at any time  | Parent-visible; kept for the recommender, which does not use it yet (`OI-76`); never shown to the child; the system admin sees it only if flagged, in `UC-ADM-flag-review` (`OI-15`). On an edit or clear, the earlier note is deleted, unless it is flagged, in which case it is kept, marked superseded, for `UC-ADM-flag-review` (8c) | —                  |
+| Note flag               | enum: none, flagged, check not run | system-set by the internal word list (`BR-note-safety-flagging`)                                  | Admin-visible only through `UC-ADM-flag-review`, whose list is the admin's alert                                                               | —                  |
 | Note saved at           | timestamp                          | system-set on each save                                                                           | Parent-visible                                                                                                                                 | —                  |
 
-The confirmation, note, flag and alert are one save (architecture §8.2.8). Only the first decision on a book counts.
+The confirmation, note and flag are one save (architecture §8.2.8). Only the first decision on a book counts.
 
-**Related Use Cases:** `UC-SHLF-kid-move-book` (sets the finish to awaiting and records the previous category); `UC-SHLF-kid-rate-book` (available after this use case); `UC-SHLF-parent-view-shelf` (also invokes this use case); `UC-SHLF-kid-view-shelf` (shows the icon); `UC-ADM-flag-review` (reviews a flagged note); `UC-REC-recommend-quiz-rules` (uses the note); `UC-PAR-create-kid-account` (the other place a parent note is entered)\
+**Related Use Cases:** `UC-SHLF-kid-move-book` (sets the finish to awaiting and records the previous category); `UC-SHLF-kid-rate-book` (available after this use case); `UC-SHLF-parent-view-shelf` (also invokes this use case); `UC-SHLF-kid-view-shelf` (shows the icon); `UC-ADM-flag-review` (reviews a flagged note); `UC-REC-recommend-quiz-rules` (will use the note, `OI-76`); `UC-PAR-create-kid-account` (the other place a parent note is entered)\
 **Assumptions:** A Sub Parent may confirm and edit, like the Main Parent. Notification is in-app only (`CI-in-app-alerts`). A rating cannot exist without a confirmed finish; a rating made before this change stays valid. The weekly check-in has two forms: when no book is awaiting, it asks whether the child finished any books since last week and opens the general dashboard (`UC-PAR-view-growth-report`); when a book is awaiting, it asks the Parent to confirm and opens this use case. A confirmed book that moves back into Finished needs no new confirmation. There is no separate re-read action or status: the child moves the book freely to any part of the shelf, and the icon is the proof that a parent confirmed it. If the book is removed from the shelf, the icon is hidden but the confirmation, rating and finish note are kept; if the book is added back, the icon returns, and moving it to Finished needs no new confirmation. A catalog block deletes neither the rating nor the finish confirmation nor the finish note, because a block can be undone (`UC-ADM-unblock-content`). Only if a book is completely removed from the system are its ratings, finish confirmations and finish notes deleted.\
 **Open Issues:**
 - **Book removal.** No use case removes a book from the system entirely, so the rule that this deletes its ratings, finish confirmations and finish notes has nothing to attach to yet. It applies when one is written.
 - **Check-in cadence and what it can confirm.** `FR-NOT-weekly-reminder` in the SRS specifies the weekly check-in. As specified today, a parent can confirm only a book the child has moved to Finished (PRE-3); a check-in with no such book opens the dashboard, not a confirmation. The client's example asks about a book in Reading Now and says "tap to let them rate it", which would let the parent unlock a rating for a book the child has not moved to Finished. Schedule, channel (the client says push; the architecture is in-app only), wording and this difference are `OI-30`.
-- Whether a parent who never acts is reminded again is not specified.
-- Whether a parent can delete the note outright, rather than clear it by editing, is not specified.
+- Whether a parent who never acts is reminded again is not specified (`OI-79`).
+- The wording of 1a and 3a, which cannot tell a child's move from the other parent's "not finished yet", is for the client to confirm (`OI-78`).
+- Whether the note of a blocked book becomes editable again when the book is unblocked (`OI-77`).
+- How finish notes count for the recommender (`OI-76`).
 
 ---
 ### UC-SHLF-parent-remove-book: Remove a Book From a Child's Shelf
@@ -2095,7 +2106,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Preconditions:**
 
 - PRE-1. The admin is logged in with the admin role.
-- PRE-2. The child account exists and is active.
+- PRE-2. The child account exists and is not suspended on its own. It may be suspended with its Main Parent (`UC-ADM-suspend-parent-account`); it then carries both suspensions (`OI-47`).
 
 **Postconditions:**
 
@@ -2117,7 +2128,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Extensions:**
 
 - 1a. No account matches the reference. The system shows a not-found message.
-- 2a. The account is already suspended. The system shows its status; no change.
+- 2a. The account is already suspended on its own. The system shows its status; no change.
 - 4a. The admin cancels. No change.
 - 5a. Ending active sessions fails. The suspension is kept, because blocking new sign-ins is the control that matters. The system retries ending the sessions and shows the admin that retry is pending.
 - 6a. The parent notification cannot be sent. The system retries it and keeps the suspension in place.
@@ -2149,21 +2160,21 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Created By:** _Claude_\
 **Date Created:** _2026-10-26_\
 **Primary Actor:** A System Admin\
-**Secondary Actors:** A Parent (the suspended Main or Sub Parent, who is notified); the family's other parent, if any (is notified)\
+**Secondary Actors:** A Parent (the suspended Main or Sub Parent, who is notified); the family's other parent, if any (is notified, and is suspended too when the Main Parent is suspended)\
 **Trigger:** The admin taps "Suspend parent account" on a parent account, usually from a reported book after warning that parent about false reports (`UC-ADM-block-content` 3a).\
-**Description:** An admin suspends a Main or Sub Parent account so that parent can no longer sign in, for example after repeated false book reports, which `BR-parent-report-book` says may be punished. The admin has the authority to suspend accounts (team decision 2026-10-26). The family's children keep their accounts. This corresponds to `FEAT-parent-book-report`.
+**Description:** An admin suspends a Main or Sub Parent account so that parent can no longer sign in, for example after repeated false book reports, which `BR-parent-report-book` says may be punished. The admin has the authority to suspend accounts (team decision 2026-10-26). Suspending the Main Parent also suspends the family's child accounts and its Sub Parent, if any; suspending a Sub Parent suspends only that Sub Parent (team decision 2026-12-02, `OI-47`). This corresponds to `FEAT-parent-book-report`.
 
 **Preconditions:**
 
 - PRE-1. The admin is logged in with the admin role.
-- PRE-2. The parent account exists and is active.
+- PRE-2. The parent account exists and is not suspended on its own. A Sub Parent may be suspended with their Main Parent; they then carry both suspensions (`OI-47`).
 
 **Postconditions:**
 
 - POST-1. The parent account's status is suspended, with the reason, the admin and the time recorded.
 - POST-2. The parent's sessions are ended, and the parent cannot sign in while suspended.
-- POST-3. The family's child accounts, their data, and the family's other parent account are unchanged.
-- POST-4. The suspended parent, and the family's other parent if there is one, have an in-app notice. The suspended parent's notice is shown on their next sign-in attempt.
+- POST-3. If the suspended parent is the Main Parent, every child account in the family and the Sub Parent, if any, are suspended too, each recorded as suspended with the Main Parent, and their sessions are ended. An account already suspended on its own carries both suspensions and stays suspended until both are lifted. If it is a Sub Parent, the family's child accounts and the Main Parent are unchanged. No account's data is deleted.
+- POST-4. The suspended parent, and the family's other parent if there is one, have an in-app notice. The suspended parent's notice is shown on their next sign-in attempt, and so is the Sub Parent's when the Sub Parent was suspended with the Main Parent.
 - POST-5. The suspension is recorded in the audit log (architecture §8.2.9).
 
 **Main Success Scenario:**
@@ -2171,17 +2182,17 @@ A change to a book's tags affects only future recommendations. Batches already g
 1. The admin finds the parent account by its account reference, or by the parent's name, username or email (`BR-admin-limited-view`).
 2. The system shows the account's status, whether it is a Main or Sub Parent, the number of child accounts in the family, and the false-report warnings already sent to it.
 3. The admin taps "Suspend parent account."
-4. The system asks the admin to choose a reason and confirm, and states that the family's children keep their accounts.
+4. The system asks the admin to choose a reason and confirm, and states which accounts will be suspended: for a Main Parent, the family's child accounts and Sub Parent too; for a Sub Parent, only that account.
 5. The admin chooses a reason and confirms.
-6. The system sets the parent account to suspended and ends its sessions, in one save, and records the suspension.
+6. The system sets the parent account, and for a Main Parent the family's other accounts (POST-3), to suspended and ends their sessions, in one save, and records the suspension.
 7. The system creates the in-app notices.
 8. The system shows the account as suspended to the admin. Use case ends.
 
 **Extensions:**
 
 - 1a. No account matches. The system shows a not-found message.
-- 2a. The account is already suspended. The system shows its status; no change.
-- 4a. The parent is the Main Parent and the family has no Sub Parent. The system warns the admin that no parent will be able to sign in, so no one can review the children's shelves or receive safety alerts in the app until reinstatement; the admin must confirm again (team proposal).
+- 2a. The account is already suspended on its own. The system shows its status; no change.
+- 4a. The parent is the Main Parent. The system warns the admin that every child account in the family, and the Sub Parent if there is one, will be suspended too and no one in the family will be able to sign in until the Main Parent is reinstated; the admin must confirm again (team proposal).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
 - 6a. Ending the sessions fails. The suspension is kept, because blocking new sign-ins is the control that matters; the system retries ending the sessions.
@@ -2201,9 +2212,9 @@ A change to a book's tags affects only future recommendations. Batches already g
 | Warning history   | count and dates of false-report warnings                        | system-computed from `UC-ADM-block-content` 3a    | Admin-visible only                                                 | —                  |
 
 **Related Use Cases:** `UC-ADM-block-content` (the false-report warning that usually comes first); `UC-PAR-report-book` (the reports); `UC-ADM-reinstate-account` (the reverse); `UC-ADM-suspend-account` (suspends a child account instead)\
-**Assumptions:** The children's accounts stay active while a parent is suspended, and safety flags still reach the admin. A Sub Parent's suspension does not affect the Main Parent.\
+**Assumptions:** A Sub Parent's suspension does not affect the Main Parent or the children. Safety flags already raised still reach the admin while a family is suspended.\
 **Open Issues:**
-- **Children while the only parent is suspended.** Whether the children should stay active when no parent can sign in (4a) is a team proposal for the client. Leaving them active keeps their access; it also leaves no parent able to act on a safety alert.
+- **Children while a parent is suspended (answered 2026-12-02, team decision, `OI-47`).** Suspending the Main Parent suspends the family's children and Sub Parent; suspending a Sub Parent does not.
 - How many false reports justify a suspension, and whether the admin must warn first, is not specified (`UC-ADM-block-content` Open Issues).
 
 ---
@@ -2216,7 +2227,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Primary Actor:** A System Admin\
 **Secondary Actors:** A Parent (is notified of the reinstatement)\
 **Trigger:** The admin taps "Reinstate account" on a suspended child or parent account.\
-**Description:** An admin ends a suspension, so the child or parent can sign in and use BookBuddies again with the same account and data. This is the reverse of `UC-ADM-suspend-account`, of the suspension in `UC-ADM-flag-review`, and of `UC-ADM-suspend-parent-account`, and corresponds to `FEAT-flag-review`.
+**Description:** An admin ends a suspension, so the child or parent can sign in and use BookBuddies again with the same account and data. This is the reverse of `UC-ADM-suspend-account`, of the suspension in `UC-ADM-flag-review`, and of `UC-ADM-suspend-parent-account`, and corresponds to `FEAT-flag-review`. Reinstating a Main Parent also reinstates the child and Sub Parent accounts suspended with it. An account can carry both its own suspension and the one with its Main Parent, and is active again only when both are lifted; while the Main Parent is suspended, no other account in the family can be reinstated (team decision 2026-12-02, `OI-47`).
 
 **Preconditions:**
 
@@ -2229,6 +2240,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - POST-2. The child or parent can sign in with their existing username and password.
 - POST-3. The family's parents have an in-app notice that the account is active again.
 - POST-4. Any dangerous content list entry from the suspension is unchanged.
+- POST-5. For a Main Parent, every account suspended with it by `UC-ADM-suspend-parent-account` is active again, with the reinstatement recorded for each, unless it also carries its own suspension; that account stays suspended until its own suspension is lifted.
 
 **Main Success Scenario:**
 
@@ -2237,7 +2249,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 3. The admin taps "Reinstate account."
 4. The system asks the admin to choose a reason and confirm.
 5. The admin chooses a reason and confirms.
-6. The system sets the account to active and records the reinstatement.
+6. The system sets the account, and for a Main Parent the accounts suspended with it (POST-5), to active in one save, and records the reinstatement.
 7. The system notifies the family's parents in-app.
 8. The system shows the account as active to the admin. Use case ends.
 
@@ -2246,6 +2258,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - 1a. No account matches. The system shows a not-found message.
 - 2a. The account is not suspended. The system shows its status and does not offer "Reinstate account."
 - 2b. The suspension came from `UC-ADM-flag-review` with the content marked as breaking the law and for escalation. The system warns the admin that the escalation is still marked open (`OI-18`) and asks for a second confirmation (team proposal).
+- 2c. The account is a child or Sub Parent account whose Main Parent is suspended, whether or not it also carries its own suspension. The system shows that the account can be reinstated only after the Main Parent is, and does not offer "Reinstate account" for it (team decision 2026-12-02, `OI-47`).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
 - 6a. Saving fails, including saving the parent notices. The account stays suspended; the system shows an error and the admin may retry.
@@ -2465,7 +2478,7 @@ Entries carry account references, which the admin resolves to a child only throu
 **Date Created:** _2026-10-06_\
 **Primary Actor:** A System Admin\
 **Secondary Actors:** A Parent (is notified if the account is suspended)\
-**Trigger:** The admin opens the flagged content list, or taps an in-app alert about a flagged parent note (`UC-PAR-create-kid-account` step 5.1 or `UC-SHLF-par-finish-book` step 8).\
+**Trigger:** The admin opens the flagged content list, where a parent note flagged in `UC-PAR-create-kid-account` step 5.1 or `UC-SHLF-par-finish-book` step 8 appears. The list is the admin's alert; no separate alert is stored (team decision 2026-11-27).\
 **Description:** An admin views a list of parent notes that the internal word list has flagged, whether entered at child setup or after confirming a finished book, opens an entry to see the note with the matched passages highlighted, and sees enough of the account behind it to judge it. The admin then either suspends the account or unflags the content, and each choice needs a further confirmation. Nothing happens automatically and nothing is sent to an outside party or service (client answers 2026-10-28, Q4 and Q6). **This is the only use case in which `BR-admin-limited-view` does not apply.** For security and safety reasons, the admin sees the child's nickname, internal child ID and account details here, and nowhere else, and every view is recorded. The system holds no real name for the child. This is the team's position (2026-10-26, `KD-admin-flag-review`), for the client to confirm (`OI-15`). A suspension saves the content to a list of dangerous content and notifies the parent. The suspension confirmation asks whether the content breaks only the app's conduct rules or also breaks the law and should be marked for escalation.
 
 **Preconditions:**
@@ -2502,7 +2515,7 @@ Entries carry account references, which the admin resolves to a child only throu
 - 3a. The entry was resolved by another admin since the list loaded. The system tells the admin, shows the recorded outcome, and returns to the list.
 - 4a. The parent has since changed or removed the note (`BR-parent-content-removal`). The system still shows its retained copy to the admin and says it was changed or removed by the parent.
 - 4b. No passage can be highlighted. The system shows the content without highlights and the flag category.
-- 5a. The account is already suspended. The system shows its status and does not offer "Suspend account." The admin may still unflag the content (6b) or return to the list.
+- 5a. The account is already suspended on its own. The system shows its status and does not offer "Suspend account." An account suspended only with its Main Parent can still be suspended here, and then carries both suspensions (`OI-47`). The admin may still unflag the content (6b) or return to the list.
 - 6a. The admin leaves the entry without choosing. No change; the entry stays open.
 - 6b. The admin taps "Unflag content." The system displays a confirmation asking the admin to confirm that the content does not break the rules. On confirm, the system removes the flag, records the admin, the time, and the decision, marks the entry resolved, and returns to the list. If the admin cancels, no change is made. Use case ends.
 - 8a. The admin cancels the suspension. No change; the system returns to the entry (step 4).
@@ -2529,10 +2542,10 @@ Entries carry account references, which the admin resolves to a child only throu
 
 Unflagging is the only way an admin clears a flag. An unflagged entry is not saved to the dangerous content list.
 
-**Related Use Cases:** `UC-PAR-create-kid-account` and `UC-SHLF-par-finish-book` (raise the flag and the alert that leads here); `UC-ADM-suspend-account` (the same suspension, but this use case adds the content review, classification, and dangerous content list)\
+**Related Use Cases:** `UC-PAR-create-kid-account` and `UC-SHLF-par-finish-book` (raise the flag that this list shows); `UC-ADM-suspend-account` (the same suspension, but this use case adds the content review, classification, and dangerous content list)\
 **Assumptions:** Only parent notes are screened and flagged (`UC-PAR-create-kid-account` and `UC-SHLF-par-finish-book`); children enter no free text, and a rating is one of four fixed options, so neither can be flagged. A flag stays open until an admin resolves it. Any admin may resolve an entry.\
 **Open Issues:**
-- **Exception to `BR-admin-limited-view`:** `business-rules.md` now records this use case as the rule's one exception, as the team's position (2026-10-26). The client still has to confirm it (`OI-15`). The alerts in `UC-PAR-create-kid-account` step 5.1 and `UC-SHLF-par-finish-book` step 8 carry no content; the admin reads it only here.
+- **Exception to `BR-admin-limited-view`:** `business-rules.md` now records this use case as the rule's one exception, as the team's position (2026-10-26). The client still has to confirm it (`OI-15`). A flag from `UC-PAR-create-kid-account` step 5.1 or `UC-SHLF-par-finish-book` step 8 appears in the list with no content; the admin reads it only here.
 - **Authority:** settled; the admin may suspend accounts (team decision 2026-10-26).
 - **Escalation:** what "further escalation" means, who receives a law-breaking item, and how, is not specified (`OI-18`).
 - **Dangerous content list:** retention period and whether it can be exported are not specified (`OI-27`; the team decided only the admin may view it).

@@ -602,7 +602,7 @@ What this design had to assume, and where each answer belongs.
 - **`OI-47` (team, then client).** Proposed: only the Main Parent's suspension blocks the children, and they return when the Main Parent is reinstated. Recorded under `OI-47`.
 - **7a folded into 6a (team).** Edited in `UC-ADM-reinstate-account` in this branch. `UC-ADM-suspend-parent-account` 7a has the same problem and is left to that design.
 - **Escalation (2b) under `OI-18` (client).** V1 reports nothing outside the system, so "escalation still open" only means the content's classification stands. Kept as a check on a flag that only flag-review sets. If the client drops escalation, 2b goes with it.
-- **No functional requirement covers suspension or reinstatement (`OI-76`).** `SEC-session-revocation` covers only ending sessions.
+- **No functional requirement covers suspension or reinstatement (`OI-87`).** `SEC-session-revocation` covers only ending sessions.
 - **Reason list and notice wording (team).** Both are team proposals (`UC-ADM-reinstate-account`, Open Issues); the texts are fixed provisionally in Key decisions.
 - **Asking for reinstatement (client).** Whether a parent can ask in the app, and whether the admin must speak with the parent first, is still open in the use case. Nothing is built for either.
 - **TEMPORARY: admin sign-in (`OI-61`).** These pages rely on the same rig as `UC-ADM-add-content`.

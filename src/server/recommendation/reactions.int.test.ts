@@ -38,6 +38,8 @@ const {
 } = await import("./reactions");
 const { reportBook } = await import("@/server/accounts-family/book-reports");
 const { deleteChild } = await import("@/server/accounts-family/child-deletion");
+const { decideReportedBook } =
+  await import("@/server/administration/book-decisions");
 const { insertChildIdentity } =
   await import("@/server/child-identity/child-identity");
 const { getDb, getMongoClient, withTransaction } =
@@ -622,12 +624,33 @@ describe("recordReaction (UC-REC-kid-review steps 3–7)", () => {
       expect(await count("shelfEntries")).toBe(0);
     });
 
-    // The block's own transaction removes shelf entries of the book (removeEntriesForBook,
-    // design/adm.md), and conflicts with this reaction's same-book write. That function
-    // does not exist until UC-ADM-block-content is built.
-    it.todo(
-      "reaction first: the block that commits after the reaction removes its shelf entry (needs removeEntriesForBook from UC-ADM-block-content)",
-    );
+    // The block's own transaction (decideReportedBook) removes the book's shelf entries
+    // through removeShelfEntriesForBookInTx; the reaction's lockActiveBookForWrite and
+    // blockBookInTx both write the book document, so the two serialize.
+    it("reaction first: the block that commits after the reaction removes its shelf entry and keeps the reaction", async () => {
+      const { child } = await family();
+      const bookId = await insertBook("active");
+      await released(child.childId, [bookId]);
+      expect((await react(child, bookId, "yes")).ok).toBe(true);
+      expect(await count("shelfEntries", { bookId })).toBe(1);
+
+      const admin = {
+        userId: new ObjectId().toHexString(),
+        role: "admin" as const,
+      };
+      expect(
+        await decideReportedBook(admin, bookId, {
+          kind: "block",
+          entry: "catalog",
+          reason: "content concern",
+        }),
+      ).toMatchObject({ ok: true, data: { outcome: "BLOCKED" } });
+
+      expect(await count("shelfEntries", { bookId })).toBe(0);
+      expect(await reactionsOf(child.childId)).toEqual([
+        expect.objectContaining({ bookId, reaction: "yes" }),
+      ]);
+    });
   });
 
   it("deletion race, reaction first: the deletion then removes its reaction and shelf entry, and no record of the child remains", async () => {

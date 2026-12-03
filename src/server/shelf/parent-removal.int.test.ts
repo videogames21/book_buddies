@@ -35,7 +35,30 @@ vi.mock("@/server/audit/audit-log", async (importOriginal) => {
   };
 });
 
+// Runs once, inside whichever transaction next deletes a shelf entry, right after the
+// delete. The child-wins race uses it to hold the child's removal open while the
+// parent's starts (design/shlf.md, UC-SHLF-kid-remove-book, the 1a race row).
+const afterRemoveEntry = vi.hoisted(() => ({
+  run: null as null | (() => Promise<void>),
+}));
+vi.mock("./shelf-entries", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./shelf-entries")>();
+  return {
+    ...actual,
+    removeShelfEntryInTx: async (
+      ...args: Parameters<typeof actual.removeShelfEntryInTx>
+    ) => {
+      const removed = await actual.removeShelfEntryInTx(...args);
+      const run = afterRemoveEntry.run;
+      afterRemoveEntry.run = null;
+      if (run) await run();
+      return removed;
+    },
+  };
+});
+
 const { removeBookForParent } = await import("./parent-removal");
+const { removeBookForChild } = await import("./child-removal");
 const { getShelfForParent } = await import("./parent-shelf");
 const { getShelfForChild } = await import("./child-shelf");
 const { reportBook, listExcludedBookIds } =
@@ -100,6 +123,7 @@ describe("removeBookForParent (UC-SHLF-parent-remove-book)", () => {
     await resetDatabase();
     setClock(() => AT);
     afterAudit.run = null;
+    afterRemoveEntry.run = null;
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -221,25 +245,28 @@ describe("removeBookForParent (UC-SHLF-parent-remove-book)", () => {
     }
   });
 
-  // UC-SHLF-kid-remove-book is not built, so the child's removal is a fixture that
-  // deletes the entry in its own transaction and writes nothing else, as that flow will.
-  const childRemoves = (childId: string, bookId: string) =>
-    inOwnTransaction((tx) =>
-      col("shelfEntries").deleteOne({ childId, bookId }, { session: tx }),
-    );
+  // The child's own removal (UC-SHLF-kid-remove-book). Only the child ID is used.
+  const childSession = (childId: string) => ({
+    userId: new ObjectId().toHexString(),
+    childId,
+    sessionId: new ObjectId(),
+  });
 
   it("3b, race, parent and child: the parent wins and writes one notice and one audit entry", async () => {
     const { main, childId } = await consentedFamily();
     const bookId = await bookOnShelf(childId);
-    let child: Promise<void> | undefined;
+    let child: ReturnType<typeof removeBookForChild> | undefined;
     afterAudit.run = async () => {
-      child = childRemoves(childId, bookId);
+      child = removeBookForChild(childSession(childId), { bookId });
       await pause(200);
     };
 
     const result = await removeBookForParent(main, { childId, bookId });
     expect(child).toBeDefined();
-    await child;
+    expect(await child).toMatchObject({
+      ok: false,
+      error: { code: "ALREADY_OFF_SHELF" },
+    });
 
     expect(result.ok).toBe(true);
     expect(await count("shelfEntries", { childId, bookId })).toBe(0);
@@ -250,18 +277,16 @@ describe("removeBookForParent (UC-SHLF-parent-remove-book)", () => {
   it("3b, race, parent and child: the child wins, and the parent gets ALREADY_OFF_SHELF and writes nothing", async () => {
     const { main, childId } = await consentedFamily();
     const bookId = await bookOnShelf(childId);
-    const child = getMongoClient().startSession();
-    child.startTransaction();
-    await col("shelfEntries").deleteOne(
-      { childId, bookId },
-      { session: child },
-    );
+    let pending: ReturnType<typeof removeBookForParent> | undefined;
+    afterRemoveEntry.run = async () => {
+      pending = removeBookForParent(main, { childId, bookId });
+      await pause(300);
+    };
 
-    const pending = removeBookForParent(main, { childId, bookId });
-    await pause(300);
-    await child.commitTransaction();
-    await child.endSession();
+    const child = await removeBookForChild(childSession(childId), { bookId });
 
+    expect(child).toEqual({ ok: true, data: null });
+    expect(pending).toBeDefined();
     expect(await pending).toMatchObject({
       ok: false,
       error: { code: "ALREADY_OFF_SHELF" },

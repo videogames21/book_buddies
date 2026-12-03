@@ -4,6 +4,7 @@
 **Status:** Draft extraction for the team. This is an engineering reading of the rule, not legal advice. Items marked **ASSUMPTION** or **OPEN** need the client or counsel before anyone treats them as settled.
 **Filed (2026-10-20):** the accepted requirements are in `business-rules.md` (`BR-coppa-*`), `OPEN-ISSUES.md` (`OI-20`–`OI-22`), `vision-and-scope.md` and the SRS.
 **Updated (2026-10-29):** checked against `coppa-full` (the codified text of §§ 312.2, 312.5, 312.7, 312.8 and 312.10, and the preamble passages cited below) and brought up to date with the client's 2026-10-28 answers (`docs/external/client-answers-10-28-2026.md`). Sections 4, 5 and 6 are rewritten for the current product: no groups, no child free text, no real name, a rules-based recommender, and a limited admin view. `coppa-full` is the government text and is never edited; only this summary changes.
+**Updated (2026-12-01):** §§ 3.8, 5 and 6.2 follow the changed `BR-kid-no-metrics`.
 
 ---
 
@@ -109,7 +110,7 @@ IDs follow the repo's slug style. "Rule" is the controlling provision.
 ### 3.8 Engagement and notifications (not binding, but watched)
 
 - The FTC **declined** to add a ban on using internal-operations data to "encourage or prompt use," and declined to restrict repeat-contact notifications. It also said it **may enforce under FTC Act § 5** against practices that prolong children's use in harmful ways (preamble II.B.4.c, II.D.5).
-- `COPPA-no-child-nudges`: keep the existing product stance (no streaks, counts, leaderboards, comparisons). Do not add push notifications, emails, or re-engagement prompts to children. Notifications go to the **parent**: the weekly reminder asking whether a child finished a book is sent to the parent only (`FR-NOT-weekly-reminder`). The child dashboard (`UC-SHLF-kid-dashboard`) is a screen the child opens, not a prompt, and is written to show no counts, streaks or comparisons (`OI-31`).
+- `COPPA-no-child-nudges`: keep the existing product stance (no streaks, leaderboards or comparisons; `BR-kid-no-metrics` says what a child may see of their own reading). Do not add push notifications, emails, or re-engagement prompts to children. Notifications go to the **parent**: the weekly reminder asking whether a child finished a book is sent to the parent only (`FR-NOT-weekly-reminder`). The child dashboard (`UC-SHLF-kid-dashboard`) is a screen the child opens, not a prompt, and is written to show no numbers, streaks or comparisons.
 - Using the parent's email for the weekly reminder is a use of contact information the parent gave for the account; it must be named in the notice (§ 312.4). The narrow exception in § 312.5(c)(2) is for services that collect no other child PI, so it does not apply to us.
 - If any child-directed notification is ever proposed, the contact-info exceptions are narrow: respond to a *specific child request*, no other use, no disclosure, and parent notice (§ 312.5(c)(3)–(4); § 312.4(c)(3)).
 - The persistent-identifier exception also bars using that data "to contact a specific individual … amass a profile … or any other purpose" outside the listed internal operations (§ 312.2).
@@ -151,7 +152,7 @@ IDs follow the repo's slug style. "Rule" is the controlling provision.
 | Rules-based recommender in V1, AI later (client answers Q7) | No AI vendor sees child data. ML later only on our own infrastructure, or with separate consent (`COPPA-never-integral`). |
 | Longitudinal data per child, the child dashboard and the admin's usage lookup (client answers Q4, Q10, Q14) | Allowed under consent for purposes stated in the notice (`COPPA-purpose-limit`). The derived interest profile and usage records must be in the parent's export and in every deletion (`COPPA-delete-means-gone`). |
 | Weekly reminder to the parent only; nothing pushed to the child (`FR-NOT-weekly-reminder`) | Matches `COPPA-no-child-nudges`. |
-| No streaks, counts or comparisons for the child (`BR-kid-no-metrics`) | Aligns with the FTC's stated engagement concern (§ 3.8). A client rule, not a COPPA duty. |
+| No streaks, page counts or comparisons for the child; their own books read, interests, activity, badges and progress are allowed (`BR-kid-no-metrics`) | Aligns with the FTC's stated engagement concern (§ 3.8). A client rule, not a COPPA duty. |
 | Groups, teacher role, in-app reading-level test | Removed. A reading level is now optional and entered by the parent (`BR-reading-level-parent-entered`). |
 | Email, not phone, for the parent | Email-plus is available; text-plus works but adds carrier/TCPA considerations the FTC told operators to check themselves. |
 
@@ -179,7 +180,7 @@ IDs follow the repo's slug style. "Rule" is the controlling provision.
 | `OI-18` Reporting to authorities | None in V1. Releasing a child's data to authorities is a disclosure. The exceptions in § 312.5(c)(5)–(6) cover *collecting* a child's name and contact details for safety, legal process, liability or law enforcement; they do not say stored child data may be released. Needs counsel. |
 | `OI-9` Hosting and maintenance after graduation | Drives the named security coordinator, the annual risk assessment (`COPPA-security-program`), the host's written assurances and who runs the retention purge. |
 | `OI-30` Delivery of the weekly parent reminder | A push channel needs an outside service that receives the parent's contact details, which makes it a vendor (`COPPA-vendor-assurances`). In-app delivery avoids that. |
-| `OI-31` What the child and parent dashboards may show | Not a COPPA duty, but the stored data behind them is PI (§ 2). |
+| `OI-31` What the parent dashboard may show (resolved 2026-12-01) | Not a COPPA duty, but the stored child data behind it is PI (§ 2), and a parent may review it (§ 312.6(a)(3), `COPPA-parent-review`). |
 | `OI-1` Source of book data (closed 2026-10-28) | The curated seed catalog is a one-time import and carries no child data. A later Open Library lookup must not send anything tied to a child. |
 | `OI-13` Real child testers (closed 2026-10-28) | Each tester's parent goes through the same consent flow; test data follows the same retention and deletion rules. The feedback form collects no names. |
 

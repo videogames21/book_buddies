@@ -1928,7 +1928,7 @@ Only the admin role may write catalog data (`SEC-role-authorization`). A failed 
 - 3a. The admin cancels. No change.
 - 4a. A value fails validation. The system shows the error as in `UC-ADM-add-content` 4a–4e and returns to step 3.
 - 4b. The changed title and author, or the ISBN, now match another catalog book. The system shows that book and does not save; merging duplicates is not covered.
-- 4c. The edit removes a required tag from an active book. The system warns that the book will return to draft and stop appearing in recommendations and search until the tag is supplied, and asks the admin to confirm.
+- 4c. The edit removes a required tag from an active book. The system warns that the book will return to draft and stop appearing in recommendations and search until all required tags are supplied and the admin publishes it again, and asks the admin to confirm.
 - 5a. Another admin changed the book after this form was opened. The system shows the newer values and does not overwrite them; the admin may edit again.
 - 4d. The admin chooses "Publish" on a book that lacks a required tag. The system names the missing tags, does not publish, and returns to step 3.
 - 5b. Saving fails. The book is unchanged; the system shows an error and the admin may retry.
@@ -1951,7 +1951,8 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Related Use Cases:** `UC-ADM-add-content` (the form and its rules); `UC-ADM-block-content` and `UC-ADM-unblock-content` (the other status changes); `UC-ADM-view-audit-log` (where edits are recorded)\
 **Assumptions:** A book becomes active only through "Publish" here, never automatically and never at add; a book with a missing required tag cannot be published. Editing a blocked book does not unblock it. The internal book ID never changes.\
 **Open Issues:**
-- Whether the next catalog import may overwrite an admin's edits is not specified (`KD-catalog-import-offline`).
+- `OI-89` asks whether the next catalog import may overwrite an admin's edits (`KD-catalog-import-offline`).
+- `OI-90` awaits a team decision for step 4 and 4a. The proposal permits ordinary Saves on draft and blocked books with missing tags when all base fields and supplied tags are valid. Ordinary active Saves and Publish still require all tags. The alternative requires filling every tag before saving any edit. A blocked book keeps its status in either case.
 - Renaming or deleting a custom tag across the whole catalog is not covered (`UC-ADM-add-content` Open Issues).
 
 ---

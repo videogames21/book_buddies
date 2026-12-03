@@ -4,10 +4,10 @@
 **Team:** Team 05
 **Area:** `UC-ADM`
 
-> **Realizes:** `UC-ADM-add-content`, `UC-ADM-block-content`, `FR-ADM-report-review`, `FR-ADM-catalog`, `FEAT-book-tagging`, `FEAT-admin-catalog`
+> **Realizes:** `UC-ADM-add-content`, `UC-ADM-block-content`, `UC-ADM-edit-content`, `FR-ADM-report-review`, `FR-ADM-catalog`, `FEAT-book-tagging`, `FEAT-admin-catalog`
 > **Depends on:** `DI-book-id`, `DI-book-tags`, `DI-catalog-status`, `DI-field-tables`, `SAF-child-content`, `SEC-role-authorization`, `SEC-pii-boundary`, `AS-seed-catalog-size`, `KD-catalog-import-offline`, `KD-auth-sessions`, `BR-admin-limited-view`, `BR-reading-level-proxy`, `BR-kid-no-metrics`, `BR-parent-report-book`, `UC-PAR-report-book`, Notification (architecture §5.2)
 > **See:** [use cases, ADM area](../docs/requirements/use-cases.md#uc-adm-add-content-add-a-book-to-the-seed-catalog), [specification](../docs/requirements/software-requirements-specification.md), [business rules](../docs/requirements/business-rules.md), [glossary](../docs/requirements/project-glossary.md), [architecture-of-record](architectural-design.md), [PAR design](par.md), [field values](adm-field-values.md)
-> **Designed against:** `d8beec6` for add-content and `f9b6fa2` for block-content.
+> **Designed against:** `d8beec6` for add-content, `f9b6fa2` for block-content and `097fb7c` for edit-content.
 
 ---
 
@@ -16,6 +16,8 @@
 The Administration area owns the admin's work on the catalog and the system ([containers](architectural-design.md#51-containers), [use case areas and components](architectural-design.md#52-use-case-areas-and-components)). `UC-ADM-add-content`, the first use case designed here, lets an admin add one book with its tags. The book lives in the Catalog, a cross-cutting component that owns books, tags, catalog status and custom tags (architecture §5.2), so this design also defines the Catalog's `books` collection, its indexes and its first write path. The admin supplies the book's details; the server validates them, saves the book as `draft`, and records the add in the audit log in the same transaction. A book is never active at save: it becomes active only when an admin publishes it through `UC-ADM-edit-content` (`OI-43`). The system makes no outside call and no child record is read or written, so the Child Identity Store is not involved and the admin's boundary (`BR-admin-limited-view`) is untouched. A book added here is bulk-import-compatible: the same fields, keys and checks are the ones the catalog import will use (`KD-catalog-import-offline`), and the validation and normalization code is a shared module the import can call.
 
 `UC-ADM-block-content` adds the reported-books queue and the catalog block control. Administration coordinates the decision. Catalog owns the book status, Accounts & Family owns reports and per-child exclusions, Shelf owns shelf entries, Recommendation owns list entries, and Notification delivers the false-report warning. The design builds on the Catalog contract in this file, Catalog's existing `findActiveBookIds` read, the report contract in #110, and the separate shelf, rating and finish records in [shlf.md](shlf.md).
+
+`UC-ADM-edit-content` adds the admin editor and explicit publishing on the existing Catalog book. One transaction records the revision and its audit without replacing existing book references. Incomplete draft and blocked Saves are a team proposal in `OI-90`.
 
 ## Components & classes
 
@@ -32,9 +34,14 @@ classDiagram
         <<new>>
         /admin/catalog/new
     }
+    class CatalogEditPage {
+        <<new>>
+        /admin/catalog/:bookId
+    }
     class catalogActions {
         <<new>>
         +addCatalogBook(input) ActionResult
+        +editCatalogBook(input) ActionResult
     }
     class sharedCatalog {
         <<new, src/shared/catalog, pure>>
@@ -45,6 +52,8 @@ classDiagram
     class books {
         <<new, Catalog, server-only>>
         +addBook(session, input) AddedBook
+        +readBookForAdmin(bookId) AdminBookRow
+        +editBook(session, input) CatalogEditOutcome
         +listBooksForAdmin() AdminBookRow[]
         +listCustomTags() string[]
     }
@@ -61,6 +70,10 @@ classDiagram
         db, clock, action-result
     }
     CatalogListPage --> sessions
+    CatalogListPage --> CatalogEditPage
+    CatalogEditPage --> sessions
+    CatalogEditPage --> books
+    CatalogEditPage --> catalogActions
     CatalogListPage --> books
     NewBookPage --> sessions
     NewBookPage --> books
@@ -112,6 +125,11 @@ classDiagram
 - `src/server/administration/book-decisions.ts` (new): coordinates block, discard and warning. Each write passes one MongoDB session to the owning components. Reuse `requireAdmin`, the shared result helper, `now()`, and the Catalog and Audit interfaces from the add-content design (#108 is the pending implementation). The coordinator does not query another component's collections.
 - Owners provide narrow operations: Catalog reads block metadata and conditionally blocks the book, Accounts & Family groups and closes reports, Shelf counts and deletes entries by book ID, Recommendation removes the book from stored current lists, and Notification creates the in-app warning for the report's recorded recipient. Audit appends the decision with IDs only.
 
+- `src/app/(admin)/admin/catalog/[bookId]/page.tsx` and `actions.ts` (new): load the admin-only Book view and accept the ID, revision, fields and intent. The catalog and duplicate outcomes link here. Reuse the Add Book field controls. The editor and catalog list present missing tags as unset, including a missing endpoint of an age band.
+- `src/shared/catalog/new-book-schema.ts` (extended): share field parsers and normalization rules. Add Book keeps its fail-fast wrapper. The Edit wrapper collects the names of every missing required tag while continuing all checks on supplied values and required base fields. Check order of the age range only if both endpoints are present. Catalog selects policy from the stored status and submitted intent in its transaction.
+- `src/server/catalog/books.ts` and `insert-error.ts` (extended): own the admin read, revision-checked edit, block revision update and audit transaction. After a duplicate-key abort, read the other Book's ID, title, author, year and status. Exclude the edited Book's own ID.
+- `src/server/catalog/books-collection.ts` (extended): give the active projection complete tags. The admin reader accepts optional tag fields for draft and blocked books and handles absent values explicitly.
+
 ## Sequence
 
 ### UC-ADM-add-content: add a book to the catalog
@@ -151,7 +169,7 @@ sequenceDiagram
     alt duplicate key, error 11000 (5a)
         DB-->>CAT: abort
         CAT->>DB: Read the matching book by the error's keyPattern, outside the transaction
-        CAT-->>ACT: BOOK_ALREADY_EXISTS, message names the existing book
+        CAT-->>ACT: Typed duplicate with matching Book, or BOOK_ALREADY_EXISTS without a link
     else any other failure (6a)
         DB-->>CAT: abort
         CAT-->>ACT: SAVE_FAILED
@@ -192,18 +210,50 @@ sequenceDiagram
 
 The catalog entry point joins at step 5 (1a). Cancellation calls no write. Warn and discard use their own confirmations and return to report detail and the queue respectively (3a, 4a).
 
+### UC-ADM-edit-content: Edit a catalog book
+
+```mermaid
+sequenceDiagram
+    actor Admin
+    participant Page as Catalog editor
+    participant Action as Server action
+    participant CAT as Catalog
+    participant Audit
+    Admin->>Page: 1–2 Open Edit
+    Page->>CAT: 2 Read admin-authorized fields, status and revision
+    CAT-->>Page: 2 Return stored Book view
+    Admin->>Page: 3 Edit, then Save or Publish
+    Page->>Action: 4 Submit ID, revision, fields and intent
+    Action->>CAT: 4–5 Authorize, validate and compare revision
+    CAT->>CAT: 5 Conditionally update the Book and status
+    CAT->>Audit: 5 Append edit audit in the same transaction
+    CAT-->>Action: 5 Return committed Book view
+    Action-->>Page: 6 Show updated values and status
+```
+
+```mermaid
+stateDiagram-v2
+    Draft --> Active: 5 Publish complete book
+    Active --> Draft: 4c Confirm removal of required tags
+    Draft --> Blocked: UC-ADM-block-content 7
+    Active --> Blocked: UC-ADM-block-content 7
+    Blocked --> Draft: UC-ADM-unblock-content
+```
+
 ## API contract
 
 | Endpoint or job | Caller (who may) | Request | Success | Errors, by extension |
 |---|---|---|---|---|
 | Page `/admin/catalog` (UC-ADM-add-content step 7) | A signed-in admin | None | Every book with every stored field | Not an admin: HTTP 403, "Not authorized" (1a). No session: redirect to sign-in |
 | Page `/admin/catalog/new` (UC-ADM-add-content steps 1 to 3) | A signed-in admin | None | The form, the approved tag lists, the existing custom tags | Same |
-| Server action `addCatalogBook` (UC-ADM-add-content) | A signed-in admin; the admin comes from the session | Title, author, year, ISBN (or the "no ISBN" box ticked), genres, subjects (or none), moods, format, length, age min, age max, reading challenge, reading level (or none), custom tags (or none) | `ok` with the new book's ID. The status is not in the request and is always `draft` | 1a: `NOT_SIGNED_IN`, `NOT_AN_ADMIN`. 4a: `TITLE_REQUIRED`, `AUTHOR_REQUIRED`, `YEAR_REQUIRED`, `TAG_REQUIRED` (the message names the field). 4b: `INVALID_TAG` (the message names the list). 4c: `INVALID_YEAR`, `INVALID_AGE_RANGE` (min above max only), `INVALID_READING_LEVEL`. 4e: `INVALID_CUSTOM_TAG`. 4f: `INVALID_ISBN`. 4g: `TOO_MANY_CUSTOM_TAGS`. 4h: `ISBN_CHOICE_REQUIRED`. 5a: `BOOK_ALREADY_EXISTS`, whose message names the existing book's title, author, year and status. 6a: `SAVE_FAILED`, whose `errorId` field (the shared helper's, §8.2.1) carries an error ID, nothing stored. Also `TITLE_TOO_LONG`, `AUTHOR_TOO_LONG` and `INVALID_AGE` (a negative or non-whole age), added during the build. 3a, 4d and 4i are not errors |
+| Server action `addCatalogBook` (UC-ADM-add-content) | A signed-in admin; the admin comes from the session | Title, author, year, ISBN (or the "no ISBN" box ticked), genres, subjects (or none), moods, format, length, age min, age max, reading challenge, reading level (or none), custom tags (or none) | `ok` with the new book's ID, or the typed duplicate outcome (5a). The status is not in the request and is always `draft` | 1a: `NOT_SIGNED_IN`, `NOT_AN_ADMIN`. 4a: `TITLE_REQUIRED`, `AUTHOR_REQUIRED`, `YEAR_REQUIRED`, `TAG_REQUIRED` (the message names the field). 4b: `INVALID_TAG` (the message names the list). 4c: `INVALID_YEAR`, `INVALID_AGE_RANGE` (min above max only), `INVALID_READING_LEVEL`. 4e: `INVALID_CUSTOM_TAG`. 4f: `INVALID_ISBN`. 4g: `TOO_MANY_CUSTOM_TAGS`. 4h: `ISBN_CHOICE_REQUIRED`. 5a: `BOOK_ALREADY_EXISTS` if a Catalog uniqueness collision is known but the matching summary cannot be fetched. 6a: `SAVE_FAILED`, whose `errorId` field (the shared helper's, §8.2.1) carries an error ID, nothing stored. Also `TITLE_TOO_LONG`, `AUTHOR_TOO_LONG` and `INVALID_AGE` (a negative or non-whole age), added during the build. 3a, 4d and 4i are not errors |
 | Reported books pages `/admin/reports` and `/admin/reports/[bookId]` (block-content 1–3) | Admin | Book ID for detail | Grouped queue or report detail. Detail includes the book's current status and existing block reason when blocked. | Signed out or non-admin refused (§8.1). Unknown book: not found. Empty queue: empty state (2a). Read failure: retry message. |
 | Block preview (4–5, 1a) | Admin | Book ID and entry point | Title, status, current shelf entry count and reason choices. An already blocked book returns its recorded reason and, on the reports path, offers **Close as blocked**. Read only. | Unknown book or read failure: no confirmation. A blocked catalog book shows its recorded status and reason. |
 | `blockCatalogBook` (7, 1a, 4b) | Admin | Book ID, entry point and confirmation. Decision is either **Block book** with a reason or **Close as blocked** without a reason (reports path only). | `BLOCKED` or `ALREADY_BLOCKED` with the stored status and reason. Only the reports path closes open reports. | `BOOK_NOT_FOUND`, `NO_OPEN_REPORTS` if the reports path lost its last report before a new block, `INVALID_REASON`, `CONFIRMATION_REQUIRED`, or `BLOCK_FAILED`. If the book is no longer blocked when **Close as blocked** is submitted, return `BOOK_STATUS_CHANGED` and refresh the preview. |
 | `discardBookReports` (4a) | Admin | Book ID and confirmation | Closes still-open reports as discarded and returns to the queue. An empty repeat is a no-op. | `BOOK_NOT_FOUND`, `CONFIRMATION_REQUIRED`, `REPORT_DECISION_FAILED`. |
 | `warnReportingParent` (3a) | Admin | Book ID, report ID and confirmation | Discards that open report and saves one in-app warning for its reporter. | `REPORT_NOT_OPEN` for stale or mismatched report, `REPORTER_UNAVAILABLE` if the recipient is gone, `CONFIRMATION_REQUIRED`, or `REPORT_DECISION_FAILED`. |
+| Page `/admin/catalog/[bookId]` (edit 1–2) | Admin | Book ID | Current admin Book view and revision | Existing admin access guard or 404. |
+| `editCatalogBook` (edit 3–6) | Admin; actor comes from session | Book ID, revision, editable fields, Save, Publish or Confirm return to draft, and the signed 4c confirmation for that intent | Typed outcomes in Key decisions | `INVALID_INPUT`, existing field codes, `PUBLISH_INCOMPLETE` naming all missing tags, `INVALID_INTENT`, `CONFIRMATION_REQUIRED`, `BOOK_NOT_FOUND`, `BOOK_ALREADY_EXISTS` when the duplicate summary is unavailable, `SAVE_FAILED` or `SAVE_OUTCOME_UNKNOWN`; §8.2.1 code/message shape. |
 
 Adding a book reaches no parent or child screen. A block changes what they see on the next load. After warning a parent, the admin returns to the book's report detail. If that was the last report, the detail shows no open reports and a link back to the queue.
 
@@ -211,13 +261,13 @@ Adding a book reaches no parent or child screen. A block changes what they see o
 
 **The duplicate check is the unique indexes, not a read before the insert.** Steps 5 and 6 are one insert against a unique `matchKey` and a unique ISBN-13. Rejected: "check, then insert", which lets two admins add one book at the same moment and leaves two copies (`DI-book-id`, `FR-ADM-catalog`).
 
-**A duplicate-key error is told apart from every other failure by one classifier.** `addBook` runs inside `withTransaction`, so a transient write conflict is retried by the driver and never reaches the classifier. `classifyInsertError` then maps MongoDB error 11000 to `BOOK_ALREADY_EXISTS` and everything else to `SAVE_FAILED`, with no further retry. For 11000 it reads the matching book outside the transaction: by the field in the error's `keyPattern`, and if `keyPattern` names both fields or neither, ISBN first (when the new book has one), then `matchKey`. If no book is found the result is `SAVE_FAILED`. The loser of two concurrent adds gets `BOOK_ALREADY_EXISTS`, not `SAVE_FAILED`. Rejected: treating a write conflict as a failure, which would report a duplicate as a save error.
+**A duplicate-key error is told apart from every other failure by one classifier.** `addBook` runs inside `withTransaction`, so a transient write conflict is retried by the driver and never reaches the classifier. `classifyInsertError` then maps MongoDB error 11000 to `BOOK_ALREADY_EXISTS` and everything else to `SAVE_FAILED`, with no further retry. For 11000 it reads the matching book outside the transaction: by the field in the error's `keyPattern`, and if `keyPattern` names both fields or neither, ISBN first (when the new book has one), then `matchKey`. If a known Catalog uniqueness collision cannot return its matching summary, use the display-only `BOOK_ALREADY_EXISTS` message. Reserve `SAVE_FAILED` for other failures. The loser of two concurrent adds gets `BOOK_ALREADY_EXISTS`, not `SAVE_FAILED`. Rejected: treating a write conflict as a failure, which would report a duplicate as a save error.
 
-**The existing book and the error ID travel in `message`, not in an extra field.** §8.2.1 fixes the error as `{ code, message }`. The page only displays them, never branches on them, so a sentence such as "This book is already in the catalog: <title> by <author> (<year>), status <status>" is enough, and the response stays admin-only. The error ID in `SAVE_FAILED` is likewise in the message. If `UC-ADM-edit-content` needs the existing book's ID for the "open it" link, that design adds a field then. Rejected: widening the shared error type for one caller.
+**The error message carries the error ID under §8.2.1.** Add and Edit return a found duplicate in the typed no-write `duplicate` outcome with the other Book's ID and safe summary. Show the matching Book and its `/admin/catalog/[bookId]` link, without reporting a save. If its summary is unavailable, show the duplicate message without a link.
 
 **A blocked or draft book counts as a duplicate.** The indexes cover every status. Rejected: ignoring blocked books, which would let an admin re-add a blocked book as a new one and bypass the block (`SAF-child-content`).
 
-**`seriesName` is an optional field that the catalog import fills from the seed spreadsheet's "Series name (optional)" column.** It is absent, never an empty string, when the cell is empty. The child's shelf reads it (`design/shlf.md`, `getBooksForShelf`). The add form does not offer it, because `UC-ADM-add-content`'s data table does not list it; a later `UC-ADM-edit-content` design can add it. It takes no part in `matchKey` or the ISBN check, so it cannot cause a duplicate.
+**`seriesName` is an optional field that the catalog import fills from the seed spreadsheet's "Series name (optional)" column.** It is absent, never an empty string, when the cell is empty. The child's shelf reads it (`design/shlf.md`, `getBooksForShelf`). The add form does not offer it, because `UC-ADM-add-content`'s data table does not list it; the Edit form preserves its imported value without making it editable. It takes no part in `matchKey` or the ISBN check, so it cannot cause a duplicate.
 
 
 **The ISBN is optional, stored as ISBN-13 digits only, and omitted when there is none.** `normalizeIsbn` strips hyphens and spaces, validates the check digit (an `X` counts as 10 in an ISBN-10), and converts an ISBN-10 by adding the 978 prefix and recomputing the check digit. To save without an ISBN the admin must tick "This book has no ISBN"; leaving the field empty with the box unticked, or filling it and ticking the box, is `ISBN_CHOICE_REQUIRED`. The box is a request field only, not stored; a book with no ISBN has no `isbn` field at all, never `null` or an empty string, so the partial unique index ignores it. Rejected: storing what was typed, because one book entered once as ISBN-10 and once as ISBN-13 would pass the duplicate check.
@@ -252,13 +302,21 @@ Adding a book reaches no parent or child screen. A block changes what they see o
 
 **Block or close as blocked.** A new block can start from `draft` or `active`. The server accepts the reasons `age-inappropriate`, `content concern`, `data error` and `other` (step 6, `OI-56`). On the reports path, a confirmed decision closes open reports for that book at commit. If the book is already blocked (4b), keep its stored reason, actor and time and close only those reports. The UI shows the stored status and reason from the successful `ALREADY_BLOCKED` response. The catalog path leaves reports open. Opening a preview makes no changes.
 
-**Save a block in one transaction.** Change the status and record the block on the book. Remove every Shelf entry by book ID and every occurrence in current Recommendation lists, including batches under parent review or already released, and every pending parent suggestion of the book, through Accounts & Family's `deleteSuggestionsForBookInTx(tx, bookId)` ([`par.md`](par.md), `UC-PAR-suggest-book`). Preserve ratings, finish confirmations, finish notes, historical signals and per-child exclusions. Search, recommendation reads and shelf delivery filter by current Catalog status. An open page updates on the next load (7b). A global block sends no removal notices.
+**Save a block in one transaction.** Change the status, record the block and increment its Catalog revision on the Book. Remove every Shelf entry by book ID and every occurrence in current Recommendation lists, including batches under parent review or already released, and every pending parent suggestion of the book, through Accounts & Family's `deleteSuggestionsForBookInTx(tx, bookId)` ([`par.md`](par.md), `UC-PAR-suggest-book`). Preserve ratings, finish confirmations, finish notes, historical signals and per-child exclusions. Search, recommendation reads and shelf delivery filter by current Catalog status. An open page updates on the next load (7b). A global block sends no removal notices.
 
 **Check races with the owning use cases.** Catalog's active-book read in #110 refuses a book already blocked at confirmation with `BOOK_NOT_FOUND`. If a block removes the last eligible shelf or batch row before the report can save, #110 returns `NOT_ON_SHELF_OR_BATCH`. Extension 4b handles reports already open on a blocked book, for example after a catalog block. A MongoDB snapshot read can see an earlier status. The team settled the write contract in `OI-58` on 2026-11-26 ([`Team_Decisions.md`](../docs/Team_Decisions.md)). The contract is a conditional write on the Catalog book while its status is active, in the same transaction as each shelf or current-list insertion, including a parent suggestion's insert or update (`createSuggestion`, [`par.md`](par.md)). It conflicts with the block's status write. The callers are parent suggestions, the rules quiz's batch write and `UC-REC-kid-review`'s shelf add, and the write cost is accepted at MVP scale. `lockActiveBookForWrite` in [`books.ts`](../src/server/catalog/books.ts) is the write. See [MongoDB's transaction considerations](https://www.mongodb.com/docs/manual/core/transactions-production-consideration/#in-progress-transactions-and-stale-reads). The edit-content design should account for a block racing an edit or publish.
 
 **Send one warning for an open report.** Use the recipient stored on the report. Update that report from open to discarded, save the warning and append its audit entry in one transaction. Proposed text: “False reports are not allowed and may lead to your account being suspended.” The parent sees it in the authenticated in-app Notification view (architecture §5.2). That view is a dependency for 3a. The warning goes to the recorded reporter only while `OI-56` is open. If the account is unavailable, return `REPORTER_UNAVAILABLE` and leave the report open. The admin can still discard the book's reports or close them by blocking. Suspension is its own use case.
 
 **Audit confirmed decisions.** Use `catalog.book_blocked` and `report.discarded` with the book ID as `recordId`, and `report.parent_warned` with the report ID as `recordId`. Each record includes the admin's `actorId`, `actorRole` and UTC `occurredAt`, following #108's proposed audit shape. When 4b closes at least one open report, append `report.closed_as_blocked` with the book ID in the same transaction as the report update (§8.2.9). If there are no open reports, the repeat writes no audit entry. Keep comments out of audits, warnings and logs. Apply these event entries to the shared validator once #107 and #108 settle its shape. If commit cannot be confirmed, ask the admin to refresh before retrying and reload the current state.
+
+### Catalog editing decisions
+
+- **Use shared validation by intent.** Each path requires the base fields and validates every supplied tag. OI-90 proposes that ordinary draft and blocked Saves may keep tags incomplete. Ordinary active Saves and Publish require all tags. Active Save with missing tags returns the 4c warning after all other fields pass. Return the warning with a server-signed confirmation bound to the admin, Book, revision and digest of the canonical validated values using the existing server secret with a distinct Catalog context. Changing a field drops the confirmation. Confirm revalidates all submitted values, checks that the confirmation matches, and only demotes the same active revision with missing tags. The committed revision invalidates replay. The fail-fast Add wrapper cannot name every missing Publish tag or keep validating after the first one.
+- **Use typed save and no-write outcomes.** Return `{kind: "saved", book}` only after commit. Return `{kind: "duplicate", existing}` (4b), `{kind: "confirm-draft", missingTags, confirmation}` (4c), or `{kind: "stale", current}` (5a) under `ok: true`; this keeps the §8.2.1 failure shape fixed. Show current fields and attempted values separately after a stale edit. Require explicit review before resubmitting against a newer revision.
+- **Use a separate Catalog revision.** Compare and conditionally update by Book ID and revision in one MongoDB transaction (§8.2.8). A missing revision reads as zero and zero matches either a missing field or explicit zero. Edit and status transitions increment this revision. Using `writeVersion` would make ordinary child actions stale the form. Status changes still write the same Catalog document as active-only locks and conflict as required by OI-58. The existing block and future unblock operations increment the Catalog revision in their own transaction.
+- **Preserve references and imported fields.** Set edited fields and unset cleared fields (including ISBN, which frees its partial unique key). Preserve ID, creation time, block metadata and fields outside the editor such as `seriesName`. Shelf and batch records remain on demotion. Existing active-only readers hide the draft and can show still-current records again after Publish without recomputing batches.
+- **Keep unique indexes and audit in the write transaction.** The unique ISBN and normalized title/author indexes settle duplicates, including concurrent add. Look up the other ID after a known collision abort. Append `catalog.book_edited` with the authenticated actor and Book ID. Read `lastEditedAt` and the audit append's `occurredAt` from the clock at their respective writes in one transaction. A confirmed failure aborts both. An uncertain commit returns `SAVE_OUTCOME_UNKNOWN` and asks the admin to reload and check. An old revision cannot repeat an applied edit or audit. Import updates wait on OI-89.
 
 ## Data model
 
@@ -273,28 +331,31 @@ erDiagram
         string matchKey "normalized title and author, unique"
         int year
         string isbn "ISBN-13, absent when none, unique where set"
-        list genres "one or more"
+        list genres "nonempty if present; required when active"
         list subjects "optional"
-        list moods "one or more"
-        string format
-        string length
-        int ageMin
-        int ageMax
-        string readingChallenge
+        list moods "nonempty if present; required when active"
+        string format "required when active"
+        string length "required when active"
+        int ageMin "required when active"
+        int ageMax "required when active"
+        string readingChallenge "required when active"
         string readingLevel "optional"
         string seriesName "optional, absent when the book is in no series"
         list customTags "lowercased, optional"
         string status "draft, active or blocked; draft on add"
         date createdAt "UTC, from the clock module"
+        int catalogRevision "nonnegative; absent means zero"
+        objectId lastEditedBy "admin ID, present with lastEditedAt"
+        date lastEditedAt "UTC, present with lastEditedBy"
     }
 ```
 
-- Indexes, created by `ensure-indexes.ts`: unique on `matchKey`; unique on `isbn`, partial with the filter `{ isbn: { $type: "string" } }`. The `$jsonSchema` validator (§8.2.5) is the backstop and is set by `ensure-indexes.ts` (`createCollection` with the validator if the collection is missing, otherwise `collMod`, so the setup stays idempotent), with `validationLevel: "strict"` and `validationAction: "error"`. It requires `_id`, `title`, `author`, `matchKey`, `year`, `genres`, `moods`, `format`, `length`, `ageMin`, `ageMax`, `readingChallenge`, `status` and `createdAt`; checks their types; requires at least one entry in `genres` and `moods`; limits `status` to `draft`, `active` and `blocked`; and, when `isbn` is present, requires 13 digits; and when `seriesName` is present, requires a non-empty string. It does not list the approved tag values, which live only in `tags.ts`, so adding a value never needs a `collMod`, and it leaves other fields allowed so later designs can add some. No index on `status` yet, since the seed is small (`AS-seed-catalog-size`).
+- `ensure-indexes.ts` retains the unique match-key and partial ISBN indexes. The strict validator requires ID, title, author, match key, year, status and creation time. Active books also require genres, moods, format, length, both ages and reading challenge. Draft and blocked records can omit those tags, including a blocked record still missing tags from its draft state. Enforce the types of every present field and nonempty present genres or moods. `catalogRevision` is an optional nonnegative BSON integer. `lastEditedBy` (BSON ObjectId) and `lastEditedAt` (BSON date) both exist after edit or are both absent. Existing books need no backfill.
 - No child data, no name and no age of any child: a book's `ageMin` and `ageMax` describe the book (the glossary's Age Band), not a child (`KD-pii-segregation`).
 - `status` takes the three values of `DI-catalog-status`. Add writes only `draft`.
 - Audit: one entry per add in the existing append-only collection, IDs only (§8.2.9).
 
-**Block-content data.** Catalog writes `blockReason`, `blockedBy` (the opaque admin ID) and `blockedAt` (UTC) on the book with the change to `blocked`. Existing draft and active books need no backfill. Field cleanup and history on reversal belong to `UC-ADM-unblock-content`.
+**Block-content data.** Catalog writes `blockReason`, `blockedBy` (the opaque admin ID) and `blockedAt` (UTC) on the book with the change to `blocked` and increments its Catalog revision. Existing draft and active books need no backfill. Field cleanup and history on reversal belong to `UC-ADM-unblock-content`.
 
 Accounts & Family owns `bookReports` and its indexes in #110. The queue reads open reports by `{ status, reportedAt }`; detail and decision writes use `{ bookId, status }`. An admin detail read projects report ID, book ID, reason, time and available opaque account references. Comment text joins that projection after `OI-57` is resolved. Shelf owns entries by child and book, with a book ID index for global counts and deletes. Recommendation owns removal from its current lists. Notification stores the warning for the recorded recipient.
 
@@ -342,7 +403,7 @@ Add-content does not use Notification, the Child Identity Store, Accounts & Fami
 | UC-ADM-add-content 5a, both keys | integration | A book whose ISBN matches one book and whose title and author match another is reported against the one the error's `keyPattern` names; with both named, the ISBN's book |
 | UC-ADM-add-content 5a, concurrent | integration | Two simultaneous adds of one book leave exactly one book and one audit entry, and the loser gets `BOOK_ALREADY_EXISTS`, not `SAVE_FAILED` |
 | Schema validator | integration | A direct insert missing a required field, with a status outside the three values, with an empty `genres`, or with a 12-digit `isbn` is rejected by MongoDB; a book with no `isbn` field is accepted; a tag value not in `tags.ts` is not checked by the validator |
-| UC-ADM-add-content 6a, classifier | unit | `classifyInsertError` maps code 11000 to a duplicate and every other error, including a non-duplicate write error, to `SAVE_FAILED`; a duplicate whose lookup finds nothing is `SAVE_FAILED` |
+| UC-ADM-add-content 6a, classifier | unit | `classifyInsertError` maps code 11000 to a duplicate and every other error, including a non-duplicate write error, to `SAVE_FAILED`; a known Catalog duplicate whose lookup finds nothing is `BOOK_ALREADY_EXISTS` without a link |
 | UC-ADM-add-content 6a, book | integration | When `insertOne`, wrapped by the `booksCollection` test seam, throws a non-duplicate error the result is `SAVE_FAILED` with an error ID in the message and no book and no audit entry remain |
 | UC-ADM-add-content 6a, audit | integration | When the audit append fails (the test mocks `appendAudit` to throw), no book remains and the result is `SAVE_FAILED` |
 | UC-ADM-add-content POST-3 | integration | The audit entry holds the admin's user ID and role, the action, the book ID and the time, and no title, author or tag |
@@ -385,53 +446,24 @@ Add-content does not use Notification, the Child Identity Store, Accounts & Fami
 | Writer races and later unblock (`OI-58`, team decision 2026-11-26) | Integration | Race block with a shelf insert and recommendation-list write. No shelf or list entry from before or during the block reappears after unblock and publish. Only future picks can add the book again. Existing exclusions, closed reports and deleted shelf entries stay as they were. |
 | Authorization and privacy | Integration | Reject signed-out, child and parent callers for every read and action. Check that the admin projection contains opaque references and that comment text is withheld while OI-57 is open. Verify URLs, audit records and errors carry no report comments or names. |
 
-## UC-ADM-edit-content: Edit a catalog book
-
-**Source:** #84, `UC-ADM-edit-content`, `FR-ADM-catalog`, `DI-catalog-status`, `SEC-role-authorization`, `SAF-child-content` and `OI-43`. Designed against `097fb7c`, where add-content and block-content are built.
-
-### Components and API
-
-| Entry point | Caller and input | Success | Failure |
-|---|---|---|---|
-| Catalog list and `/admin/catalog/[bookId]` (steps 1–2) | An admin. The route takes a catalog book ID. | The catalog row links to the prefilled editor. The editor receives the current fields, status and revision. The form reuses the controls and tag lists from Add Book. | The existing admin page guard handles an absent session or another role. An unknown book is a 404. |
-| `editCatalogBook` (steps 3–6) | A separately authenticated admin. Submit book ID, the revision from the form, editable values and one of **Save**, **Publish** or **Confirm return to draft**. | Current book and status after one save. The page displays the status and a link back to the catalog. | Field errors (4a, 4d), duplicate (4b), demotion confirmation (4c), stale form with newer values (5a), or safe retry/refresh message (5b). |
-
-Place the editor and its server action alongside `catalog/new/`. Keep database reads and changes in Catalog under `src/server/catalog/`. Build edit validation from `src/shared/catalog/new-book-schema.ts` so Add and Edit share normalization, approved-value checks and uniqueness keys. Add, ordinary Save and Publish keep the required fields; only confirmed active-to-draft below may omit required tags. The edit form retains values across correctable errors and shows the new record separately on a stale result. Cancelling sends no mutation. Ignore submitted admin IDs, status, timestamps and block metadata. Status and the deciding admin come from the stored book, action intent and session.
-
-### Save and publish decisions
-
-Apply the full Add Book step 4 validation to every ordinary **Save** and to **Publish**, including required fields and required tags. Save reports the usual field error; Publish names the missing required tags and does not publish (4d). Publish applies only to a current draft. The sole exception to required-tag presence is an active book whose edit removes a required tag: **Save** first returns the 4c warning without writing, and only **Confirm return to draft** may persist that incomplete tag set as `draft`. Title, author, year and the ISBN choice remain required, and every supplied value still passes Add's validation. Use `OI-62` for missing seed facts rather than inventing values.
-
-| Stored status | Save | Publish | Confirm return to draft |
-|---|---|---|---|
-| `draft` | Save as `draft` only with complete, valid fields. | Save as `active` only when complete (4d). | Refuse the intent. |
-| `active` | Save complete values as `active`. Missing required tags return the confirmation without writing (4c). | Refuse the intent. | Save as `draft` only after 4c confirmation when required tags are missing; other required fields stay required. |
-| `blocked` | Save as `blocked` only with complete, valid fields and preserve block metadata. | Refuse the intent. | Refuse the intent. |
-
-Use the book ID and a `catalogRevision` compare-and-set in one MongoDB transaction (§8.2.8). An absent revision means zero, including previously imported records. First read the book on the transaction, compare the submitted revision, and derive the target status from that read. Update only editable fields and unset allowed empty optional values; unset required tag fields only for the confirmed active-to-draft write. Increment `catalogRevision` and set `lastEditedBy` from the admin session and `lastEditedAt` from `now()`. Block increments the same revision when it changes status. The future unblock design (#86) uses it too. `lockActiveBookForWrite` keeps its own counter so an unrelated child action cannot make an admin form stale. Both touch the same document, which serializes an active-to-draft edit with concurrent writes that depend on the book being active (`OI-58`). An edit leaves existing shelf entries, ratings, exclusions and batch IDs in place. Active-only reads omit the draft until a successful publish. They resume using the same book ID when it is active again.
-
-### Storage, audit and failure handling
-
-Use existing unique indexes for normalized title/author and ISBN. Reuse the duplicate-key classifier after an abort, excluding the current book ID when looking up the conflicting book. The fixed book ID and creation time survive edits. Require complete tags for stored `active` books. Allow stored `draft` and `blocked` books to have missing tags so `UC-ADM-block-content` can block a draft produced by a confirmed demotion without supplying tags. Block and the future unblock transition preserve the book's existing tags. Ordinary Save and Publish still enforce completeness in server policy. Store omitted optional fields as absent, and remove required tag fields only on a confirmed demotion. Admin reads must render incomplete drafts and blocked books. No new collection or dependency is needed.
-
-Append `catalog.book_edited` in the same transaction, using the Admin catalog event shape in `src/server/audit/audit-log.ts`. The audit records the actor ID and role, the book ID and the time (§8.2.9). A known abort rolls back both the update and audit. For an unknown commit result after the driver's retries, refresh the record and tell the admin to verify the saved values before retrying. The old revision cannot produce a second edit after a successful commit. An offline import stays outside this change. The team still needs to decide whether a future import may overwrite an edited record (`KD-catalog-import-offline`).
-
-### Acceptance cases
+### Edit-content acceptance cases
 
 | Use case step | Level | Asserts |
 |---|---|---|
-| 1–3, 6 and 3a | End-to-end | An admin opens a draft from the catalog list, cancels once, then edits and publishes it. The catalog displays the updated status. Protected page and raw action reject parent and child sessions. |
-| 4a–4d, POST-2 | Unit and integration | Complete valid submissions follow the status table. Ordinary draft and blocked Saves reject every missing required field or tag and write nothing. On an active book, blank required tags alone yield confirmation without writing; other missing required fields reject, and only the confirmed return persists incomplete tags as `draft`. Invalid supplied values reject on every intent, and an incomplete draft stays draft on a forged Publish. Valid edits never unblock a blocked book. |
-| 4b | Integration | Unchanged identifiers on the current book save. Duplicate ISBN and normalized title/author on another book, including a concurrent edit or add, produce the duplicate error and write no audit. |
-| 5–6, POST-1 and POST-4 | Integration | For each successful Save, Publish and confirmed return to draft, assert exactly one `catalog.book_edited` with the authenticated admin's ID and `admin` role, the book ID and the fixed clock's time. The book has that admin in `lastEditedBy` and the fixed clock's time in `lastEditedAt`, its revision increments once, and `_id` and `createdAt` are unchanged. |
-| 5a | Integration | Two edits from the same revision produce one save and a stale response. A block during editing also produces a stale response with current values. A child's book lock alone does not stale the editor. Existing records with no revision can be edited. |
-| 4c and `UC-ADM-block-content` step 7 | Integration | Confirm demotion after removing a required tag, then block that incomplete draft using the existing block flow. The block and its audit entry commit together, the missing tag stays absent, and the admin can open the blocked book in the editor. An ordinary Save with the tag still missing fails validation. |
-| 5b, applied but unconfirmed | Integration | Use the transaction test seam to let the real transaction commit, then surface a final `UnknownTransactionCommitResult` after the driver's retry handling. The result tells the admin to refresh and verify; the refreshed record shows the edited values and correct edit metadata with one revision increment. Repeating the old-revision request returns a stale response with current values, leaves the revision and edit metadata unchanged, and still leaves exactly one `catalog.book_edited`, proving no duplicate edit or audit. |
-| 5b, POST-3, POST-4 | Integration | A forced audit failure leaves the old fields and status intact. An active-to-draft edit racing an active-only write has one serial outcome. Shelf entries, ratings and exclusions survive the edit. The next active-only read hides a demoted book, and publishing exposes it again subject to existing exclusions. |
+| 1–3, 6 and 3a | End-to-end | Admin opens a draft, cancels without a write, then edits and publishes. The resulting values and status are visible. Unauthorized page and action callers are refused. |
+| 4a and POST-2 | Unit and integration | Missing base fields and invalid supplied tags are refused. Incomplete drafts and blocked books may Save under the OI-90 proposal if accepted. Active books remain complete unless explicitly demoted. |
+| 4b and Add Book 5a | Integration and browser | Unchanged identifiers on the same Book do not collide. Another Book's ISBN or match key returns its linked duplicate view with no save or audit. Known duplicate with no readable summary returns a message without a link. |
+| 4c | Integration and browser | Missing tags prompt a no-write warning for active Save. A later invalid field still refuses. Only the matching validated values and revision can confirm demotion. Changed or unconfirmed values are refused. |
+| 4d | Unit and integration | Incomplete Publish lists all missing tags and leaves the record and audit unchanged. |
+| 5–6, POST-1, POST-3 and POST-4 | Integration | A committed action produces one Catalog revision and one audit. The edit and audit use their respective clock reads and the same admin ID. ID, creation time, imported fields and child references survive. Clearing ISBN frees the unique key. Demoted works disappear from active-only views and eligible surviving entries can reappear after Publish. |
+| 5a | Integration | A competing Save or block stales the form and returns current values. An ordinary child book lock does not. A legacy book with no revision can Save. |
+| Block an incomplete draft | Integration | Blocking a demoted incomplete book preserves its missing tags, increments revision, and commits its audit. Admin reads display absent tags without undefined values. |
+| 5b | Integration | A forced audit failure rolls back the edit. A demotion racing an active-only write has one serial outcome. |
+| 5, unconfirmed commit | Integration | Commit before surfacing the driver's final unknown result. Reload shows current values. Reusing the old revision cannot duplicate the edit or audit. |
 
 ## Changes to the architecture-of-record
 
-The block design adds no architecture rule. Its Shelf, Recommendation and Notification contracts are linked from their owning designs below.
+The block and edit designs add no architecture rule. Its Shelf, Recommendation and Notification contracts are linked from their owning designs below.
 
 - Revision history: a v0.12 row records that `design/adm.md` has had its pass for `UC-ADM-add-content`: the Catalog's `books` collection, its indexes and add path, and `requireAdmin()`. It assumes the v0.11 row from the REC design is already merged; if this is merged first, renumber it v0.11. It cites `OI-42` and `OI-43`.
 - §8.2.4: allows pure modules under `src/shared/<component>/` that the browser, the server and the import script share, with no `server-only`, database, clock or session import. Done in this change.
@@ -449,10 +481,12 @@ What this design had to assume, and where each answer belongs.
 - **Build order of shared files (team).** `lib/`, the audit function, `sessions.ts` and `ensure-indexes.ts` are shared with PAR and REC. Whoever builds first creates them; the others extend them.
 - **The `mongodb` dependency (person).** The design decides on the native driver (Key decisions); a person confirms the package and its version before `/implement` adds it, and that the version supports `timeoutMS` on `withTransaction` (otherwise the fallback in the Components section applies).
 - **The `forbidden()` page (team).** Next.js `forbidden()` may need a version or setting the project lacks; if so, `/implement` asks before choosing another way to return 403.
-- **The "open it" link (5a).** Omitted until `UC-ADM-edit-content` is designed and owns `/admin/catalog/[bookId]`. That design may then add the existing book's ID to the error.
+- **Offline catalog import (`OI-89`).** Decide how upserts handle admin-edited fields before building import updates.
 - **Year, ISBN and the importer.** The catalog import must call the same `src/shared/catalog/` functions and use the same unique keys, or an import and an admin add could create two copies of one book. That is the import design's to keep.
 - **Accepted risk: two unique keys can disagree.** One book's ISBN may match one existing book and its title and author another. Only the first is reported (the ISBN's, when both are named); the admin may need a second attempt to see the other. Accepted, because it needs a duplicate in the catalog already.
 - **Accepted risk: punctuation folding merges some real titles.** "Spider-Man" and "Spiderman" match. Accepted, because a false duplicate is caught by the admin and a missed one puts two copies in front of a child.
+
+- **Incomplete draft and blocked Saves (`OI-90`).** The team must decide whether an editor may save valid changes while leaving required tags unset. The proposed case is recorded in the use case's Open Issues.
 
 ### Block-content questions
 
@@ -473,4 +507,4 @@ _Delegate: drafting diagrams from the use case, listing the existing files a cla
 
 ## The questions test (before you open the pull request)
 
-Start a fresh agent session in plan mode with only the use case, the business rules it cites, architecture section 8 and this document, and ask: _List every point you would still have to guess to implement `UC-ADM-add-content`. For each, say what you would guess and whether a wrong guess could violate a requirement. Do not write code._ For each item, fix this document or keep the guess with one line saying why a wrong guess breaks no requirement. Paste the list under How it was verified in the pull request, inside a collapsed `<details><summary>Questions test</summary> … </details>` block.
+Start a fresh agent session in plan mode with only the use case, the business rules it cites, architecture section 8 and this document, and ask: _List every point you would still have to guess to implement the use case under review. For each, say what you would guess and whether a wrong guess could violate a requirement. Do not write code._ For each item, fix this document or keep the guess with one line saying why a wrong guess breaks no requirement. Paste the list under How it was verified in the pull request, inside a collapsed `<details><summary>Questions test</summary> … </details>` block.

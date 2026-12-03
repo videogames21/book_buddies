@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.34
+**Version:** 0.35
 
 ---
 
@@ -53,6 +53,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
 | _[2026-12-02]_ | 0.31    | `OI-47` resolved (team decision 2026-12-02): in `UC-ADM-suspend-parent-account`, suspending the Main Parent also suspends the family's child accounts and its Sub Parent, and suspending a Sub Parent suspends only that Sub Parent, so the Secondary Actors, Description, POST-3, POST-4, steps 4 and 6, extension 4a, the Assumptions and the Open Issues change; an account can carry both its own suspension and the one with its Main Parent and is active only when both are lifted, so in `UC-ADM-reinstate-account` reinstating the Main Parent reinstates the accounts suspended with it unless they also carry their own, and no account in the family can be reinstated while the Main Parent is suspended (Description, step 6, new POST-5, new extension 2c); `UC-ADM-suspend-account` PRE-2 and 2a, `UC-ADM-suspend-parent-account` PRE-2 and 2a, and `UC-ADM-flag-review` 5a let an account suspended only with its Main Parent also be suspended on its own. | _Cabdifataax Maxamuud_, _Claude_ |
 | _[2026-12-01]_ | 0.34 | `UC-ADM-reinstate-account`, from its design (`design/adm.md`): step 7 notifies the family's parents, as POST-3 says; 7a is folded into 6a, because the reinstatement and its notices are saved together. Numbered v0.34 on merging `main`, which holds up to v0.31; open #178, #183 and #190 claim v0.32 and v0.33. | _Claude_ |
+| _[2026-12-02]_ | 0.35 | `UC-ADM-suspend-parent-account`, from its design (`design/adm.md`): the suspension, the ended sessions and the notices are one save, so 6a (ending the sessions fails and is retried) and 7a (a notice fails and is retried) are folded into 6b, renumbered 6a, and step 7 says the notices are saved with step 6. The project has no retry mechanism, and architecture §8.2.8 already pairs a suspension with its session deletion. Numbered v0.35 on `main` at v0.31, because open #183 and #190 claim v0.32, #178 v0.33 and #188 v0.34. | _Tam Nguyen_, _Claude_ |
 
 ---
 
@@ -2185,7 +2186,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 4. The system asks the admin to choose a reason and confirm, and states which accounts will be suspended: for a Main Parent, the family's child accounts and Sub Parent too; for a Sub Parent, only that account.
 5. The admin chooses a reason and confirms.
 6. The system sets the parent account, and for a Main Parent the family's other accounts (POST-3), to suspended and ends their sessions, in one save, and records the suspension.
-7. The system creates the in-app notices.
+7. The system creates the in-app notices, in the same save as step 6.
 8. The system shows the account as suspended to the admin. Use case ends.
 
 **Extensions:**
@@ -2195,9 +2196,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - 4a. The parent is the Main Parent. The system warns the admin that every child account in the family, and the Sub Parent if there is one, will be suspended too and no one in the family will be able to sign in until the Main Parent is reinstated; the admin must confirm again (team proposal).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
-- 6a. Ending the sessions fails. The suspension is kept, because blocking new sign-ins is the control that matters; the system retries ending the sessions.
-- 6b. Saving fails. The account stays active; the system shows an error and the admin may retry.
-- 7a. A notice cannot be saved. The suspension stands, and the system retries the notice.
+- 6a. Saving fails, whether saving the suspension, ending a session or saving a notice. Every account stays active, no session is ended and no notice is created; the system shows an error and the admin may retry.
 
 **Priority:** Low — the punishment for repeated false reports; reports are rare.\
 **Frequency of Use:** Rare.\

@@ -4,10 +4,10 @@
 **Team:** Team 05
 **Area:** `UC-ADM`
 
-> **Realizes:** `UC-ADM-add-content`, `UC-ADM-block-content`, `UC-ADM-reinstate-account`, `FR-ADM-report-review`, `FR-ADM-catalog`, `FEAT-book-tagging`, `FEAT-admin-catalog`, `FEAT-flag-review`
-> **Depends on:** `DI-book-id`, `DI-book-tags`, `DI-catalog-status`, `DI-field-tables`, `SAF-child-content`, `SEC-role-authorization`, `SEC-pii-boundary`, `AS-seed-catalog-size`, `KD-catalog-import-offline`, `KD-auth-sessions`, `BR-admin-limited-view`, `BR-reading-level-proxy`, `BR-kid-no-metrics`, `BR-parent-report-book`, `UC-PAR-report-book`, Notification (architecture §5.2), `SEC-session-revocation`, `DI-child-credentials`, `UC-ADM-suspend-account`, `UC-ADM-suspend-parent-account`, `UC-ADM-flag-review`, `UC-PAR-revoke-consent`, `OI-47`
+> **Realizes:** `UC-ADM-add-content`, `UC-ADM-block-content`, `UC-ADM-reinstate-account`, `UC-ADM-suspend-parent-account`, `FR-ADM-report-review`, `FR-ADM-catalog`, `FEAT-book-tagging`, `FEAT-admin-catalog`, `FEAT-flag-review`
+> **Depends on:** `DI-book-id`, `DI-book-tags`, `DI-catalog-status`, `DI-field-tables`, `SAF-child-content`, `SEC-role-authorization`, `SEC-pii-boundary`, `AS-seed-catalog-size`, `KD-catalog-import-offline`, `KD-auth-sessions`, `BR-admin-limited-view`, `BR-reading-level-proxy`, `BR-kid-no-metrics`, `BR-parent-report-book`, `UC-PAR-report-book`, Notification (architecture §5.2), `SEC-session-revocation`, `DI-child-credentials`, `UC-ADM-suspend-account`, `UC-ADM-suspend-parent-account`, `UC-ADM-flag-review`, `UC-PAR-revoke-consent`, `OI-47`, `BR-parent-account-structure`, `UC-PAR-create-kid-account`, `UC-PAR-create-sub-parent-account`
 > **See:** [use cases, ADM area](../docs/requirements/use-cases.md#uc-adm-add-content-add-a-book-to-the-seed-catalog), [specification](../docs/requirements/software-requirements-specification.md), [business rules](../docs/requirements/business-rules.md), [glossary](../docs/requirements/project-glossary.md), [architecture-of-record](architectural-design.md), [PAR design](par.md), [field values](adm-field-values.md)
-> **Designed against:** `d8beec6` for add-content and `f9b6fa2` for block-content and `8b885bf` for reinstate-account.
+> **Designed against:** `d8beec6` for add-content and `f9b6fa2` for block-content and `8b885bf` for reinstate-account, and `097fb7c` (through #188's head `b63ff9c`, unmerged) for suspend-parent-account.
 
 ---
 
@@ -18,6 +18,8 @@ The Administration area owns the admin's work on the catalog and the system ([co
 `UC-ADM-block-content` adds the reported-books queue and the catalog block control. Administration coordinates the decision. Catalog owns the book status, Accounts & Family owns reports and per-child exclusions, Shelf owns shelf entries, Recommendation owns list entries, and Notification delivers the false-report warning. The design builds on the Catalog contract in this file, Catalog's existing `findActiveBookIds` read, the report contract in #110, and the separate shelf, rating and finish records in [shlf.md](shlf.md).
 
 `UC-ADM-reinstate-account` ends the suspension of a child or parent account. Nothing can suspend an account yet: `UC-ADM-suspend-account`, `UC-ADM-suspend-parent-account` and `UC-ADM-flag-review` are not designed, and the data model has no suspended state ([shlf.md](shlf.md), Open questions). Reinstatement cannot be designed without one, so this pass also defines the **suspension record** those three designs write and this one closes: Administration's `accountSuspensions` collection, and `isSuspended`, the one read the sign-in checks will call. It designs no suspend action, no session deletion and no change to sign-in; those stay with the suspend designs, which extend this contract rather than replace it. It also designs the admin's account lookup (step 1), which both suspend use cases reuse. A child account is shown to the admin by its internal child ID only (`BR-admin-limited-view`), and reinstatement reads nothing from the Child Identity Store.
+
+`UC-ADM-suspend-parent-account` suspends a Main or Sub Parent. It writes into the reinstate design's `accountSuspensions` and calls its `isSuspended` and account lookup; it defines no second record or lookup, and the changes it needs from that design are listed under Suspend-parent-account questions. One transaction writes an **own** suspension for the parent and, for a Main Parent, takes the family's consent lock and writes a **with-main-parent** suspension for each child account and the Sub Parent (`OI-47`, POST-3), ends every affected session, saves the parents' notices and appends the audit entry. Access is decided only by `isSuspended`, which is derived: the account's own open suspension, or, for a child or Sub Parent, the Main Parent's. The with-main-parent documents are the record of who was suspended with whom. The admin sees a child-account count, never a child ID, nickname, age or grade (`BR-admin-limited-view`).
 
 ## Components & classes
 
@@ -168,6 +170,67 @@ classDiagram
 - `src/server/identity-access/parent-accounts.ts` (extended): `findParentsForAdmin(query)`, which projects only the user ID, name, email, username, parent role and family ID, and `listParentIdsForFamily(familyId)`. `src/server/accounts-family/child-accounts.ts` (extended): `listChildIdsForFamily(familyId)`, which returns internal child IDs only, beside the existing `getFamilyIdForChild`. `src/server/audit/audit-log.ts` (extended): the `account.reinstated` event and its validator branch.
 - Not changed here: `childMaySignIn`, the parent sign-in, `requireParent` and `requireChild`. The suspend designs make them call `isSuspended`. Reinstatement needs nothing from them, since closing the suspension makes `isSuspended` false at the next sign-in, and it creates no session.
 
+**Suspend-parent-account components.** The reinstate components above are reused; only what this use case adds is shown.
+
+```mermaid
+classDiagram
+    direction LR
+    class accountActions {
+        <<extended>>
+        +suspendParentAccount(input) ActionResult
+    }
+    class accountSuspensions {
+        <<extended, Administration, server-only>>
+        +suspendParentAccount(session, input) Suspended
+        +getAccountStatusForAdmin(kind, accountId) AccountStatus
+        +isSuspended(kind, accountId) boolean
+    }
+    class families {
+        <<reused, Accounts and Family>>
+        +lockConsentForWrite(tx, familyId) boolean
+    }
+    class childAccounts {
+        <<extended, Accounts and Family>>
+        +createChild() FAMILY_SUSPENDED
+        +childMaySignIn(childId) boolean
+        +lockChildForWrite(tx, childId) boolean
+    }
+    class signIn {
+        <<extended, Identity and Access>>
+        +signInMainParent() ACCOUNT_SUSPENDED
+        +signInChildAccount()
+    }
+    class sessionsAndCredentials {
+        <<extended, Identity and Access>>
+        +deleteSessionsOfUser(userId, tx)
+        +endChildSessions(childId, tx)
+    }
+    class parentNotices {
+        <<extended, Notification>>
+        +createParentNoticeInTx(tx, recipientId, notice)
+        +latestSuspensionNotice(recipientId)
+        +listFalseReportWarningDates(parentId)
+    }
+    accountActions --> accountSuspensions
+    accountSuspensions --> families
+    accountSuspensions --> childAccounts
+    accountSuspensions --> sessionsAndCredentials
+    accountSuspensions --> parentNotices
+    accountSuspensions --> auditLog
+    signIn --> accountSuspensions
+    childAccounts --> accountSuspensions
+```
+
+- `src/server/administration/account-suspensions.ts` (extended): `suspendParentAccount(session, input)` runs steps 6 and 7 in one `withTransaction`, then the after-commit session sweep (Key decisions). For a parent, `getAccountStatusForAdmin` also returns Main or Sub, the family's child-account count, the false-report warning dates, and which suspensions are open (own, with the Main Parent, or both). `isSuspended(kind, accountId)` is true for an open own suspension, or, for a child or a Sub Parent, while the family's Main Parent has an open own suspension.
+- `src/app/(admin)/admin/accounts/[kind]/[accountId]/page.tsx` (extended): for a parent, the step 2 facts and **Suspend parent account**, offered unless the parent has an open own suspension (2a). The confirmation is a client component: the three reasons as radio buttons with none chosen and Confirm disabled until one is (5b); for a Main Parent the 4a warning, stating "N child accounts and the Sub Parent" as counts, and a second checkbox; Cancel closes it and calls nothing (5a).
+- `src/app/(admin)/admin/accounts/actions.ts` (extended): `suspendParentAccount`. In order (§8.2.3): `requireAdmin()`, zod validation, then Administration. The admin comes from the session.
+- `src/server/accounts-family/families.ts` (reused): `lockConsentForWrite(tx, familyId)`, the family's consent lock (`UC-PAR-revoke-consent`, #178). The suspension ignores its result (Key decisions).
+- `src/server/accounts-family/child-accounts.ts` (extended): `createChild` reads `isSuspended("parent", parent.userId)` inside its transaction, after its Consent Record write, and refuses with `FAMILY_SUSPENDED`, storing nothing ([PAR design](par.md)). `childMaySignIn` adds `!isSuspended("child", childId)`. `lockChildForWrite` and the reinstate design's `listChildIdsForFamily` are reused.
+- `src/server/identity-access/sign-in.ts` (extended): after a correct password, `signInMainParent` refuses a suspended parent with `ACCOUNT_SUSPENDED`, whose message is that parent's newest `account-suspended` notice; after creating the session it checks again and deletes the session if the parent is now suspended. `src/server/identity-access/child-sign-in.ts` (extended): the same check again after the child's session transaction commits.
+- `src/server/identity-access/sessions.ts` (reused): `deleteSessionsOfUser` for parents, in the transaction and in the sweep. `src/server/identity-access/child-credentials.ts` (extended): `endChildSessions(childId, tx?)`, split out of `deleteChildSignIn` (a child's sessions and their `childSessionEnds` records); `deleteChildSignIn` calls it, so its behaviour is unchanged.
+- `src/server/identity-access/parent-accounts.ts` (extended): the reinstate design's `listParentIdsForFamily(familyId, tx)`, returning each parent's role, and `getParentForAdmin(userId, tx)` (role, parent role, family) unless the status read already provides it.
+- `src/server/notification/parent-warnings.ts` (extended): the `account-suspended` kind, `latestSuspensionNotice(recipientId)` for the sign-in refusal, and `listFalseReportWarningDates(parentId)` for step 2. `src/server/audit/audit-log.ts` (extended): the `account.suspended` event.
+
 ## Sequence
 
 ### UC-ADM-add-content: add a book to the catalog
@@ -284,6 +347,40 @@ stateDiagram-v2
 
 Cancelling (5a) calls nothing. 1a, 2a and 2b stop at the pages, and the action checks each again (API contract). Revoked consent is a separate state this use case does not change (PRE-2).
 
+### UC-ADM-suspend-parent-account: suspend a parent account
+
+```mermaid
+sequenceDiagram
+    actor Admin
+    participant UI as Admin pages
+    participant ADM as Administration
+    participant IA as Identity and Access
+    participant AF as Accounts and Family
+    participant N as Notification
+    Admin->>UI: Search by account reference, parent name, username or email (1)
+    UI->>ADM: findAccountsForAdmin(query) (1, 1a)
+    Admin->>UI: Open a parent account (2)
+    UI->>ADM: getAccountStatusForAdmin("parent", id) (2)
+    ADM->>AF: The family's child-account count (2)
+    ADM->>N: False-report warning dates (2)
+    ADM-->>UI: Status, Main or Sub, child count, warnings (2, 2a)
+    Admin->>UI: Suspend parent account (3)
+    UI-->>Admin: Reasons and the accounts affected; Main: second confirmation (4, 4a)
+    Admin->>UI: Choose a reason and confirm (5)
+    UI->>ADM: suspendParentAccount (5)
+    ADM->>IA: The parent's role and family, in the transaction (6)
+    ADM->>AF: Main only: lockConsentForWrite, the child IDs, lockChildForWrite for each (6)
+    ADM->>IA: Main only: the Sub Parent's ID (6)
+    ADM->>ADM: Insert the own and with-main-parent suspensions (6)
+    ADM->>IA: Delete every affected session (6)
+    ADM->>N: Notices to the suspended parent and the other parent (7)
+    ADM->>ADM: Append account.suspended, commit (6, 7)
+    ADM->>IA: After the commit: delete the affected users' sessions again (6)
+    ADM-->>UI: Suspended (8)
+```
+
+Each suspension document goes from `open` to `closed`; an account is suspended while `isSuspended` is true. Cancelling (5a) calls nothing. 1a, 2a, 4a and 5b stop at the page, and the action checks each again (API contract).
+
 ## API contract
 
 | Endpoint or job | Caller (who may) | Request | Success | Errors, by extension |
@@ -299,6 +396,11 @@ Cancelling (5a) calls nothing. 1a, 2a and 2b stop at the pages, and the action c
 | Page `/admin/accounts` (reinstate-account 1) | Admin | `q`, trimmed, 1 to 254 characters | Parent matches with name, email, username, Main or Sub, status, and the family's child accounts as internal child IDs with status; a child match by internal child ID shows that child's family the same way | Signed out or non-admin refused (§8.1). No match: "No account matches" (1a). Read failure: retry message with an error ID |
 | Page `/admin/accounts/[kind]/[accountId]` (2) | Admin | `kind` (`child` or `parent`) and the account ID | Status; when suspended, the open suspension's ID, reason, `suspendedAt` and `escalationOpen`. Never a nickname, age or grade | Unknown kind or account: not found (1a). Active: no **Reinstate account** (2a) |
 | `reinstateAccount` (4 to 8) | Admin; the admin comes from the session | `accountKind`, `accountId`, `suspensionId` (the one the page showed), `reason` (`suspension-in-error`, `resolved-with-parent` or `other`), `confirmed`, `escalationAcknowledged` | `ok` with `{ status: "active" }` | `NOT_SIGNED_IN`, `NOT_AN_ADMIN`. `ACCOUNT_NOT_FOUND` (1a). `NOT_SUSPENDED` with the current status (2a, including another admin reinstating first). `SUSPENSION_CHANGED` when the open suspension is not `suspensionId` (suspended again since the page loaded). `ESCALATION_CONFIRMATION_REQUIRED` (2b). `REASON_REQUIRED` (5b). `CONFIRMATION_REQUIRED`. `REINSTATE_FAILED` with an error ID in the message (6a) |
+| Page `/admin/accounts/parent/[accountId]` (suspend-parent-account 2) | Admin | The parent's user ID | Status, with the own and with-main-parent suspensions shown separately; Main or Sub; the family's child-account count; the false-report warning count and dates. Never a child ID, nickname, age or grade | Unknown account: not found (1a). Own suspension open: no **Suspend parent account** (2a) |
+| `suspendParentAccount` (4 to 8) | Admin; the admin comes from the session | `parentId`, `reason` (`repeated-false-reports`, `misuse` or `other`), `confirmed`, `familyConfirmed` (required for a Main Parent) | `ok` with `{ status: "suspended", accountsSuspended }` | `NOT_SIGNED_IN`, `NOT_AN_ADMIN`. `ACCOUNT_NOT_FOUND` (1a). `ALREADY_SUSPENDED` (2a, including a second admin acting at the same time). `FAMILY_CONFIRMATION_REQUIRED` (4a). `REASON_REQUIRED` (5b). `CONFIRMATION_REQUIRED`. `SUSPEND_FAILED` with an error ID (6a) |
+| Parent sign-in (existing, `signInMainParent`) | Anyone | Unchanged | Unchanged | New: `ACCOUNT_SUSPENDED`, only after a correct password; the message is the parent's newest `account-suspended` notice (POST-2, POST-4) |
+| Child sign-in (existing, `signInChildAccount`) | Anyone | Unchanged | Unchanged | The existing `ACCOUNT_UNAVAILABLE` also covers a suspended child |
+| `createChildAccount` (existing, [PAR](par.md)) | Main Parent | Unchanged | Unchanged | New: `FAMILY_SUSPENDED`, nothing stored, when the parent's suspension commits during the request |
 
 Adding a book reaches no parent or child screen. A block changes what they see on the next load. After warning a parent, the admin returns to the book's report detail. If that was the last report, the detail shows no open reports and a link back to the queue.
 
@@ -377,6 +479,31 @@ Adding a book reaches no parent or child screen. A block changes what they see o
 
 **Audit.** `account.reinstated`, with the admin's `actorId` and `actorRole` and the suspension's ID as `recordId`, in the reinstatement's transaction (§8.2.9). No reason, name or child detail.
 
+
+### Suspending a parent
+
+**Access is derived, and every affected account also gets a record.** `isSuspended` is the only access decision. A Main Parent's suspension also writes a `with-main-parent` document for each child account and the Sub Parent, copying the reason, `suspendedAt` and `suspendedBy`; that is the record POST-3 and `UC-ADM-reinstate-account` POST-5 require, and it gives the account page a reason and date for each account. Nothing reads those documents to decide access. Rejected: records alone, which would make access depend on every record being written; derivation alone, which leaves POST-3 and reinstate POST-5 unmet and shows a blocked child as active with no reason.
+
+**The records are complete because the suspension takes the family's consent lock.** Before listing the family's accounts, a Main Parent's suspension calls `lockConsentForWrite(tx, familyId)`. `createChild` writes the same Consent Record in its transaction, so the two conflict and MongoDB reruns one: if `createChild` commits first, the rerun suspension records the new child; if the suspension commits first, the rerun `createChild` sees its parent suspended and refuses with `FAMILY_SUSPENDED`. When consent is revoked or not confirmed, the lock matches nothing and writes nothing, and the suspension goes on without it: in that state `createChild` refuses anyway, so no account can be created. Rejected: a separate family lock, a second lock on the same document, which #178 makes the family's single write point; and accepting a child without a record, which leaves POST-3 false for it.
+
+**An account may carry one open suspension of its own and one with its Main Parent.** The unique partial index is per scope (Data model), so PRE-2 and POST-3's "carries both" hold and a second suspension of the same scope fails at the database. Two admins suspending one parent at once: one succeeds, the other gets `ALREADY_SUSPENDED`.
+
+**Steps 6 and 7 are one transaction, so the use case's 6a and 7a are folded into 6b, renumbered 6a.** §8.2.8 already pairs a suspension with its session deletion; the notices and the audit entry join it, as in the reinstatement and the block decision's warning. Rejected: committing first and retrying the sessions or a notice, which needs a retry mechanism the project does not have. The use case is edited in this branch (v0.35).
+
+**Each child's record insert takes `lockChildForWrite` first** (§8.2.8), so a suspension racing the child's deletion fails instead of leaving an orphan record.
+
+**A child reinstated while the Main Parent is being suspended needs no extra lock.** The two transactions write different documents, and either commit order is one a serial order gives: the reinstatement commits first and derivation then blocks the child, or the reinstatement sees the Main Parent's suspension and refuses (`UC-ADM-reinstate-account` 2c). The child is never active while the Main Parent's suspension is open.
+
+**A sign-in racing the suspension is closed by a re-check plus an after-commit sweep.** A re-check alone has a hole: the suspension's transaction reads a snapshot from its start, so its session delete cannot see a session inserted after that. So every sign-in checks `isSuspended` again after creating its session and deletes the session if the account is now suspended, and the suspension deletes the affected users' sessions again after it commits. If the suspension commits at time C, a re-check after C sees it; a re-check before C means the session was inserted before C, so the sweep, which runs after C, deletes it. Both read and write on the primary. A failed sweep is logged with an error ID and no personal data and the action still returns `ok`: only a session from the race is at risk, and nothing is queued. Rejected: accepting the gap (#178 closes the same gap for consent revocation); a counter on `users`, a new field. Sign-up, password reset and reauthentication need no check: sign-up's account is new, and the other two create no session.
+
+**The suspended Main Parent sees the notice when sign-in is refused (POST-4).** They have no session and cannot open the notifications page, so `ACCOUNT_SUSPENDED` shows their newest `account-suspended` notice, and only after a correct password, as `ACCOUNT_UNAVAILABLE` does for children ([shlf.md](shlf.md)). Sub Parent sign-in is not built (questions below).
+
+**Notices.** One for the suspended parent and one for the family's other parent, if there is one; children get none, since the use case names only parents. Provisional texts, until the team agrees them: for the suspended parent, "Your account has been suspended."; for a Sub Parent suspended with the Main Parent, "Your account has been suspended along with your family's main account."; for the Main Parent when the Sub Parent is suspended, "_&lt;name&gt;_'s account has been suspended." Each adds the reason's label (Repeated false reports, Misuse, Other), since the reason is shown to the suspended parent (Associated Information). The name is read when the page loads, as for reinstatement notices; a notice stores IDs and the reason only.
+
+**Step 2's warnings are the parent's false-report warnings.** The count and dates of that parent's `parentWarnings` of kind `false-report-warning`, admin-only. The admin reaches the parent through the lookup, by the parent's user ID or name; no new link from the reported books is built.
+
+**Audit.** One `account.suspended` entry, with the admin's `actorId` and `actorRole` and the parent's own suspension ID as `recordId`, in the suspension's transaction (§8.2.9). The with-main-parent documents point to that suspension. Rejected: one entry per account, which §8.2.9 does not ask for.
+
 ## Data model
 
 New collection `books` (Catalog). One document per book, written by one transaction together with its audit entry.
@@ -442,6 +569,14 @@ erDiagram
 - `parentWarnings` (Notification) gains `kind` (`false-report-warning` or `account-reinstated`), and, for a reinstatement, `reason` and either `childId` or `subjectParentId`. Existing documents have no `kind` and are read as `false-report-warning`, so there is no backfill; the validator is updated by `ensureCollection`. The collection keeps its name to avoid a migration.
 - `auditLog` gains the `account.reinstated` branch in its validator.
 
+**Suspend-parent-account data.** Changes to `accountSuspensions` above; they need the reinstate design to change too (Suspend-parent-account questions).
+
+- New fields: `scope` (`own` or `with-main-parent`), `mainParentSuspensionId` (with-main-parent documents only), and `parentRole` (`main` or `sub`, on parent documents).
+- `suspensionReason` takes the union of every suspending use case's list; this use case adds `repeated-false-reports`, `misuse` and `other`. `source` covers with-main-parent documents (`suspend-parent-account`).
+- Indexes: the unique partial index becomes `{ accountKind: 1, accountId: 1, scope: 1 }` with `{ state: "open" }`; `{ familyId: 1, state: 1 }` becomes `{ familyId: 1, parentRole: 1, state: 1 }`, for the Main Parent check in `isSuspended`; a partial `{ mainParentSuspensionId: 1 }` for reinstatement's close of the with-main-parent documents.
+- `parentWarnings` gains the kind `account-suspended`, with `reason` and `subjectParentId`. `auditLog` gains the `account.suspended` branch.
+- The Consent Record gains no field: `lockConsentForWrite` increments its existing `consentWriteVersion`. `users`, `children` and the sessions collection gain no field.
+
 ## Reuse & cross-cutting
 
 - **Authentication and authorization:** `requireAdmin()` on both pages and the action; the role is checked on the server, never by hiding the button (`KD-auth-sessions`, §8.1, `SEC-role-authorization`).
@@ -455,6 +590,8 @@ erDiagram
 - **Auditing:** `catalog.book_added`, admin user ID and role, the book ID (§8.2.9).
 
 Add-content does not use Notification, the Child Identity Store, Accounts & Family, and the catalog import (the script is its own design and reuses `src/shared/catalog/`).
+
+Suspend-parent-account follows the same rules: `requireAdmin()` on the page and action (§8.1); the shared result helper (§8.2.1); `now()` for `suspendedAt` (§8.2.2); a verb-first server action (§8.2.3); only Administration touches `accountSuspensions` (§8.2.4); one zod schema (§8.2.5); no email, username, name or reason in a log line (§8.2.7); one transaction with the consent and child locks (§8.2.8); IDs-only audit (§8.2.9). It reads no Child Identity Store record.
 
 ## Tests
 
@@ -555,6 +692,35 @@ Integration tests insert suspensions directly, since no suspend action exists ye
 | Child deletion | Integration | `UC-PAR-delete-kid-account` removes the child's suspension documents in its transaction |
 | Logging | Integration | No email, username, name or reason in log lines from the lookup or a reinstatement (§8.2.7) |
 
+### Suspend-parent-account acceptance cases
+
+Sub Parent sign-in is not built, so sign-in and end-to-end assertions cover the Main Parent and the child only.
+
+| Flow | Level | Asserts |
+|---|---|---|
+| Main, Sub Parent (1 to 8) | Integration | One own suspension for the Sub Parent with the reason, the admin and `now()`; the Main Parent and the children are unchanged; any Sub Parent session is gone; notices are stored for both parents; one `account.suspended` entry. No Sub Parent sign-in assertion |
+| Main, Main Parent (POST-3) | Integration | An own suspension for the Main Parent and a with-main-parent document for each child and the Sub Parent, with the copied reason, date and admin; every session is gone, with its `childSessionEnds` record; `childMaySignIn` is false; Main Parent sign-in returns `ACCOUNT_SUSPENDED` with the notice |
+| Main | End-to-end | Main Parent only: an admin finds the Main Parent, suspends them and sees Suspended; that parent's sign-in shows the notice; their child cannot sign in |
+| 1a | Integration + UI | A query that matches nothing shows the not-found message; an unknown parent is not found; the action returns `ACCOUNT_NOT_FOUND` and writes nothing |
+| 2a | Integration + UI | A parent with an own suspension shows its status and no button; the action returns `ALREADY_SUSPENDED` and writes nothing |
+| PRE-2, both suspensions | Integration | A Sub Parent with only a with-main-parent suspension can be suspended on their own, and then has two open documents |
+| Already suspended on their own | Integration | Suspending the Main Parent adds a with-main-parent document beside a child's or Sub Parent's own one |
+| 4a | Integration + UI | For a Main Parent, Confirm stays disabled until the second box is ticked; the action without `familyConfirmed` returns `FAMILY_CONFIRMATION_REQUIRED` and writes nothing |
+| 5a | UI | Cancel closes the confirmation and sends no request |
+| 5b and validation | Unit | No reason is `REASON_REQUIRED`; a reason off the list, a missing confirmation or a malformed ID is refused |
+| 6a | Integration | When the session deletion, a notice insert or the audit append fails (through a collection seam or `vi.mock`), no suspension, notice or audit entry remains, the sessions are intact, and the result is `SUSPEND_FAILED` with an error ID |
+| Concurrency: two admins | Integration | Two simultaneous suspensions of one parent: one `ok`, one `ALREADY_SUSPENDED`; one set of documents and notices |
+| Concurrency: `createChild` | Integration | With either transaction's commit held through a seam, both orders: either the new child has a with-main-parent document, or `createChild` returns `FAMILY_SUSPENDED` and stores no child, identity record or credential |
+| `createChild` after the suspension | Integration | A request that passed `requireParent` before the suspension committed returns `FAMILY_SUSPENDED` and stores nothing |
+| Revoked consent | Integration | Suspending the Main Parent of a family whose consent is revoked succeeds; the lock matches nothing and the Consent Record is unchanged |
+| Concurrency: sign-in | Integration | With the commit held through a seam, a Main Parent or child sign-in that passed the first check ends with no session, removed by its re-check or by the sweep, in both orders |
+| Sweep failure | Integration | When the after-commit sweep throws, the action still returns `ok` and logs an error ID with no personal data |
+| Records match `isSuspended` | Integration | After every flow (Main, Sub, both, concurrent `createChild`), each account `isSuspended` reports has an open document that explains it, and no other account has one. No exceptions |
+| Concurrency: reinstatement | Integration | A child's own suspension reinstated while the Main Parent is suspended: the end state is one a serial order gives, and the child is never active while the Main Parent's suspension is open |
+| Child deletion | Integration | `deleteChildRecords` removes the child's own and with-main-parent documents, open and closed |
+| Authorization and privacy | Integration | Signed-out, parent and child callers are refused on the page and the action; the page shows a child-account count and no child ID, nickname, age or grade; the audit entry and notices hold IDs and the reason only |
+| Logging | Integration | No email, username, name or reason in log lines from the suspension or the sign-in refusal (§8.2.7) |
+
 ## Changes to the architecture-of-record
 
 The block design adds no architecture rule. Its Shelf, Recommendation and Notification contracts are linked from their owning designs below.
@@ -565,6 +731,13 @@ For `UC-ADM-reinstate-account`, made in this change:
 - §8.2.8: the list of paired writes gains the reinstatement (closing the open suspension, the family's parent notices and the audit entry), and the rule that an account has at most one open suspension, enforced by a unique partial index.
 - §8.2.9: "suspensions" becomes "suspensions and reinstatements".
 - §5.2 Notification row: the notices it stores include account reinstatement notices.
+
+For `UC-ADM-suspend-parent-account`, made in this change (architecture v0.31):
+
+- §8.1 Authentication: a suspended parent is refused after a correct password and shown their notice; every sign-in of an existing account checks suspension again after creating its session, and a suspension deletes the affected sessions again after it commits.
+- §8.2.8: the paired writes gain the parent's suspension (with-main-parent records, every affected session's deletion, the parents' notices and the audit entry); the one-open-suspension rule becomes one of its own and one with its Main Parent; a Main Parent's suspension takes the family's consent lock, which every account-creating write also takes.
+- §5.2 Notification row: suspension notices.
+- Outside the architecture: [design/par.md](par.md) gains `createChildAccount`'s `FAMILY_SUSPENDED`, a test row and an open question for the PAR owner.
 
 - Revision history: a v0.12 row records that `design/adm.md` has had its pass for `UC-ADM-add-content`: the Catalog's `books` collection, its indexes and add path, and `requireAdmin()`. It assumes the v0.11 row from the REC design is already merged; if this is merged first, renumber it v0.11. It cites `OI-42` and `OI-43`.
 - §8.2.4: allows pure modules under `src/shared/<component>/` that the browser, the server and the import script share, with no `server-only`, database, clock or session import. Done in this change.
@@ -607,6 +780,20 @@ What this design had to assume, and where each answer belongs.
 - **Asking for reinstatement (client).** Whether a parent can ask in the app, and whether the admin must speak with the parent first, is still open in the use case. Nothing is built for either.
 - **TEMPORARY: admin sign-in (`OI-61`).** These pages rely on the same rig as `UC-ADM-add-content`.
 - **Accepted risk: name search scans `users`.** The fragment match uses no index. Accepted for the family counts of V1; revisit if the user count grows large.
+
+### Suspend-parent-account questions
+
+- **Changes needed from the reinstate design (#188, unmerged).** This design is written on #188's branch and depends on it changing; until it does, the two sections disagree. (1) `accountSuspensions` gains `scope`, `mainParentSuspensionId` and `parentRole`. (2) The unique partial index becomes per scope, and §8.2.8's sentence follows (done in this change). (3) `{ familyId, parentRole, state }` and a partial `{ mainParentSuspensionId }` index. (4) The `suspensionReason` validator takes the union of the suspending use cases' lists, and `source` covers with-main-parent documents. (5) `isSuspended` finds the Main Parent by `parentRole: "main"` and applies to Sub Parents too. (6) `reinstateAccount` refuses 2c (proposed `MAIN_PARENT_SUSPENDED`) for a child or Sub Parent whose Main Parent has an open own suspension, by the same derivation. (7) Reinstating a Main Parent closes every document with its `mainParentSuspensionId` in the same transaction (reinstate POST-5). (8) `suspensionId` closes only a `scope: "own"` document. (9) The status read and page show the two kinds of suspension separately, offer Reinstate only when 2c does not apply, and for a parent return the role, child count and warning dates. (10) `listParentIdsForFamily` and `listChildIdsForFamily` accept `tx`; the first returns roles. (11) `parentWarnings.kind` adds `account-suspended`. (12) `deleteChildRecords` is stated and tested to delete every document of the child, whatever its `scope` or `state`. (13) The reinstate questions' note on suspend-parent 7a: handled here.
+- **Dependency on #178 (`UC-PAR-revoke-consent`).** This design relies on `lockConsentForWrite` staying the family's single Consent Record write point, conditional on confirmed and not revoked (already on `main`). #178 also makes child sign-in take that lock inside its transaction; that sign-in would then conflict with a Main Parent's suspension and could check `isSuspended` there instead of re-checking. Kept uniform for now; align once #178 merges. #178 must merge, or its lock contract be settled, before `/implement`.
+- **`createChild` contract change (team, PAR owner's review).** `createChildAccount` gains `FAMILY_SUSPENDED` and `createChild` reads `isSuspended` in its transaction ([PAR design](par.md)). It touches PAR code from an ADM design.
+- **POST-4 for a Sub Parent cannot be met yet.** POST-4 shows the Sub Parent's notice "on their next sign-in attempt", on their own or with the Main Parent, but Sub Parent sign-in is not built (`signInMainParent` refuses any parent whose role is not Main). The notice is stored. `UC-PAR-create-sub-parent-account`'s design must call `isSuspended`, re-check after creating the session (§8.1), and have Sub Parent creation take `lockConsentForWrite` and refuse while the family is suspended (§8.2.8).
+- **6a and 7a folded into 6b (team).** Edited in the use case in this branch (v0.35), as the reinstate design did for its 7a.
+- **The Main Parent's notice when the Sub Parent is suspended (team).** POST-4 says only that the other parent has a notice; the wording above is provisional, with the other notice texts.
+- **POST-3's record (team).** The with-main-parent document copies the Main Parent's reason and date. If the team agrees, POST-3 says so in a later use-case edit.
+- **Suspension records for a child are not in `BR-kid-data-stored`'s table (team, then client).** Raised on the reinstate design; it applies more here, since this design writes one per child. Proposed: add a row, or file an open issue.
+- **Can `UC-ADM-flag-review` suspend a Main Parent?** If so, its design writes the with-main-parent records and takes the consent lock too.
+- **Threshold and warn-first (client).** How many false reports justify a suspension, and whether a warning must come first, is open in the use case. Nothing is built for either.
+- **No functional requirement covers suspension (`OI-87`, filed by the reinstate design).**
 
 ---
 

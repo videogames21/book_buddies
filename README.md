@@ -69,13 +69,16 @@ password again and select **Download child data** to export the same records as 
 **See a child's shelf.**
 
 1. Open `/child/sign-in` and sign in as `demo_reader`. Tap **My Shelf**.
-2. The shelf shows two notices, a confirmed book in **Reading Now**, a book in
-   **Want to Read**, an empty **Maybe Later**, and two books in **Finished**, one
-   confirmed and one grayed while it awaits confirmation.
-3. Tap a book for its details and actions. **Move** changes its shelf category.
-   Moving an unconfirmed book to **Finished** asks the child to have a parent confirm.
+2. Two notices pop up, one at a time. Tap **OK** and one does not show again;
+   Escape or a tap outside only puts it away for this visit.
+3. The four shelves fit on one screen: a confirmed book in **Reading Now**, a full
+   **Want to Read** with arrows to scroll along, an empty **Maybe Later**, and two
+   books in **Finished**, one confirmed and one grayed while it awaits
+   confirmation. A letter stands in for each cover.
+4. Tap a book for its details and actions. **Move** asks "Move where?". A book can
+   also be dragged to another shelf (on a touch screen, press and hold it first).
+   Dragging the grayed book off **Finished** asks before it moves.
    **My Dashboard** still opens a placeholder.
-4. Tap **OK** on a notice. It does not show again.
 5. For the parent's view, use a private window, sign in as
    `demo-shelf-parent@example.test` and open `/parent/shelf`.
 

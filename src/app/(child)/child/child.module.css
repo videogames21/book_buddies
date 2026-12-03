@@ -80,3 +80,9 @@
   padding: 1rem 1.5rem 2rem;
   font-size: 0.9rem;
 }
+.smallFooter {
+  text-align: center;
+  padding: 0 0.5rem 0.15rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}

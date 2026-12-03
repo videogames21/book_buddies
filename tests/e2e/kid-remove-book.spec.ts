@@ -9,7 +9,6 @@ import { addBook, shelve } from "./shelf-fixture";
 // on main writes all three. Invented data only.
 test.afterAll(closeE2eDb);
 
-const REMOVE_PAGE_TITLE = "Remove a book · BookBuddies";
 const KEPT_RECORDS =
   "Any rating you gave and any finish your grown-up confirmed will stay saved. A finished mark comes back if you put the book back.";
 
@@ -52,15 +51,19 @@ async function childWithFinishedBook(
   return { ...child, bookId };
 }
 
+const removeDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Remove from shelf" });
+
 async function openRemoveFromShelf(page: Page, title: string) {
   await page.goto("/child/shelf");
-  // A confirmed book also exposes its Finished icon in the button's accessible name.
+  await page.waitForLoadState("networkidle");
+  // A confirmed book also names its Finished icon in the button's accessible name.
   await page.getByRole("button", { name: title }).click();
   await page
-    .getByRole("complementary", { name: "Selected book" })
-    .getByRole("link", { name: "Remove", exact: true })
+    .getByRole("dialog", { name: "Selected book" })
+    .getByRole("button", { name: "Remove", exact: true })
     .click();
-  await expect(page).toHaveTitle(REMOVE_PAGE_TITLE);
+  await expect(removeDialog(page)).toBeVisible();
 }
 
 async function stored(childId: string, bookId: string) {
@@ -90,9 +93,9 @@ test("3a: “Keep it on my shelf” returns to the shelf and writes nothing", as
     page.getByRole("heading", { name: "Remove Moon Garden from your shelf?" }),
   ).toBeVisible();
   await expect(page.getByText(KEPT_RECORDS)).toBeVisible();
-  await page.getByRole("link", { name: "Keep it on my shelf" }).click();
+  await page.getByRole("button", { name: "Keep it on my shelf" }).click();
 
-  await expect(page).toHaveURL(/\/child\/shelf$/);
+  await expect(removeDialog(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Moon Garden/ })).toBeVisible();
   expect(await stored(childId, bookId)).toEqual({
     entry: 1,
@@ -101,7 +104,7 @@ test("3a: “Keep it on my shelf” returns to the shelf and writes nothing", as
   });
 });
 
-test("main and 1a: the removal returns to the shelf without the book, keeps the records, and a second visit is already off", async ({
+test("main: the removal closes the pop-up on a shelf without the book and keeps the records", async ({
   page,
   context,
 }) => {
@@ -114,16 +117,19 @@ test("main and 1a: the removal returns to the shelf without the book, keeps the 
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(`**/child/shelf/${bookId}/remove`, async (route) => {
+  await page.route("**/child/shelf", async (route) => {
     if (route.request().method() === "POST") await held;
     await route.continue();
   });
 
   await removeButton(page).click();
   await expect(removeButton(page)).toBeDisabled();
+  // Pending: Escape does not pretend to cancel a request already sent.
+  await page.keyboard.press("Escape");
+  await expect(removeDialog(page)).toBeVisible();
   release();
 
-  await expect(page).toHaveURL(/\/child\/shelf$/);
+  await expect(removeDialog(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Moon Garden/ })).toHaveCount(
     0,
   );
@@ -132,18 +138,28 @@ test("main and 1a: the removal returns to the shelf without the book, keeps the 
     ratings: 1,
     confirmations: 1,
   });
+});
 
-  // Back does not reopen the confirmation (step 6, router.replace).
-  await page.goBack();
-  await expect(page).not.toHaveTitle(REMOVE_PAGE_TITLE);
+test("1a: a book that left the shelf while it was open says so, and goes back", async ({
+  page,
+  context,
+}) => {
+  const { childId, bookId } = await childWithFinishedBook(context);
+  await openRemoveFromShelf(page, "Moon Garden");
+  await (
+    await e2eDb()
+  )
+    .collection("shelfEntries")
+    .deleteOne({ childId, bookId });
 
-  // 1a: the page of a book already removed shows the message and no form.
-  await page.unroute(`**/child/shelf/${bookId}/remove`);
-  await page.goto(`/child/shelf/${bookId}/remove`);
+  await removeButton(page).click();
+
   await expect(
-    page.getByRole("heading", { name: "This book is already off your shelf." }),
+    page.getByText("This book is already off your shelf."),
   ).toBeVisible();
-  await expect(removeButton(page)).toHaveCount(0);
-  await page.getByRole("link", { name: "Back to my shelf" }).click();
-  await expect(page).toHaveURL(/\/child\/shelf$/);
+  await page.getByRole("button", { name: "Back to my shelf" }).click();
+  await expect(removeDialog(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Moon Garden/ })).toHaveCount(
+    0,
+  );
 });

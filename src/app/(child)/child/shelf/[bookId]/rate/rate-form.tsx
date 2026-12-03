@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState } from "react";
+import { Popup } from "@/app/_shelf/popup";
+import popup from "@/app/_shelf/popup.module.css";
 import type { RatingValue } from "@/server/shelf/shelf-collections";
-import styles from "../../../child.module.css";
-import { CHILD_SHELF_PATH, CHILD_SIGN_IN_PATH } from "../../../paths";
-import shelf from "../../shelf.module.css";
+import { CHILD_SIGN_IN_PATH } from "../../../paths";
 import { saveRating } from "./actions";
 import rate from "./rate.module.css";
 
@@ -37,7 +36,13 @@ const TRY_AGAIN = "That didn’t save. Tap your choice again.";
  * tapped choice stays selected if the save fails, so the child can tap it again (5a).
  * No score, count or other child's rating is shown (BR-kid-no-metrics, §8.2.11).
  */
-export function RateForm({ view }: { view: RateView }) {
+export function RateForm({
+  view,
+  onClose,
+}: {
+  view: RateView;
+  onClose: () => void;
+}) {
   const inFlight = useRef(false);
   const [selected, setSelected] = useState<RatingValue | null>(view.rating);
   const [saving, setSaving] = useState(false);
@@ -83,30 +88,26 @@ export function RateForm({ view }: { view: RateView }) {
 
   if (refused) {
     return (
-      <main className={styles.page}>
-        <h1>{view.title}</h1>
+      <Popup label="Rate a book" onClose={onClose}>
+        <h2>{view.title}</h2>
         <p role="alert">{refused}</p>
-        <Link
-          className={styles.secondary}
-          href={CHILD_SHELF_PATH}
-          prefetch={false}
-        >
+        <button type="button" className={popup.secondary} onClick={onClose}>
           Back to My Shelf
-        </Link>
-      </main>
+        </button>
+      </Popup>
     );
   }
 
   return (
-    <main className={styles.page}>
-      <h1>{view.title}</h1>
+    <Popup label="Rate a book" busy={saving} onClose={onClose}>
+      <h2>{view.title}</h2>
       <p>How did you feel about this book?</p>
-      <ul className={`${shelf.list} ${rate.choices}`}>
+      <ul className={rate.choices}>
         {CHOICES.map((choice) => (
           <li key={choice.value}>
             <button
               type="button"
-              className={`${shelf.book} ${rate.choice}`}
+              className={rate.choice}
               aria-pressed={selected === choice.value}
               disabled={saving}
               onClick={() => {
@@ -121,16 +122,21 @@ export function RateForm({ view }: { view: RateView }) {
           </li>
         ))}
       </ul>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className={popup.error} role="alert">
+          {error}
+        </p>
+      )}
       {/* 6b for every rating until step 6 is built (OI-2, OI-32, OI-74). */}
       {thanked && <p role="status">Thanks, {view.nickname}!</p>}
-      <Link
-        className={styles.secondary}
-        href={CHILD_SHELF_PATH}
-        prefetch={false}
+      <button
+        type="button"
+        className={popup.secondary}
+        disabled={saving}
+        onClick={onClose}
       >
         Done
-      </Link>
-    </main>
+      </button>
+    </Popup>
   );
 }

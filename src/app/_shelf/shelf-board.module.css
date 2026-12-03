@@ -1,0 +1,269 @@
+/*
+ * A shelf screen is exactly as tall as the visible window, whatever sits around it (the
+ * parent's sign-out bar, the child's privacy link). The min-height is the point below
+ * which tap targets would vanish, as under heavy zoom; only then does the page scroll.
+ */
+:global(body):has(.screen) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 17rem;
+}
+main.screen {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 0.25rem clamp(0.5rem, 2vw, 1.5rem) clamp(0.25rem, 4dvh, 2.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: clamp(0rem, 3dvh, 2rem);
+}
+/* The child has no bar above, so the top line keeps the same distance from the edge. */
+.clearTop {
+  margin-top: 0.5rem;
+}
+/* The parent's title shares the top line with the buttons of the bar, where both fit. */
+@media (min-width: 48rem) {
+  .besideBar {
+    min-height: 2.5rem;
+    margin-top: 0.5rem;
+    padding-right: 25rem;
+  }
+}
+.top h1 {
+  margin: 0;
+  font-size: clamp(1.1rem, 4dvh, 2rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.link {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 2px solid #2f4f45;
+  border-radius: 0.75rem;
+  color: #243735;
+  font-weight: 700;
+  text-decoration: none;
+}
+.sort {
+  display: flex;
+}
+.sortButton {
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: 5;
+  width: min(21rem, 100%);
+  max-height: calc(100dvh - 8rem);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 2px solid #2f4f45;
+  border-radius: 0.75rem;
+  background: #fffef9;
+  box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 25%);
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #243735;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.choice small {
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.choice[aria-pressed="true"] {
+  background: #dfe9d8;
+}
+.message {
+  margin: 0;
+  font-size: clamp(0.8rem, 2.5dvh, 1rem);
+  line-height: 1.25;
+  text-align: center;
+}
+/* On a tall screen the shelves stay close together, centered under the title. */
+.board {
+  flex: 1;
+  margin: auto 0;
+  min-height: 0;
+  max-height: 38rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.2rem, 0.75dvh, 0.5rem) 1rem;
+}
+/* A short, wide screen, such as a phone on its side: two shelves by two. */
+@media (orientation: landscape) and (max-height: 34rem) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+.shelf {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-radius: 0.5rem;
+}
+.target {
+  background: #dfe9d8;
+  outline: 3px dashed #2f4f45;
+}
+/* The books stand on the plank, and the shelf's name hangs under it. */
+.row {
+  order: 1;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border-bottom: clamp(4px, 1dvh, 8px) solid #8a6a45;
+  container-type: size;
+}
+.label {
+  order: 2;
+  margin: 0;
+  font-size: clamp(0.75rem, 2.4dvh, 1.1rem);
+  line-height: 1.3;
+}
+.track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 3px 3px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.track li {
+  display: flex;
+}
+.empty {
+  align-self: center;
+  margin: 0 0.5rem;
+  color: #4a5547;
+  font-size: 0.9rem;
+}
+.book {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: min(88cqh, 7.5rem);
+  width: clamp(2.75rem, 58cqh, 5rem);
+  padding: 0;
+  border: 2px solid #1f3830;
+  border-radius: 0;
+  background: #2f4f45;
+  color: #fffef9;
+  font: inherit;
+  font-size: clamp(1.1rem, 40cqh, 2.5rem);
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.book:focus-visible {
+  outline-offset: -6px;
+}
+/* A finish awaiting a parent: a different color, and no icon. */
+.waiting {
+  border-style: dashed;
+  border-color: #6f766c;
+  background: #e6e6e0;
+  color: #50564d;
+}
+.lifted {
+  opacity: 0.35;
+}
+.confirmed {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.25rem;
+  font-size: clamp(0.75rem, 18cqh, 1.25rem);
+}
+.arrow {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+  width: 2.75rem;
+  height: min(2.75rem, 100cqh);
+  border: 2px solid #2f4f45;
+  border-radius: 999px;
+  background: #fffef9;
+  color: #243735;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.left {
+  left: 0;
+}
+.right {
+  right: 0;
+}
+.ghost {
+  position: fixed;
+  z-index: 10;
+  translate: -50% -70%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 4.5rem;
+  border: 2px solid #1f3830;
+  background: #2f4f45;
+  color: #fffef9;
+  font-size: 2rem;
+  font-weight: 800;
+  box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 35%);
+  pointer-events: none;
+}

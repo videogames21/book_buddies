@@ -30,17 +30,20 @@ vi.mock("@/server/notification/child-notices", async (importOriginal) => {
 
 vi.mock("@/server/catalog/books", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/server/catalog/books")>();
-  return { ...real, getBooksForShelf: vi.fn(real.getBooksForShelf) };
+  return {
+    ...real,
+    getBookDetailsForShelf: vi.fn(real.getBookDetailsForShelf),
+  };
 });
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const { default: ChildShelfPage } = await import("./page");
-const renderShelf = () => ChildShelfPage({ searchParams: Promise.resolve({}) });
+const renderShelf = () => ChildShelfPage();
 const { dismissChildNotice } = await import("./actions");
 const { createRemovalNoticeInTx, markNoticeSeen } =
   await import("@/server/notification/child-notices");
-const { getBooksForShelf } = await import("@/server/catalog/books");
+const { getBookDetailsForShelf } = await import("@/server/catalog/books");
 const { revalidatePath } = await import("next/cache");
 const { auth } = await import("@/server/identity-access/auth");
 const { sessionCookie } =
@@ -123,7 +126,7 @@ describe("/child/shelf", () => {
 
   it("2b: a failed read reaches the retry screen, not an empty shelf", async () => {
     await signedInChild();
-    vi.mocked(getBooksForShelf).mockRejectedValueOnce(
+    vi.mocked(getBookDetailsForShelf).mockRejectedValueOnce(
       new Error("invented failure"),
     );
     await expect(renderShelf()).rejects.toThrow("invented failure");

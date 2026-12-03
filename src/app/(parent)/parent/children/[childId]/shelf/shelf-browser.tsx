@@ -1,29 +1,63 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import type { ParentShelfView } from "@/server/shelf/parent-shelf";
-import styles from "./shelf.module.css";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { BookDetails } from "@/app/_shelf/book-details";
+import { capitalize, capitalizeList } from "@/app/_shelf/capitalize";
+import { RATING_LABELS } from "@/app/_shelf/categories";
+import { Popup } from "@/app/_shelf/popup";
+import popup from "@/app/_shelf/popup.module.css";
+import { ShelfBoard } from "@/app/_shelf/shelf-board";
+import board from "@/app/_shelf/shelf-board.module.css";
+import { PARENT_SORT_KEY, useSavedSort } from "@/app/_shelf/saved-sort";
+import { sortShelves } from "@/app/_shelf/sort";
+import type {
+  ParentShelfView,
+  ShelfBookView,
+} from "@/server/shelf/parent-shelf";
+import type { ShelfCategory } from "@/server/shelf/shelf-collections";
+import { ReportForm } from "../report-book/report-form";
+import reportStyles from "./report-popup.module.css";
+import { RemoveConfirm } from "./[bookId]/remove/remove-confirm";
 
-const CATEGORY_LABELS = {
-  readingNow: "Reading Now",
-  wantToRead: "Want to Read",
-  maybeLater: "Maybe Later",
-  finished: "Finished",
-} as const;
+type Entry = ShelfBookView & { category: ShelfCategory };
+// A copy of the entry: it stays on the pop-up after the shelf has lost it.
+type Open = { kind: "details" | "remove" | "report"; entry: Entry };
 
-const RATING_LABELS = {
-  lovedIt: "Loved it",
-  likedIt: "Liked it",
-  okay: "It was okay",
-  notForMe: "Not for me",
-} as const;
+function ReportPopup({
+  childId,
+  entry,
+  nickname,
+  onClose,
+}: {
+  childId: string;
+  entry: Entry;
+  nickname: string;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Popup label="Report a book" busy={busy} onClose={onClose}>
+      <div className={reportStyles.report}>
+        <ReportForm
+          childId={childId}
+          bookId={entry.bookId}
+          title={entry.title}
+          nickname={nickname}
+          entry="shelf"
+          onClose={onClose}
+          onBusyChange={setBusy}
+        />
+      </div>
+    </Popup>
+  );
+}
 
 /**
- * Steps 3 to 6 of UC-SHLF-parent-view-shelf. The whole shelf arrives at once and the
- * selected book is only state in this component, so choosing a book makes no request and
- * cannot hit a failed read or a blocked book halfway through a visit. The four links go
- * to pages that other use cases implement; this view never writes (POST-2).
+ * Steps 3 to 6 of UC-SHLF-parent-view-shelf. The whole shelf arrives at once, so opening
+ * a book makes no request and cannot hit a failed read halfway through a visit. This view
+ * never writes (POST-2): Remove and Report open the pop-ups of their own use cases.
  */
 export function ShelfBrowser({
   view,
@@ -32,130 +66,142 @@ export function ShelfBrowser({
   view: ParentShelfView;
   childId: string;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const panelRef = useRef<HTMLElement>(null);
+  const router = useRouter();
+  const [open, setOpen] = useState<Open | null>(null);
+  // Chosen from the sort menu in the bar above (parent-bar.tsx).
+  const [sort] = useSavedSort(PARENT_SORT_KEY);
+  const { nickname } = view.child;
   const all = view.categories.flatMap((group) =>
     group.entries.map((entry) => ({ ...entry, category: group.category })),
   );
-  const selected = all.find((entry) => entry.bookId === selectedId) ?? null;
-  const base = `/parent/children/${childId}/shelf`;
+  const close = () => {
+    setOpen(null);
+  };
+  /** After a pop-up that may have changed the shelf. */
+  const closeAndReload = () => {
+    setOpen(null);
+    router.refresh();
+  };
 
-  // The panel sits after the last category, so a tap near the top of a long shelf would show
-  // nothing where the parent is looking. Moving focus to the panel scrolls it into view and
-  // tells a screen reader that something opened.
-  useEffect(() => {
-    if (selectedId !== null) panelRef.current?.focus();
-  }, [selectedId]);
-
-  return (
-    <main className={styles.page}>
-      <h1 className={styles.title}>{view.child.nickname}’s shelf</h1>
-      {all.length === 0 && (
-        <p className={styles.empty}>
-          {view.child.nickname} has no books on the shelf yet.
-        </p>
-      )}
-      {view.categories.map((group) => (
-        <section
-          key={group.category}
-          aria-labelledby={`shelf-${group.category}`}
-          className={styles.section}
-        >
-          <h2 id={`shelf-${group.category}`}>
-            {CATEGORY_LABELS[group.category]}
-          </h2>
-          {group.entries.length === 0 ? (
-            <p className={styles.none}>Nothing here yet.</p>
-          ) : (
-            <ul className={styles.list}>
-              {group.entries.map((entry) => (
-                <li key={entry.bookId}>
-                  <button
-                    type="button"
-                    id={`shelf-book-${entry.bookId}`}
-                    className={styles.book}
-                    aria-pressed={entry.bookId === selectedId}
-                    onClick={() => {
-                      setSelectedId(entry.bookId);
-                    }}
-                  >
-                    <span className={styles.bookTitle}>{entry.title}</span>
-                    <span className={styles.bookAuthor}>{entry.author}</span>
-                    {entry.confirmed && (
-                      <span
-                        className={styles.confirmed}
-                        role="img"
-                        aria-label="Finish confirmed"
-                      >
-                        ✓
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
-      {selected && (
-        <aside
-          ref={panelRef}
-          tabIndex={-1}
-          className={styles.panel}
-          aria-label="Selected book"
-        >
-          <h2>{selected.title}</h2>
-          <p>{selected.author}</p>
-          {selected.rating && (
+  function openPopup() {
+    if (!open) return null;
+    const { entry } = open;
+    if (open.kind === "remove") {
+      return (
+        <RemoveConfirm
+          key="remove"
+          childId={childId}
+          bookId={entry.bookId}
+          title={entry.title}
+          nickname={nickname}
+          onClose={close}
+          onDone={closeAndReload}
+        />
+      );
+    }
+    if (open.kind === "report") {
+      return (
+        <ReportPopup
+          key="report"
+          childId={childId}
+          entry={entry}
+          nickname={nickname}
+          onClose={closeAndReload}
+        />
+      );
+    }
+    const finish = `/parent/children/${childId}/shelf/${encodeURIComponent(entry.bookId)}/finish`;
+    return (
+      <Popup key="details" label="Selected book" wide onClose={close}>
+        <h2>{entry.title}</h2>
+        <p>{entry.author}</p>
+        <BookDetails
+          details={[
+            ["Series", entry.seriesName],
+            ["Year published", String(entry.year)],
+            ["Genres", capitalizeList(entry.genres)],
+            ["Subjects", entry.subjects && capitalizeList(entry.subjects)],
+            ["Moods", capitalizeList(entry.moods)],
+            ["Format", capitalize(entry.format)],
+            ["Length", capitalize(entry.length)],
+            [
+              "Suggested age",
+              `${String(entry.ageMin)} to ${String(entry.ageMax)}`,
+            ],
+            ["Reading challenge", capitalize(entry.readingChallenge)],
+            [
+              "Book’s reading level",
+              entry.readingLevel && capitalize(entry.readingLevel),
+            ],
+            [
+              "Custom tags",
+              entry.customTags && capitalizeList(entry.customTags),
+            ],
+            ["ISBN", entry.isbn],
+          ]}
+        />
+        <div className={popup.status}>
+          {entry.rating && (
             <p>
-              Rating: <strong>{RATING_LABELS[selected.rating]}</strong>
+              Rating: <strong>{RATING_LABELS[entry.rating]}</strong>
             </p>
           )}
-          {selected.confirmed && <p>Finish confirmed.</p>}
-          <ul className={styles.actions}>
-            {selected.category === "finished" && !selected.confirmed && (
-              <li>
-                <Link
-                  prefetch={false}
-                  href={`${base}/${selected.bookId}/finish`}
-                >
-                  Confirm finished
-                </Link>
-              </li>
-            )}
-            {selected.confirmed && (
-              <li>
-                <Link
-                  prefetch={false}
-                  href={`${base}/${selected.bookId}/finish`}
-                >
-                  Edit note
-                </Link>
-              </li>
-            )}
-            <li>
-              <Link prefetch={false} href={`${base}/${selected.bookId}/remove`}>
-                Remove from shelf
-              </Link>
-            </li>
-            <li>
-              <Link prefetch={false} href={`${base}/${selected.bookId}/report`}>
-                Report
-              </Link>
-            </li>
-          </ul>
+          {entry.confirmed && <p>Finish confirmed.</p>}
+        </div>
+        <div className={popup.buttons}>
+          {(entry.confirmed || entry.category === "finished") && (
+            <Link className={popup.primary} prefetch={false} href={finish}>
+              {entry.confirmed ? "Edit note" : "Confirm finished"}
+            </Link>
+          )}
           <button
             type="button"
+            className={popup.primary}
             onClick={() => {
-              // Return focus to the book that was open, so the parent keeps their place.
-              document.getElementById(`shelf-book-${selected.bookId}`)?.focus();
-              setSelectedId(null);
+              setOpen({ kind: "remove", entry });
             }}
           >
+            Remove from shelf
+          </button>
+          <button
+            type="button"
+            className={popup.primary}
+            onClick={() => {
+              setOpen({ kind: "report", entry });
+            }}
+          >
+            Report
+          </button>
+          <button type="button" className={popup.secondary} onClick={close}>
             Close
           </button>
-        </aside>
+        </div>
+      </Popup>
+    );
+  }
+
+  return (
+    <main className={board.screen}>
+      <div className={`${board.top} ${board.besideBar}`}>
+        <h1>{nickname}’s shelf</h1>
+      </div>
+      {all.length === 0 && (
+        <p className={board.message}>
+          {nickname} has no books on the shelf yet.
+        </p>
       )}
+      {/* A new order starts each shelf from its left end. */}
+      <ShelfBoard
+        key={sort}
+        shelves={sortShelves(view.categories, sort)}
+        confirmedLabel="Finish confirmed"
+        emptyText="Nothing here yet."
+        onSelect={(bookId) => {
+          const entry = all.find((found) => found.bookId === bookId);
+          if (entry) setOpen({ kind: "details", entry });
+        }}
+      />
+      {openPopup()}
     </main>
   );
 }

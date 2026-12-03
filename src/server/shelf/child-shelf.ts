@@ -1,5 +1,5 @@
 import "server-only";
-import { getBooksForShelf } from "@/server/catalog/books";
+import { getBookDetailsForShelf } from "@/server/catalog/books";
 import {
   peekUnseenChildNotices,
   type ChildNoticeKind,
@@ -19,6 +19,11 @@ export type ChildShelfEntry = {
   author: string;
   /** Only for a book in a series. */
   seriesName?: string;
+  year: number;
+  genres: string[];
+  moods: string[];
+  format: string;
+  length: string;
   confirmed: boolean;
   /** The child's own, and only for a confirmed book. */
   rating: RatingValue | null;
@@ -29,12 +34,12 @@ export type ChildShelfEntry = {
 export type ChildShelfNotice = {
   id: string;
   kind: ChildNoticeKind;
-  /** A removed book's title, when the Catalog still returns the book (3f). */
+  /** The notice's book, when the Catalog still returns it (3d, 3f). */
   title?: string;
 };
 
 export type ChildShelfView = {
-  /** All four categories, always in the fixed order, each newest move first. */
+  /** All four categories, always in the fixed order, each newest move last. */
   categories: { category: ShelfCategory; entries: ChildShelfEntry[] }[];
   notices: ChildShelfNotice[];
   /** 2a: there is no book to show. */
@@ -53,7 +58,7 @@ export async function getShelfForChild(
     listEntries(childId),
     peekUnseenChildNotices(childId),
   ]);
-  const books = await getBooksForShelf([
+  const books = await getBookDetailsForShelf([
     ...entries.map((entry) => entry.bookId),
     ...notices.flatMap((notice) => notice.bookId ?? []),
   ]);
@@ -67,6 +72,11 @@ export async function getShelfForChild(
       title: book.title,
       author: book.author,
       ...(book.seriesName && { seriesName: book.seriesName }),
+      year: book.year,
+      genres: book.genres,
+      moods: book.moods,
+      format: book.format,
+      length: book.length,
       confirmed,
       rating,
       // An entry awaiting confirmation can still be moved or removed (3c). Only a

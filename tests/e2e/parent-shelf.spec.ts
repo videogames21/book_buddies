@@ -128,31 +128,33 @@ test("main: the four categories show in order and a tapped book shows its rating
     "Maybe Later",
     "Finished",
   ]);
-  await expect(
-    page.getByRole("complementary", { name: "Selected book" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Selected book" })).toHaveCount(
+    0,
+  );
 
   await page.getByRole("button", { name: /Lantern Hill E2E/ }).click();
 
-  const panel = page.getByRole("complementary", { name: "Selected book" });
-  await expect(panel).toBeFocused();
+  const panel = page.getByRole("dialog", { name: "Selected book" });
   await expect(panel.getByText("Loved it")).toBeVisible();
+  // Catalog values are stored in lower case and shown with capitals.
+  await expect(panel.getByText("Picture Book", { exact: true })).toBeVisible();
+  await expect(
+    panel.getByText("Reading Independently", { exact: true }),
+  ).toBeVisible();
   await expect(panel.getByRole("link", { name: "Edit note" })).toHaveAttribute(
     "href",
     `/parent/children/${childId}/shelf/${moon}/finish`,
   );
-  await expect(
-    panel.getByRole("link", { name: "Remove from shelf" }),
-  ).toHaveAttribute("href", `/parent/children/${childId}/shelf/${moon}/remove`);
-  await expect(panel.getByRole("link", { name: "Report" })).toHaveAttribute(
-    "href",
-    `/parent/children/${childId}/shelf/${moon}/report`,
-  );
+  await expect(panel.getByRole("button")).toHaveText([
+    "Remove from shelf",
+    "Report",
+    "Close",
+  ]);
 
   await panel.getByRole("button", { name: "Close" }).click();
-  await expect(
-    page.getByRole("complementary", { name: "Selected book" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Selected book" })).toHaveCount(
+    0,
+  );
   // Closing returns focus to the book that was open.
   await expect(
     page.getByRole("button", { name: /Lantern Hill E2E/ }),
@@ -180,7 +182,7 @@ test("choosing a book makes no request and changes no address", async ({
 
   await page.getByRole("button", { name: /No Request E2E/ }).click();
   await expect(
-    page.getByRole("complementary", { name: "Selected book" }),
+    page.getByRole("dialog", { name: "Selected book" }),
   ).toBeVisible();
 
   expect(requests).toEqual([]);
@@ -210,14 +212,20 @@ test("5a: a confirmed book in Reading Now keeps its icon and Edit note, and an u
     rereadButton.getByRole("img", { name: "Finish confirmed" }),
   ).toBeVisible();
   await rereadButton.click();
-  const panel = page.getByRole("complementary", { name: "Selected book" });
+  const panel = page.getByRole("dialog", { name: "Selected book" });
   await expect(panel.getByText("Liked it")).toBeVisible();
   await expect(panel.getByRole("link", { name: "Edit note" })).toBeVisible();
   await expect(
     panel.getByRole("link", { name: "Confirm finished" }),
   ).toHaveCount(0);
 
+  await panel.getByRole("button", { name: "Close" }).click();
   const waitingButton = page.getByRole("button", { name: /Waiting E2E/ });
+  // An unconfirmed finish stands out in its own color.
+  await expect(waitingButton).toHaveCSS(
+    "background-color",
+    "rgb(230, 230, 224)",
+  );
   await expect(
     waitingButton.getByRole("img", { name: "Finish confirmed" }),
   ).toHaveCount(0);
@@ -250,6 +258,21 @@ test("2a and 5b: a child with no books shows the empty message, and a blocked bo
   await shelve(childId, blocked, "readingNow");
   await page.reload();
   await expect(page.getByText("Blocked E2E")).toHaveCount(0);
+});
+
+test("the back button leads to the parent's home", async ({
+  page,
+  context,
+}) => {
+  const { familyId } = await signInParent(context, {
+    parentRole: "main",
+    consentConfirmed: true,
+  });
+  const childId = await insertChild(familyId);
+  await page.goto(`/parent/children/${childId}/shelf`);
+  await expect(
+    page.getByRole("link", { name: "Back to dashboard" }),
+  ).toHaveAttribute("href", "/parent");
 });
 
 test("a Sub Parent of the family sees the same shelf", async ({

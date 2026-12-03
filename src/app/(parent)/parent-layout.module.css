@@ -47,8 +47,10 @@
 /* A phone held upright: the three buttons still share one line. */
 @media (max-width: 30rem) {
   .bar {
+    gap: 0.25rem;
     padding: 0.5rem 0.5rem 0;
-    font-size: 0.85rem;
+    /* Shrinks on the narrowest phones, where a wide system font would not fit. */
+    font-size: min(0.85rem, 3.8vw);
   }
   .back,
   .barButton,

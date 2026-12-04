@@ -102,7 +102,10 @@ type Sections = NonNullable<Awaited<ReturnType<typeof readSections>>>;
 
 function RecommendedPicks({ picks }: Pick<Sections, "picks">) {
   return (
-    <section className={dashboard.section} aria-labelledby="picks">
+    <section
+      className={`${dashboard.section} ${dashboard.picksSection}`}
+      aria-labelledby="picks"
+    >
       <h2 id="picks">Recommended for You</h2>
       {picks.length > 0 ? (
         <ul className={`${dashboard.list} ${dashboard.picks}`}>

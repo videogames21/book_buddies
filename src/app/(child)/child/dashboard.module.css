@@ -83,6 +83,19 @@
   .home:has(.shelfColumn) .shelfColumn {
     grid-row: 2;
   }
+  /* The same height empty or full, so picks never move or resize the shelf history;
+     more picks than fit scroll in place. */
+  .picksSection {
+    display: flex;
+    flex-direction: column;
+    height: calc(max(10rem, 22dvh) + 1.5rem);
+    /* Takes that last 1.5rem out of the column's height, so it only raises the top. */
+    margin-top: -1.5rem;
+  }
+  .picksSection .picks {
+    min-height: 0;
+    max-height: none;
+  }
   .home:has(.shelfColumn) .profile {
     grid-row: 2;
     align-self: stretch;

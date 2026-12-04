@@ -28,6 +28,8 @@ export type BoardShelf = { category: ShelfCategory; entries: BoardBook[] };
 const HOLD_MS = 300;
 /** How far a pointer may wander and still count as holding still. */
 const SLOP_PX = 8;
+/** Going left, a stop this close to the start goes all the way: an arrow and its gap. */
+const NEAR_START_PX = 56;
 
 /** The stand-in for a cover until the Catalog has one (`OI-65`). */
 function firstLetter(title: string): string {
@@ -180,23 +182,33 @@ function Shelf({
     };
   }, [measure, entries.length]);
 
-  // A book that arrives may stand out of sight, so scroll to show it.
+  // A book that arrives may stand out of sight, so scroll to show it. An arrow that
+  // then appears narrows the shelf, so show it again until the shelf is next touched.
+  const showing = useRef<string | null>(null);
   useEffect(() => {
     const before = shownIds.current.split(" ");
     shownIds.current = ids;
     const arrived = ids.split(" ").find((id) => id && !before.includes(id));
-    if (arrived) {
+    if (arrived) showing.current = arrived;
+    if (showing.current) {
       document
-        .getElementById(`shelf-book-${arrived}`)
+        .getElementById(`shelf-book-${showing.current}`)
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     measure();
-  }, [ids, measure]);
+  }, [ids, more.left, more.right, measure]);
+
+  function leaveBe() {
+    showing.current = null;
+  }
 
   function scroll(direction: 1 | -1) {
     const el = track.current;
-    el?.scrollBy({
-      left: direction * el.clientWidth * 0.8,
+    if (!el) return;
+    const to = el.scrollLeft + direction * el.clientWidth * 0.8;
+    // The left arrow takes room, so a step back can fall just short of the start.
+    el.scrollTo({
+      left: direction < 0 && to < NEAR_START_PX ? 0 : to,
       behavior: "smooth",
     });
   }
@@ -210,7 +222,12 @@ function Shelf({
       <h2 id={`shelf-${category}`} className={styles.label}>
         {label}
       </h2>
-      <div className={styles.row}>
+      <div
+        className={styles.row}
+        onPointerDownCapture={leaveBe}
+        onWheelCapture={leaveBe}
+        onKeyDownCapture={leaveBe}
+      >
         {more.left && (
           <button
             type="button"

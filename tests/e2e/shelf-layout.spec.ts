@@ -366,6 +366,35 @@ test("a book moved onto a full shelf goes to the right end, in sight", async ({
   await expect(last).toBeInViewport({ ratio: 0.9 });
 });
 
+test("a book moved into the middle of a full shelf stays in sight beside the arrows", async ({
+  page,
+  context,
+}) => {
+  const { childId } = await signInChild(context);
+  await confirmConsent(childId);
+  await fill(childId);
+  // Alphabetically this one lands among the books already on Reading Now.
+  const title = `${LONG} readingNow 5 and a half`;
+  const bookId = await addBook(title);
+  made.push(bookId);
+  await shelve(childId, bookId, "wantToRead");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/child/shelf");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: /^Sort/ }).click();
+  await page.getByRole("button", { name: /^Alphabetical \(A/ }).click();
+  await page.getByRole("button", { name: title }).click();
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await page.getByRole("button", { name: "Reading Now", exact: true }).click();
+  const shelf = page.getByRole("region", { name: "Reading Now" });
+  await expect(
+    shelf.getByRole("button", { name: "Scroll Reading Now left" }),
+  ).toBeVisible();
+  await expect(shelf.getByRole("button", { name: title })).toBeInViewport({
+    ratio: 0.99,
+  });
+});
+
 test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 

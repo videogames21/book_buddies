@@ -207,7 +207,7 @@ export function ShelfBrowser({
               key={action}
               className={styles.secondary}
               prefetch={false}
-              href={`${CHILD_SHELF_PATH}/${action === "move" ? encodeURIComponent(selected.bookId) : selected.bookId}/${action}`}
+              href={`${CHILD_SHELF_PATH}/${encodeURIComponent(selected.bookId)}/${action}`}
             >
               {ACTION_LABELS[action]}
             </Link>

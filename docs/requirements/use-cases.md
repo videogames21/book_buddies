@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.36
+**Version:** 0.40
 
 ---
 
@@ -55,6 +55,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-12-01]_ | 0.33    | `UC-PAR-revoke-consent`, from its design (`design/par.md`): consent is revoked for the whole family, not one child at a time (`OI-45`, team proposal for the client to confirm), so the Description, Secondary Actors, PRE-2, POST-1, POST-2, steps 1, 2 and 5, the Consent status row and the Assumptions say so; step 5 no longer sets a child account to consent revoked; 5a is removed, because the child sessions end in the same save, so a failure there is 5b; new 5c says calmly that consent was already withdrawn; 2a revokes and then offers each child's deletion; new open issues cite `OI-85` (how long a revoked family's data is kept), `OI-86` (a suspended family has no parent who can exercise these rights) and `OI-88` (whether the admin may still review a revoked family's flagged note); PRE-1 requires a signed-in Main Parent, since the email link carries no token and 1b asks for sign-in; POST-3 names `OI-88` as a pending exception. `UC-PAR-delete-kid-account` 7a does not offer a new child to a family whose consent is revoked. Other owners' use cases: `UC-ADM-flag-review` gains an open issue citing `OI-88`; `UC-REC-parent-review` gains 4b and 5b (a revoked family's removal and confirmation are refused) and 2a says a revoked family's past-deadline batch still reads as released, but no child sees it and it cannot be confirmed or changed; `UC-REC-kid-onboarding` gains PRE-4 (consent confirmed and not revoked) and 5b (the save is refused after revocation). | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-12-02]_ | 0.35    | Shelf GUI redesign (issue #172): `UC-SHLF-kid-view-shelf` and `UC-SHLF-parent-view-shelf` show four shelves without page scrolling, first-letter placeholders for covers and pop-ups for details and notices, and the parent view has a back button; `UC-SHLF-kid-move-book` gains drag-and-drop (1a) and a "Move where?" pop-up; `UC-SHLF-kid-remove-book` 1b follows | _Grayson Whittingham_, _Claude_ |
 | _[2026-12-03]_ | 0.36    | Book details pop-ups (issue #172, developer): `UC-SHLF-parent-view-shelf` step 5 shows every catalog field of the book, and `UC-SHLF-kid-view-shelf` step 5 adds year, genres, moods, format and length. The notice of `UC-SHLF-kid-view-shelf` 3d and `UC-SHLF-par-finish-book` 4b now names the book that went back. Both shelf views order a category with the most recently moved book last. Both shelf views gain a sort menu (parent 3a, kid 3g). From the review of #194: `UC-SHLF-kid-move-book` 3c asks in plainer words and the book stays in Finished until the child says yes; `UC-SHLF-par-finish-book` step 6 offers "Skip note" | _Grayson Whittingham_, _Claude_ |
+| _[2026-12-01]_ | 0.40 | `UC-ADM-reinstate-account`, from its design (`design/adm.md`): step 7 notifies the family's parents, as POST-3 says; 7a is folded into 6a, because the reinstatement and its notices are saved together. Numbered v0.40; open pull requests claim v0.32 and v0.34 (#190), v0.37 (#183) and v0.39 (#199). | _Ethan Paredez_, _Claude_ |
 
 ---
 
@@ -2263,7 +2264,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 4. The system asks the admin to choose a reason and confirm.
 5. The admin chooses a reason and confirms.
 6. The system sets the account, and for a Main Parent the accounts suspended with it (POST-5), to active in one save, and records the reinstatement.
-7. The system notifies the parent in-app.
+7. The system notifies the family's parents in-app.
 8. The system shows the account as active to the admin. Use case ends.
 
 **Extensions:**
@@ -2274,8 +2275,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - 2c. The account is a child or Sub Parent account whose Main Parent is suspended, whether or not it also carries its own suspension. The system shows that the account can be reinstated only after the Main Parent is, and does not offer "Reinstate account" for it (team decision 2026-12-02, `OI-47`).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
-- 6a. Saving fails. The account stays suspended; the system shows an error and the admin may retry.
-- 7a. The parent notice cannot be saved. The reinstatement stands, and the system retries the notice.
+- 6a. Saving fails, including saving the parent notices. The account stays suspended; the system shows an error and the admin may retry.
 
 **Priority:** Medium — without it, any suspension is permanent.\
 **Frequency of Use:** Rare.\

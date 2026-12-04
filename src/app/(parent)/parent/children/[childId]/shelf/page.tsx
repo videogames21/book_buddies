@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { requireParent } from "@/server/identity-access/sessions";
 import { getShelfForParent } from "@/server/shelf/parent-shelf";
+import { finishRecordId } from "./[bookId]/finish/schema";
 import { ShelfBrowser } from "./shelf-browser";
 
 // UC-SHLF-parent-view-shelf. Read on every load: a cached shelf could show a book that a
@@ -9,8 +10,10 @@ export const dynamic = "force-dynamic";
 
 export default async function ParentShelfPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ childId: string }>;
+  searchParams?: Promise<{ finish?: string | string[] }>;
 }) {
   const session = await requireParent();
   if (!session.ok) {
@@ -21,5 +24,12 @@ export default async function ParentShelfPage({
   // Another family's child, an unknown ID and a malformed ID all give the same 404 (2c).
   const view = await getShelfForParent(session.data.familyId, childId);
   if (!view) notFound();
-  return <ShelfBrowser view={view} childId={childId} />;
+  const finish = finishRecordId.safeParse((await searchParams)?.finish);
+  return (
+    <ShelfBrowser
+      view={view}
+      childId={childId}
+      finishBookId={finish.success ? finish.data : undefined}
+    />
+  );
 }

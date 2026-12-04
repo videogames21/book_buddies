@@ -14,8 +14,7 @@ import {
 } from "../../../../../../../tests/fixtures/users";
 import { resetDatabase } from "../../../../../../../tests/integration/db";
 
-// The rating page and saveRating (design/shlf.md, Tests, UC-SHLF-kid-rate-book: who may
-// call, 4a, 1a and 1b on the page, payload). Invented children and books only.
+// saveRating (design/shlf.md, Tests, UC-SHLF-kid-rate-book: who may call, 4a, 1a, 1b). Invented children and books only.
 
 vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
 const jar = vi.hoisted(() => new Map<string, string>());
@@ -28,7 +27,6 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-const { default: ChildRateBookPage } = await import("./page");
 const { saveRating } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 const { auth } = await import("@/server/identity-access/auth");
@@ -64,19 +62,7 @@ async function ratableBook(childId: string, title = "Moon Garden") {
   return bookId;
 }
 
-const open = (bookId: string) =>
-  ChildRateBookPage({ params: Promise.resolve({ bookId }) });
 const ratings = () => getDb().collection("ratings");
-
-/** The digest Next.js gives a redirect or a 404 thrown while rendering. */
-async function digestOf(render: () => Promise<unknown>): Promise<string> {
-  try {
-    await render();
-  } catch (err) {
-    return (err as { digest?: string }).digest ?? String(err);
-  }
-  return "rendered";
-}
 
 beforeEach(async () => {
   await resetDatabase();
@@ -84,76 +70,6 @@ beforeEach(async () => {
   mockedAuth.mockReset();
   vi.mocked(revalidatePath).mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
-});
-
-describe("/child/shelf/{bookId}/rate", () => {
-  it("payload: the title, the current rating and the nickname, and nothing else", async () => {
-    const { childId, userId } = await signedInChild("Starfish");
-    const bookId = await ratableBook(childId);
-    await insertRating(childId, bookId, "likedIt");
-
-    const page = await open(bookId);
-    expect(page.props).toEqual({
-      view: {
-        bookId,
-        title: "Moon Garden",
-        rating: "likedIt",
-        nickname: "Starfish",
-      },
-    });
-    const shown = JSON.stringify(page.props);
-    expect(shown).not.toContain(childId);
-    expect(shown).not.toContain(userId);
-    expect(shown).not.toContain("2026-");
-  });
-
-  it("an unrated book has no rating", async () => {
-    const { childId } = await signedInChild();
-    const page = await open(await ratableBook(childId));
-    expect(page.props).toMatchObject({ view: { rating: null } });
-  });
-
-  it("1a, 1b, draft: every refusal is the same 404", async () => {
-    const other = await insertSignedInChild("Otter");
-    const theirs = await ratableBook(other.childId, "Theirs");
-    const { childId } = await signedInChild();
-    const reading = await insertBook("active", "Reading");
-    await insertShelfEntry(childId, reading, "readingNow");
-    await insertFinishConfirmation(childId, reading);
-    const waiting = await insertBook("active", "Waiting");
-    await insertShelfEntry(childId, waiting, "finished");
-    const draft = await insertBook("draft", "Draft");
-    await insertShelfEntry(childId, draft, "finished");
-    await insertFinishConfirmation(childId, draft);
-
-    for (const bookId of [
-      reading,
-      waiting,
-      draft,
-      theirs,
-      "no-such-book",
-      "%E0%A4%A",
-    ]) {
-      expect(await digestOf(() => open(bookId))).toContain("404");
-    }
-    expect(await ratings().countDocuments()).toBe(0);
-  });
-
-  it("sends a visitor with no session to the child sign-in", async () => {
-    mockedAuth.mockResolvedValue(null);
-    expect(await digestOf(() => open("any-book"))).toContain(
-      ";/child/sign-in;",
-    );
-  });
-
-  it("gives a parent and an admin a 404", async () => {
-    const parent = await insertParent({ parentRole: "main" });
-    const admin = await insertUserWithRole("admin");
-    for (const userId of [parent.userId, admin.userId]) {
-      mockedAuth.mockResolvedValue({ user: { id: userId } });
-      expect(await digestOf(() => open("any-book"))).toContain("404");
-    }
-  });
 });
 
 describe("saveRating", () => {

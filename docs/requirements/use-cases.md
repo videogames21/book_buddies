@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.30
+**Version:** 0.33
 
 ---
 
@@ -51,6 +51,8 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-28]_ | 0.28    | `UC-SHLF-kid-remove-book`, from its design (`design/shlf.md`): 5a now separates a failed save (the child is told the book is still on the shelf and may try again) from one the system cannot confirm (the child is told to look at their shelf), as v0.24 did for `UC-SHLF-parent-remove-book`; from the review of #161, new extension 5b refuses the removal when consent is not confirmed or is revoked (the same message if the child's account was deleted), 1a shows a message with a "Back to my shelf" button, new extension 1b offers a book the Catalog no longer returns as "this book", and the trigger, step 2 and the open issues cite `OI-84` (the child-facing wording); the open issues cite `OI-82` (whether a child may remove a book at all, the client confirmation the Description asks for), `OI-83` (whether the parent is told; team proposal no), `OI-72` (whether a removed book can be recommended again; team proposal yes, no exclusion) and `OI-41` (the kept rating), and `OI-72` now covers a child's removal as well as a parent's. | _McKenzie Mitchell-Richardson_, _Claude_ |
 | _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
+| _[2026-12-02]_ | 0.31    | `OI-47` resolved (team decision 2026-12-02): in `UC-ADM-suspend-parent-account`, suspending the Main Parent also suspends the family's child accounts and its Sub Parent, and suspending a Sub Parent suspends only that Sub Parent, so the Secondary Actors, Description, POST-3, POST-4, steps 4 and 6, extension 4a, the Assumptions and the Open Issues change; an account can carry both its own suspension and the one with its Main Parent and is active only when both are lifted, so in `UC-ADM-reinstate-account` reinstating the Main Parent reinstates the accounts suspended with it unless they also carry their own, and no account in the family can be reinstated while the Main Parent is suspended (Description, step 6, new POST-5, new extension 2c); `UC-ADM-suspend-account` PRE-2 and 2a, `UC-ADM-suspend-parent-account` PRE-2 and 2a, and `UC-ADM-flag-review` 5a let an account suspended only with its Main Parent also be suspended on its own. | _Cabdifataax Maxamuud_, _Claude_ |
+| _[2026-12-01]_ | 0.33    | `UC-PAR-revoke-consent`, from its design (`design/par.md`): consent is revoked for the whole family, not one child at a time (`OI-45`, team proposal for the client to confirm), so the Description, Secondary Actors, PRE-2, POST-1, POST-2, steps 1, 2 and 5, the Consent status row and the Assumptions say so; step 5 no longer sets a child account to consent revoked; 5a is removed, because the child sessions end in the same save, so a failure there is 5b; new 5c says calmly that consent was already withdrawn; 2a revokes and then offers each child's deletion; new open issues cite `OI-85` (how long a revoked family's data is kept), `OI-86` (a suspended family has no parent who can exercise these rights) and `OI-88` (whether the admin may still review a revoked family's flagged note); PRE-1 requires a signed-in Main Parent, since the email link carries no token and 1b asks for sign-in; POST-3 names `OI-88` as a pending exception. `UC-PAR-delete-kid-account` 7a does not offer a new child to a family whose consent is revoked. Other owners' use cases: `UC-ADM-flag-review` gains an open issue citing `OI-88`; `UC-REC-parent-review` gains 4b and 5b (a revoked family's removal and confirmation are refused) and 2a says a revoked family's past-deadline batch still reads as released, but no child sees it and it cannot be confirmed or changed; `UC-REC-kid-onboarding` gains PRE-4 (consent confirmed and not revoked) and 5b (the save is refused after revocation). | _McKenzie Mitchell-Richardson_, _Claude_ |
 
 ---
 
@@ -688,30 +690,30 @@ Deletion covers backups only through their own expiry; the backup window must be
 **Created By:** _Claude_\
 **Date Created:** _2026-10-26_\
 **Primary Actor:** The Main Parent\
-**Secondary Actors:** A Child (can no longer sign in); a Sub Parent (is told)\
+**Secondary Actors:** The family's children (can no longer sign in); a Sub Parent (is told)\
 **Trigger:** The Main Parent taps "Stop collecting my child's information" in account settings, or opens the revoke link in the consent confirmation email (`UC-PAR-onboarding` step 5).\
-**Description:** The Main Parent withdraws consent for a child, so BookBuddies stops using the child's information and collects nothing more from them. The COPPA Rule lets the service end for that child, so the child can no longer sign in (`BR-coppa-parent-rights`, `BR-coppa-parental-consent`). The data already held is kept until the Parent deletes it or the retention policy removes it. This corresponds to `FEAT-consent-privacy`.
+**Description:** The Main Parent withdraws the family's consent, so BookBuddies stops using the information of every child in the family and collects nothing more from them. Consent is per family, so revoking covers all of the family's children (`OI-45`, team proposal 2026-12-01, for the client to confirm). The COPPA Rule lets the service end for those children, so they can no longer sign in (`BR-coppa-parent-rights`, `BR-coppa-parental-consent`). The data already held is kept until the Parent deletes it or the retention policy removes it. This corresponds to `FEAT-consent-privacy`.
 
 **Preconditions:**
 
-- PRE-1. The Parent is the family's Main Parent and is logged in, or has opened a valid revoke link from the consent email.
-- PRE-2. The child account is linked to the family and its consent is active.
+- PRE-1. The Parent is the family's Main Parent and is signed in.
+- PRE-2. The family's consent is active (confirmed and not revoked).
 
 **Postconditions:**
 
-- POST-1. The consent record shows consent revoked for the child, with the date and the method (settings or email link).
-- POST-2. The child's sessions are ended, and the child cannot sign in.
-- POST-3. Nothing further is collected from or about the child, and the child's data is not used for recommendations, statistics or any other purpose.
-- POST-4. The child's existing data is kept until the Parent deletes it (`UC-PAR-delete-child-data`, `UC-PAR-delete-kid-account`) or the retention policy's deadline passes (`BR-coppa-retention`, `OI-22`).
+- POST-1. The family's consent record shows consent revoked, with the date and the method (settings or email link).
+- POST-2. The sessions of every child in the family are ended, and none of them can sign in.
+- POST-3. Nothing further is collected from or about the family's children, and their data is not used for recommendations, statistics or any other purpose. Whether the admin may still review a flagged parent note the family wrote before the revocation (`UC-ADM-flag-review`) is pending as a possible exception (`OI-88`).
+- POST-4. The children's existing data is kept until the Parent deletes it (`UC-PAR-delete-child-data`, `UC-PAR-delete-kid-account`) or the retention policy's deadline passes (`BR-coppa-retention`, `OI-22`).
 - POST-5. Any Sub Parent has an in-app notice.
 
 **Main Success Scenario:**
 
-1. The Parent taps "Stop collecting my child's information" and chooses the child.
-2. The system explains what revoking does: the child can no longer use BookBuddies, nothing more is collected, and the data already held is kept until it is deleted. It offers to delete the data or the account now as well.
+1. The Parent taps "Stop collecting my child's information."
+2. The system explains what revoking does: it covers every child in the family, the children can no longer use BookBuddies, nothing more is collected, and the data already held is kept until it is deleted. It says the Parent can delete each child's data or account once consent is withdrawn.
 3. The system asks the Parent to enter their password.
 4. The Parent enters their password and confirms.
-5. The system records the revocation on the consent record, sets the child account to consent revoked, and ends the child's sessions, in one save.
+5. The system records the revocation on the family's consent record and ends every session of the family's children, in one save.
 6. The system notifies any Sub Parent in-app.
 7. The system confirms the revocation to the Parent. Use case ends.
 
@@ -719,11 +721,11 @@ Deletion covers backups only through their own expiry; the backup window must be
 
 - 1a. The Parent is a Sub Parent. The system does not offer the action (`OI-25`).
 - 1b. The Parent arrived from the email link without being signed in. The system asks the Parent to sign in first, then continues at step 2.
-- 2a. The Parent chooses to delete the data or the account as well. The system revokes consent as in steps 3–5, then continues in `UC-PAR-delete-child-data` or `UC-PAR-delete-kid-account`.
+- 2a. The Parent wants to delete a child's data or account as well. After step 7, the confirmation offers each child's deletion, which continues in `UC-PAR-delete-child-data` or `UC-PAR-delete-kid-account` with that use case's own confirmation.
 - 2b. The Parent cancels. No change.
 - 4a. The password is wrong. The system shows an error and returns to step 3; repeated failures are slowed (`SEC-signin-throttling`).
-- 5a. Ending the child's sessions fails. The revocation is kept, because blocking new sign-ins is what matters; the system retries ending the sessions.
-- 5b. Saving the revocation fails. Nothing changes; the system shows an error and the Parent may retry.
+- 5b. Saving the revocation fails, including ending the children's sessions, which is part of the same save. Nothing changes; the system shows an error and the Parent may retry.
+- 5c. Consent was already revoked, for example by a second tap or another tab. Nothing changes; the system says calmly that consent was already withdrawn.
 
 **Priority:** High — the COPPA right to refuse further collection (`BR-coppa-parent-rights`) applies from the first child.\
 **Frequency of Use:** Rare.\
@@ -733,15 +735,18 @@ Deletion covers backups only through their own expiry; the backup window must be
 
 | Property name  | Data type                        | Validation rule                              | Security or access concerns                                                              | Glossary reference |
 |----------------|----------------------------------|----------------------------------------------|------------------------------------------------------------------------------------------|--------------------|
-| Consent status | enum: pending, confirmed, revoked | per child; set to revoked only by this use case | Parent-visible; the admin sees only whether consent exists (`DI-consent-record`)      | Consent Record     |
+| Consent status | enum: pending, confirmed, revoked | per family (`OI-45`); set to revoked only by this use case | Parent-visible; the admin sees only whether consent exists (`DI-consent-record`)      | Consent Record     |
 | Revoke method  | enum: settings, email link       | system-set                                   | Kept on the consent record                                                               | Consent Record     |
 
 A revoked account is not a suspended account: only the Parent can end a revocation, and the admin cannot reinstate it (`UC-ADM-reinstate-account`).
 
 **Related Use Cases:** `UC-PAR-onboarding` (records the consent and sends the email with the revoke link); `UC-PAR-delete-child-data` and `UC-PAR-delete-kid-account` (offered in step 2); `UC-PAR-review-child-data`\
-**Assumptions:** Consent is revoked one child at a time; a parent revoking for every child repeats the use case (team proposal). The consent record is per family (`DI-consent-record`), so it holds a per-child status.\
+**Assumptions:** Consent is revoked for the whole family at once, because the consent record is per family (`DI-consent-record`). A parent who wants one child to stop while another goes on deletes that child's account instead (`UC-PAR-delete-kid-account`) (team proposal 2026-12-01, `OI-45`, for the client to confirm). A revoked family cannot add a child (`UC-PAR-create-kid-account` PRE-3).\
 **Open Issues:**
-- How a parent gives consent again after revoking, and whether that needs a fresh notice and confirmation email, is not specified (`BR-coppa-parental-consent`, `OI-21`).
+- How a parent gives consent again after revoking, and whether that needs a fresh notice and confirmation email, is not specified (`BR-coppa-parental-consent`, `OI-21`). Until it is, a revoked family stays revoked.
+- How long a revoked family's data is kept when the Parent deletes nothing, now that its only purpose is the Parent's review and deletion (`BR-coppa-retention`, `OI-85`).
+- Suspending the Main Parent suspends the family's Sub Parent too (`UC-ADM-suspend-parent-account`, `OI-47`), so a suspended family has no parent who can sign in to revoke consent here, or to review, export or delete the children's data, and V1 offers no other route (`BR-coppa-parent-rights`, `OI-86`).
+- Whether the admin may still review a flagged parent note of a revoked family (`UC-ADM-flag-review`), or the revocation forbids that use (POST-3, `OI-88`).
 - Whether a revoked child's data is kept until the general retention deadline, or deleted sooner, needs the retention period (`OI-22`). The client accepted 12 months of inactivity as a configurable placeholder and may set different periods for different data types (client answers 2026-10-28, Q9). The consent method is likewise configurable (Q13).
 
 ---
@@ -787,7 +792,7 @@ A revoked account is not a suspended account: only the Parent can end a revocati
 - 4a. The password is wrong, or the nickname does not match. The system shows an error and returns to step 3; a wrong password counts toward the account's failed-password count, the same count sign-in uses, and repeated failures are slowed (`SEC-signin-throttling`).
 - 5a. The child has a flagged parent note, open in `UC-ADM-flag-review` or not, or entries on the dangerous content list. The system deletes them with everything else in step 5. Nothing is kept as safety evidence: V1 reports nothing outside the system (`OI-18`), and `FR-DATA-removal` allows no assumed preservation exception (team proposal 2026-11-19, for the client to confirm, `OI-59`).
 - 5b. Deleting fails part way. Nothing is deleted; the system shows an error and the Parent may retry.
-- 7a. This was the family's last child. The Main Parent account stays, and the Parent is offered `UC-PAR-create-kid-account` on the next sign-in, as in `UC-PAR-onboarding` 8a.
+- 7a. This was the family's last child. The Main Parent account stays, and the Parent is offered `UC-PAR-create-kid-account` on the next sign-in, as in `UC-PAR-onboarding` 8a, unless the family's consent is revoked (`UC-PAR-revoke-consent`): then no child can be added, and the Parent goes to account settings.
 
 **Priority:** High — the COPPA deletion right (`BR-coppa-parent-rights`) applies from the first child.\
 **Frequency of Use:** Rare.\
@@ -899,6 +904,7 @@ _The two quiz use cases are mutually exclusive. Which one a request enters is de
 - PRE-1. The Parent is logged in.
 - PRE-2. A child profile exists, linked to the Parent's account (created by `UC-PAR-create-kid-account`).
 - PRE-3. Onboarding is not already marked complete for this child profile.
+- PRE-4. The family's consent is confirmed and not revoked (`UC-PAR-revoke-consent`).
 
 **Postconditions:**
 
@@ -920,6 +926,7 @@ _The two quiz use cases are mutually exclusive. Which one a request enters is de
 - 1a. If onboarding is already complete, raise an error to the parent. The kid should still be able to access their account like normal.
 - 4a. The Parent tries to add a favorite book that is not in the seed catalog. The system does not accept it; the picker only offers catalog books, so the recommender can use the entry.
 - 5a. The system fails to save the onboarding profile. The system displays an error and keeps every selection the Parent has made so far in the form; onboarding is not marked complete.
+- 5b. The family's consent was revoked before the save (`UC-PAR-revoke-consent`). The system saves nothing, does not mark onboarding complete, and tells the Parent that consent was withdrawn.
 
 **Priority:** High — the recommender's starting profile depends on it, and `FR-ONB-profile` in the SRS places its collection at child account creation.\
 **Frequency of Use:** Once per child profile, at setup; rare after that.\
@@ -1100,9 +1107,11 @@ Quality attributes: the batch should return quickly for the 134-book seed catalo
 
 **Extensions:**
 
-- 2a. The Parent does not open the batch. The system releases the batch to the child unchanged. Parent review is non-blocking, per `BR-parent-ultimate-say`. *This default is a team decision awaiting client confirmation.*
+- 2a. The Parent does not open the batch. The system releases the batch to the child unchanged. Parent review is non-blocking, per `BR-parent-ultimate-say`. *This default is a team decision awaiting client confirmation.* If the family's consent has been revoked (`UC-PAR-revoke-consent`), a batch past its deadline still reads as released, but no child sees it, because the family's children cannot sign in, and it can no longer be confirmed or changed (4b, 5b).
 - 4a. The Parent removes every book. The system releases an empty batch, and the child sees a message that there are no new picks right now and that they can ask again.
+- 4b. The family's consent has been revoked (`UC-PAR-revoke-consent`). The system refuses the removal, changes nothing in the batch, and tells the Parent that consent was withdrawn.
 - 5a. The confirmation fails to save. The system shows an error and keeps the batch pending; nothing is released to the child until the save succeeds.
+- 5b. The family's consent has been revoked (`UC-PAR-revoke-consent`). The system refuses the confirmation, changes nothing in the batch, and tells the Parent that consent was withdrawn.
 - 6a. Release to the child is part of the confirmation's save (step 5): the batch is released whole or not at all. If that save fails, 5a applies; the child never sees a partial batch.
 
 **Priority:** Medium — required by the flow you specified, but no `FEAT-*` in `vision-and-scope.md` v0.4 currently describes parent review of recommendations (see Open Issues).\
@@ -2104,7 +2113,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Preconditions:**
 
 - PRE-1. The admin is logged in with the admin role.
-- PRE-2. The child account exists and is active.
+- PRE-2. The child account exists and is not suspended on its own. It may be suspended with its Main Parent (`UC-ADM-suspend-parent-account`); it then carries both suspensions (`OI-47`).
 
 **Postconditions:**
 
@@ -2126,7 +2135,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Extensions:**
 
 - 1a. No account matches the reference. The system shows a not-found message.
-- 2a. The account is already suspended. The system shows its status; no change.
+- 2a. The account is already suspended on its own. The system shows its status; no change.
 - 4a. The admin cancels. No change.
 - 5a. Ending active sessions fails. The suspension is kept, because blocking new sign-ins is the control that matters. The system retries ending the sessions and shows the admin that retry is pending.
 - 6a. The parent notification cannot be sent. The system retries it and keeps the suspension in place.
@@ -2158,21 +2167,21 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Created By:** _Claude_\
 **Date Created:** _2026-10-26_\
 **Primary Actor:** A System Admin\
-**Secondary Actors:** A Parent (the suspended Main or Sub Parent, who is notified); the family's other parent, if any (is notified)\
+**Secondary Actors:** A Parent (the suspended Main or Sub Parent, who is notified); the family's other parent, if any (is notified, and is suspended too when the Main Parent is suspended)\
 **Trigger:** The admin taps "Suspend parent account" on a parent account, usually from a reported book after warning that parent about false reports (`UC-ADM-block-content` 3a).\
-**Description:** An admin suspends a Main or Sub Parent account so that parent can no longer sign in, for example after repeated false book reports, which `BR-parent-report-book` says may be punished. The admin has the authority to suspend accounts (team decision 2026-10-26). The family's children keep their accounts. This corresponds to `FEAT-parent-book-report`.
+**Description:** An admin suspends a Main or Sub Parent account so that parent can no longer sign in, for example after repeated false book reports, which `BR-parent-report-book` says may be punished. The admin has the authority to suspend accounts (team decision 2026-10-26). Suspending the Main Parent also suspends the family's child accounts and its Sub Parent, if any; suspending a Sub Parent suspends only that Sub Parent (team decision 2026-12-02, `OI-47`). This corresponds to `FEAT-parent-book-report`.
 
 **Preconditions:**
 
 - PRE-1. The admin is logged in with the admin role.
-- PRE-2. The parent account exists and is active.
+- PRE-2. The parent account exists and is not suspended on its own. A Sub Parent may be suspended with their Main Parent; they then carry both suspensions (`OI-47`).
 
 **Postconditions:**
 
 - POST-1. The parent account's status is suspended, with the reason, the admin and the time recorded.
 - POST-2. The parent's sessions are ended, and the parent cannot sign in while suspended.
-- POST-3. The family's child accounts, their data, and the family's other parent account are unchanged.
-- POST-4. The suspended parent, and the family's other parent if there is one, have an in-app notice. The suspended parent's notice is shown on their next sign-in attempt.
+- POST-3. If the suspended parent is the Main Parent, every child account in the family and the Sub Parent, if any, are suspended too, each recorded as suspended with the Main Parent, and their sessions are ended. An account already suspended on its own carries both suspensions and stays suspended until both are lifted. If it is a Sub Parent, the family's child accounts and the Main Parent are unchanged. No account's data is deleted.
+- POST-4. The suspended parent, and the family's other parent if there is one, have an in-app notice. The suspended parent's notice is shown on their next sign-in attempt, and so is the Sub Parent's when the Sub Parent was suspended with the Main Parent.
 - POST-5. The suspension is recorded in the audit log (architecture §8.2.9).
 
 **Main Success Scenario:**
@@ -2180,17 +2189,17 @@ A change to a book's tags affects only future recommendations. Batches already g
 1. The admin finds the parent account by its account reference, or by the parent's name, username or email (`BR-admin-limited-view`).
 2. The system shows the account's status, whether it is a Main or Sub Parent, the number of child accounts in the family, and the false-report warnings already sent to it.
 3. The admin taps "Suspend parent account."
-4. The system asks the admin to choose a reason and confirm, and states that the family's children keep their accounts.
+4. The system asks the admin to choose a reason and confirm, and states which accounts will be suspended: for a Main Parent, the family's child accounts and Sub Parent too; for a Sub Parent, only that account.
 5. The admin chooses a reason and confirms.
-6. The system sets the parent account to suspended and ends its sessions, in one save, and records the suspension.
+6. The system sets the parent account, and for a Main Parent the family's other accounts (POST-3), to suspended and ends their sessions, in one save, and records the suspension.
 7. The system creates the in-app notices.
 8. The system shows the account as suspended to the admin. Use case ends.
 
 **Extensions:**
 
 - 1a. No account matches. The system shows a not-found message.
-- 2a. The account is already suspended. The system shows its status; no change.
-- 4a. The parent is the Main Parent and the family has no Sub Parent. The system warns the admin that no parent will be able to sign in, so no one can review the children's shelves or receive safety alerts in the app until reinstatement; the admin must confirm again (team proposal).
+- 2a. The account is already suspended on its own. The system shows its status; no change.
+- 4a. The parent is the Main Parent. The system warns the admin that every child account in the family, and the Sub Parent if there is one, will be suspended too and no one in the family will be able to sign in until the Main Parent is reinstated; the admin must confirm again (team proposal).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
 - 6a. Ending the sessions fails. The suspension is kept, because blocking new sign-ins is the control that matters; the system retries ending the sessions.
@@ -2210,9 +2219,9 @@ A change to a book's tags affects only future recommendations. Batches already g
 | Warning history   | count and dates of false-report warnings                        | system-computed from `UC-ADM-block-content` 3a    | Admin-visible only                                                 | —                  |
 
 **Related Use Cases:** `UC-ADM-block-content` (the false-report warning that usually comes first); `UC-PAR-report-book` (the reports); `UC-ADM-reinstate-account` (the reverse); `UC-ADM-suspend-account` (suspends a child account instead)\
-**Assumptions:** The children's accounts stay active while a parent is suspended, and safety flags still reach the admin. A Sub Parent's suspension does not affect the Main Parent.\
+**Assumptions:** A Sub Parent's suspension does not affect the Main Parent or the children. Safety flags already raised still reach the admin while a family is suspended.\
 **Open Issues:**
-- **Children while the only parent is suspended.** Whether the children should stay active when no parent can sign in (4a) is a team proposal for the client. Leaving them active keeps their access; it also leaves no parent able to act on a safety alert.
+- **Children while a parent is suspended (answered 2026-12-02, team decision, `OI-47`).** Suspending the Main Parent suspends the family's children and Sub Parent; suspending a Sub Parent does not.
 - How many false reports justify a suspension, and whether the admin must warn first, is not specified (`UC-ADM-block-content` Open Issues).
 
 ---
@@ -2225,7 +2234,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Primary Actor:** A System Admin\
 **Secondary Actors:** A Parent (is notified of the reinstatement)\
 **Trigger:** The admin taps "Reinstate account" on a suspended child or parent account.\
-**Description:** An admin ends a suspension, so the child or parent can sign in and use BookBuddies again with the same account and data. This is the reverse of `UC-ADM-suspend-account`, of the suspension in `UC-ADM-flag-review`, and of `UC-ADM-suspend-parent-account`, and corresponds to `FEAT-flag-review`.
+**Description:** An admin ends a suspension, so the child or parent can sign in and use BookBuddies again with the same account and data. This is the reverse of `UC-ADM-suspend-account`, of the suspension in `UC-ADM-flag-review`, and of `UC-ADM-suspend-parent-account`, and corresponds to `FEAT-flag-review`. Reinstating a Main Parent also reinstates the child and Sub Parent accounts suspended with it. An account can carry both its own suspension and the one with its Main Parent, and is active again only when both are lifted; while the Main Parent is suspended, no other account in the family can be reinstated (team decision 2026-12-02, `OI-47`).
 
 **Preconditions:**
 
@@ -2238,6 +2247,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - POST-2. The child or parent can sign in with their existing username and password.
 - POST-3. The family's parents have an in-app notice that the account is active again.
 - POST-4. Any dangerous content list entry from the suspension is unchanged.
+- POST-5. For a Main Parent, every account suspended with it by `UC-ADM-suspend-parent-account` is active again, with the reinstatement recorded for each, unless it also carries its own suspension; that account stays suspended until its own suspension is lifted.
 
 **Main Success Scenario:**
 
@@ -2246,7 +2256,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 3. The admin taps "Reinstate account."
 4. The system asks the admin to choose a reason and confirm.
 5. The admin chooses a reason and confirms.
-6. The system sets the account to active and records the reinstatement.
+6. The system sets the account, and for a Main Parent the accounts suspended with it (POST-5), to active in one save, and records the reinstatement.
 7. The system notifies the parent in-app.
 8. The system shows the account as active to the admin. Use case ends.
 
@@ -2255,6 +2265,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - 1a. No account matches. The system shows a not-found message.
 - 2a. The account is not suspended. The system shows its status and does not offer "Reinstate account."
 - 2b. The suspension came from `UC-ADM-flag-review` with the content marked as breaking the law and for escalation. The system warns the admin that the escalation is still marked open (`OI-18`) and asks for a second confirmation (team proposal).
+- 2c. The account is a child or Sub Parent account whose Main Parent is suspended, whether or not it also carries its own suspension. The system shows that the account can be reinstated only after the Main Parent is, and does not offer "Reinstate account" for it (team decision 2026-12-02, `OI-47`).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
 - 6a. Saving fails. The account stays suspended; the system shows an error and the admin may retry.
@@ -2512,7 +2523,7 @@ Entries carry account references, which the admin resolves to a child only throu
 - 3a. The entry was resolved by another admin since the list loaded. The system tells the admin, shows the recorded outcome, and returns to the list.
 - 4a. The parent has since changed or removed the note (`BR-parent-content-removal`). The system still shows its retained copy to the admin and says it was changed or removed by the parent.
 - 4b. No passage can be highlighted. The system shows the content without highlights and the flag category.
-- 5a. The account is already suspended. The system shows its status and does not offer "Suspend account." The admin may still unflag the content (6b) or return to the list.
+- 5a. The account is already suspended on its own. The system shows its status and does not offer "Suspend account." An account suspended only with its Main Parent can still be suspended here, and then carries both suspensions (`OI-47`). The admin may still unflag the content (6b) or return to the list.
 - 6a. The admin leaves the entry without choosing. No change; the entry stays open.
 - 6b. The admin taps "Unflag content." The system displays a confirmation asking the admin to confirm that the content does not break the rules. On confirm, the system removes the flag, records the admin, the time, and the decision, marks the entry resolved, and returns to the list. If the admin cancels, no change is made. Use case ends.
 - 8a. The admin cancels the suspension. No change; the system returns to the entry (step 4).
@@ -2550,6 +2561,7 @@ Unflagging is the only way an admin clears a flag. An unflagged entry is not sav
 - **Reinstatement:** `UC-ADM-reinstate-account`. Whether reinstating an account suspended here needs any extra step is open there.
 - **Detection:** V1 uses an internal word list and human review, with no outside service (client answers 2026-10-28, Q6). The word list and the flag categories (violence, self-harm) are not yet written, and the client may want more categories for parent notes, such as personal information. For later growth, each flag is stored with its detection method and version and the admin's decision, so a better detector or a review queue can be added without reshaping the data.
 - **Reporting outside:** the client wants no report to authorities or anyone else in V1, and wants to learn from testing what parents actually enter before seeking legal advice (Q4). `OI-18` stays open for broader release.
+- **Revoked consent:** a family's flagged notes stay in the list after the Main Parent revokes consent (`UC-PAR-revoke-consent`). Whether that review is an allowed exception to POST-3 of `UC-PAR-revoke-consent` (no further use of the children's data) is pending (`OI-88`).
 
 ---
 

@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   INITIAL_CHILD_REMOVE_STATE,
   nextChildRemoveState,
+  SAVE_FAILED_MESSAGE,
   STOP_MESSAGES,
   type ChildRemoveEvent,
   type ChildRemoveState,
 } from "./remove-state";
 
-// design/shlf.md, Tests, "UC-SHLF-kid-remove-book 3, form steps" (all but 5a's
-// SAVE_FAILED, which comes with 5a).
+// design/shlf.md, Tests, "UC-SHLF-kid-remove-book 3, form steps".
 
 const PENDING: ChildRemoveState = { step: "pending" };
 const answer = (code: string): ChildRemoveEvent => ({
@@ -41,6 +41,15 @@ describe("nextChildRemoveState (UC-SHLF-kid-remove-book)", () => {
     );
   });
 
+  it("5a: SAVE_FAILED returns to the confirmation with “Your book is still on your shelf”, and Remove works again", () => {
+    const failed = nextChildRemoveState(PENDING, answer("SAVE_FAILED"));
+    expect(failed).toEqual({ step: "confirm", saveFailed: true });
+    expect(SAVE_FAILED_MESSAGE).toBe(
+      "That didn’t work. Your book is still on your shelf. You can try again.",
+    );
+    expect(nextChildRemoveState(failed, { type: "remove" })).toEqual(PENDING);
+  });
+
   it("5b: CHILD_NOT_FOUND and CONSENT_NOT_CONFIRMED give the ask-a-grown-up message", () => {
     for (const code of ["CHILD_NOT_FOUND", "CONSENT_NOT_CONFIRMED"]) {
       expect(nextChildRemoveState(PENDING, answer(code))).toEqual({
@@ -61,11 +70,10 @@ describe("nextChildRemoveState (UC-SHLF-kid-remove-book)", () => {
     }
   });
 
-  it("a rejected call, OUTCOME_UNKNOWN and any other code say to look at the shelf, never that the book is still there", () => {
+  it("5a: a rejected call, OUTCOME_UNKNOWN and any other code say to look at the shelf, never that the book is still there", () => {
     const events: ChildRemoveEvent[] = [
       { type: "rejected" },
       answer("OUTCOME_UNKNOWN"),
-      answer("SAVE_FAILED"),
       answer("INVALID_INPUT"),
       answer("SOMETHING_NEW"),
     ];

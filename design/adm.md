@@ -73,7 +73,7 @@ classDiagram
         +closeOpenReports(bookId, decision)
     }
     class Shelf {
-        +removeEntriesForBook(bookId)
+        +removeShelfEntriesForBookInTx(tx, bookId)
     }
     class Recommendation {
         +removeFromCurrentLists(bookId)

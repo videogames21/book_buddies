@@ -607,10 +607,16 @@ Integration tests insert suspension records directly, since no suspend action ex
 
 The block design adds no architecture rule. Its Shelf, Recommendation and Notification contracts are linked from their owning designs below.
 
+For `UC-ADM-add-content`:
+
+- Revision history: a v0.12 row records that `design/adm.md` has had its pass for `UC-ADM-add-content`: the Catalog's `books` collection, its indexes and add path, and `requireAdmin()`. It assumes the v0.11 row from the REC design is already merged; if this is merged first, renumber it v0.11. It cites `OI-42` and `OI-43`.
+- §8.2.4: allows pure modules under `src/shared/<component>/` that the browser, the server and the import script share, with no `server-only`, database, clock or session import. Done in this change.
+- §5.2 Catalog row: now says a book is draft until an admin publishes it. The REC design also edits this row to name its two picker reads, so expect a merge conflict to resolve by keeping both edits.
+
 For `UC-ADM-reinstate-account`, made in this change:
 
 - Revision history: a row for the reinstate-account pass.
-- §8.2.8: the list of paired writes gains the reinstatement (closing the account's own record and, for a Main Parent, the records suspended with it, with the family's parent notices and the audit entries), and the rule that an account has at most one open suspension record of each scope, its own and with its Main Parent, enforced by a unique partial index.
+- §8.2.8: the list of paired writes gains the reinstatement (closing the account's own record and, for a Main Parent, the records suspended with it, with the family's parent notices and the audit entries), and the rule that an account has at most one open suspension record of each scope, its own and with its Main Parent, enforced by a unique partial index. It also adds `lockFamilyForSuspension`, which a child's or Sub Parent's reinstatement takes on the family's Consent Record and the Main Parent's suspension writes too, so the two always conflict (2c).
 - §8.2.9: "suspensions" becomes "suspensions and reinstatements".
 - §5.2 Notification row: the notices it stores include account reinstatement notices.
 

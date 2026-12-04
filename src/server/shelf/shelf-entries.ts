@@ -30,15 +30,16 @@ export type ShelfEntryState = {
 };
 
 /**
- * Every entry on the child's shelf, newest move first. The one place both views learn
- * which entries are confirmed, so they cannot disagree. Callers check who is asking.
+ * Every entry on the child's shelf, newest move last, so a moved book stands at the right
+ * end of its shelf. The one place both views learn which entries are confirmed, so they
+ * cannot disagree. Callers check who is asking.
  */
 export async function listEntries(childId: string): Promise<ShelfEntryState[]> {
   const db = getDb();
   const entries = await db
     .collection<ShelfEntryDocument>(SHELF_ENTRIES)
     .find({ childId })
-    .sort({ movedAt: -1, bookId: 1 })
+    .sort({ movedAt: 1, bookId: 1 })
     .toArray();
   const bookIds = entries.map((entry) => entry.bookId);
 

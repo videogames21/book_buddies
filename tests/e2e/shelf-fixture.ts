@@ -36,13 +36,17 @@ export async function addBook(
   return _id;
 }
 
+let lastMoved = 0;
+
+/** Each book is moved later than the one before, so shelving order is shelf order. */
 export async function shelve(
   childId: string,
   bookId: string,
   category: string,
 ) {
   const db = await e2eDb();
+  lastMoved = Math.max(Date.now(), lastMoved + 1);
   await db
     .collection("shelfEntries")
-    .insertOne({ childId, bookId, category, movedAt: new Date() });
+    .insertOne({ childId, bookId, category, movedAt: new Date(lastMoved) });
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useReducer, useRef } from "react";
+import { Popup } from "@/app/_shelf/popup";
+import popup from "@/app/_shelf/popup.module.css";
 import { removeBookFromShelf } from "./actions";
 import {
   INITIAL_REMOVE_STATE,
@@ -9,7 +10,6 @@ import {
   type ShownError,
   type StopReason,
 } from "./remove-state";
-import styles from "./remove.module.css";
 
 const STOP_HEADINGS: Record<StopReason, string> = {
   alreadyOffShelf: "Already off the shelf",
@@ -21,7 +21,7 @@ const STOP_HEADINGS: Record<StopReason, string> = {
 function ErrorLine({ error }: { error: ShownError | null }) {
   if (!error) return null;
   return (
-    <p className={styles.error} role="alert">
+    <p className={popup.error} role="alert">
       {error.message}
       {error.errorId ? ` (Error ID: ${error.errorId})` : ""}
     </p>
@@ -30,22 +30,24 @@ function ErrorLine({ error }: { error: ShownError | null }) {
 
 /**
  * UC-SHLF-parent-remove-book steps 3 to 6. Renders the steps of `remove-state.ts` and
- * holds no rule of its own. "Cancel" is a link back to the shelf with no request (3a).
- * When the form gives way to "Book removed" or a stopped screen, the Remove button the
- * parent pressed is gone, so focus moves to the new screen's heading.
+ * holds no rule of its own. `onClose` is Cancel, with no request (3a); `onDone` goes
+ * back to a shelf that may have changed. When the question gives way to "Book removed" or
+ * a stopped screen, the pressed button is gone, so focus moves to the new heading.
  */
 export function RemoveConfirm({
   childId,
   bookId,
   title,
   nickname,
-  backPath,
+  onClose,
+  onDone,
 }: {
   childId: string;
   bookId: string;
   title: string;
   nickname: string;
-  backPath: string;
+  onClose: () => void;
+  onDone: () => void;
 }) {
   const [state, dispatch] = useReducer(nextRemoveState, INITIAL_REMOVE_STATE);
   const inFlight = useRef(false);
@@ -55,7 +57,11 @@ export function RemoveConfirm({
       resultHeading.current?.focus();
     }
   }, [state.step]);
-  const back = <Link href={backPath}>Back to {nickname}’s shelf</Link>;
+  const back = (
+    <button type="button" className={popup.primary} onClick={onDone}>
+      Back to {nickname}’s shelf
+    </button>
+  );
 
   async function remove() {
     if (state.step !== "confirm" || inFlight.current) return;
@@ -91,42 +97,43 @@ export function RemoveConfirm({
 
   if (state.step === "removed") {
     return (
-      <section className={styles.panel} aria-live="polite">
-        <h1 ref={resultHeading} tabIndex={-1}>
+      <Popup label="Remove from shelf" onClose={onDone}>
+        <h2 ref={resultHeading} tabIndex={-1}>
           Book removed
-        </h1>
-        <p>
+        </h2>
+        <p role="status">
           {title} was removed from {nickname}’s shelf. {nickname} will be told.
         </p>
         {back}
-      </section>
+      </Popup>
     );
   }
 
   if (state.step === "stopped") {
     return (
-      <section className={styles.panel}>
-        <h1 ref={resultHeading} tabIndex={-1}>
+      <Popup label="Remove from shelf" onClose={onDone}>
+        <h2 ref={resultHeading} tabIndex={-1}>
           {STOP_HEADINGS[state.reason]}
-        </h1>
+        </h2>
         <ErrorLine error={state.error} />
         {back}
-      </section>
+      </Popup>
     );
   }
 
   const pending = state.step === "pending";
   return (
-    <section className={styles.panel}>
-      <h1>Remove from shelf?</h1>
+    <Popup label="Remove from shelf" busy={pending} onClose={onClose}>
+      <h2>Remove from shelf?</h2>
       <p>
         Remove <strong>{title}</strong> from <strong>{nickname}</strong>’s
         shelf? {nickname} will be told the book was removed.
       </p>
       <ErrorLine error={pending ? null : state.error} />
-      <div className={styles.actions}>
+      <div className={popup.actions}>
         <button
           type="button"
+          className={popup.primary}
           disabled={pending}
           onClick={() => {
             void remove();
@@ -134,8 +141,15 @@ export function RemoveConfirm({
         >
           {pending ? "Removing…" : "Remove"}
         </button>
-        <Link href={backPath}>Cancel</Link>
+        <button
+          type="button"
+          className={popup.secondary}
+          disabled={pending}
+          onClick={onClose}
+        >
+          Cancel
+        </button>
       </div>
-    </section>
+    </Popup>
   );
 }

@@ -1,0 +1,167 @@
+.popup {
+  width: min(30rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 1rem);
+  padding: 0;
+  border: 2px solid #2f4f45;
+  border-radius: 1rem;
+  background: #fffef9;
+  color: #243735;
+  /* Only for a window too small, or text too large, to hold the pop-up. */
+  overflow: auto;
+}
+.wide {
+  width: min(52rem, calc(100vw - 1rem));
+}
+.wide .body {
+  gap: clamp(0.25rem, 1.5dvh, 0.75rem);
+  padding: clamp(0.5rem, 2.5dvh, 1.5rem) clamp(0.6rem, 3vw, 1.5rem);
+  line-height: 1.25;
+}
+.wide .body h2 {
+  font-size: clamp(1rem, 3.2dvh, 1.5rem);
+  line-height: 1.2;
+}
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  gap: clamp(0.2rem, 1.2dvh, 0.75rem) 0.75rem;
+  margin: 0;
+  text-align: left;
+  font-size: clamp(0.75rem, 2.2dvh, 1.05rem);
+}
+.details dt {
+  color: #4a5547;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.details dd {
+  margin: 0;
+}
+/* Side by side where they fit, to save a line. */
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1rem;
+}
+.status:empty {
+  display: none;
+}
+.popup::backdrop {
+  background: rgb(20 30 28 / 55%);
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.35rem, 1.5dvh, 0.75rem);
+  padding: clamp(0.6rem, 2.5dvh, 1.25rem);
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.body h2,
+.body p {
+  margin: 0;
+}
+.body h2 {
+  font-size: clamp(1.1rem, 4dvh, 1.5rem);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.actions > * {
+  flex: 1 1 8rem;
+  display: flex;
+}
+.primary,
+.secondary,
+.danger {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: clamp(2.75rem, 8dvh, 3.5rem);
+  padding: 0.25rem 0.75rem;
+  border: 2px solid #2f4f45;
+  border-radius: 0.75rem;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.primary {
+  background: #2f4f45;
+  color: #fffef9;
+}
+.secondary {
+  background: transparent;
+  color: #243735;
+}
+/* Side by side in a row; alone in the column they keep their own height. */
+.actions > .primary,
+.actions > .secondary {
+  flex: 1 1 8rem;
+}
+/* Takes something away: outlined in red, unlike the buttons beside it. */
+.danger {
+  border-color: #9d3129;
+  background: transparent;
+  color: #9d3129;
+}
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.error {
+  color: #9d3129;
+}
+/* A book's buttons, Close among them, share as few rows as the width allows. */
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.5rem;
+}
+.buttons > .primary,
+.buttons > .secondary,
+.buttons > .danger {
+  min-height: 2.75rem;
+  height: 100%;
+}
+/* A phone, either way up: tighter rows and smaller words under the details. */
+@media (max-width: 30rem), (max-height: 25rem) {
+  .details {
+    row-gap: 0.2rem;
+  }
+  .wide .status,
+  .wide .buttons {
+    font-size: 0.8rem;
+  }
+  .wide .buttons > .primary,
+  .wide .buttons > .secondary,
+  .wide .buttons > .danger {
+    padding-inline: 0.25rem;
+    font-size: inherit;
+  }
+}
+/* A phone on its side has the least height of all. */
+@media (max-height: 25rem) {
+  .wide .body {
+    gap: 0.2rem;
+    padding-block: 0.25rem;
+  }
+}
+/* The narrowest phones, where a wide system font wraps more of the details. */
+@media (max-width: 22rem) {
+  .wide .body {
+    gap: 0.35rem;
+    padding-block: 0.5rem;
+  }
+}

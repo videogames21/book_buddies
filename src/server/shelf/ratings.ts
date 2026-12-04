@@ -5,7 +5,7 @@ import {
   lockChildForWrite,
 } from "@/server/accounts-family/child-accounts";
 import { lockConsentForWrite } from "@/server/accounts-family/families";
-import { findActiveBookIds, getBooksForShelf } from "@/server/catalog/books";
+import { findActiveBookIds } from "@/server/catalog/books";
 import type { ChildSession } from "@/server/identity-access/sessions";
 import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { now } from "@/server/lib/clock";
@@ -24,13 +24,6 @@ import {
 // UC-SHLF-kid-rate-book (design/shlf.md). The only code that writes `ratings`. The child
 // is always the session's, never a parameter (§8.1). Step 6's follow-up books are
 // deferred (OI-2, OI-32): nothing here calls Recommendation.
-
-export type RatableBook = {
-  bookId: string;
-  title: string;
-  /** The child's current rating of this book, if any. */
-  rating: RatingValue | null;
-};
 
 export type RatingErrorCode =
   | "NOT_RATABLE"
@@ -77,34 +70,6 @@ async function hasFinishConfirmation(
     .collection<FinishConfirmationDocument>(FINISH_CONFIRMATIONS)
     .findOne({ childId, bookId }, { projection: { _id: 1 }, session: tx });
   return found !== null;
-}
-
-/**
- * The rating page's read (steps 1 and 2). `null` for a book that is not on the child's
- * shelf, not in Finished, not confirmed or not active in the Catalog, and for an unknown
- * or malformed ID, so the page gives one 404 for all of them (1a, 1b). The checks are the
- * ones `recordRating` repeats inside its transaction.
- */
-export async function getRatableBook(
-  childSession: ChildSession,
-  bookId: string,
-): Promise<RatableBook | null> {
-  const { childId } = childSession;
-  const entry = await getDb()
-    .collection<ShelfEntryDocument>(SHELF_ENTRIES)
-    .findOne(
-      { childId, bookId, category: "finished" },
-      { projection: { _id: 1 } },
-    );
-  if (!entry || !(await hasFinishConfirmation(childId, bookId))) return null;
-
-  const book = (await getBooksForShelf([bookId])).at(0);
-  if (!book) return null;
-
-  const rating = await getDb()
-    .collection<RatingDocument>(RATINGS)
-    .findOne({ childId, bookId }, { projection: { value: 1 } });
-  return { bookId, title: book.title, rating: rating?.value ?? null };
 }
 
 /**

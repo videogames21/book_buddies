@@ -6,7 +6,7 @@ import { SHELF_SORTS, type ShelfSort } from "./sort";
 /** The parent's choice, one for every child's shelf. */
 export const PARENT_SORT_KEY = "shelf-sort:parent";
 
-// Choices made on this page, which still apply when the browser refuses storage.
+// Choices the browser refused to store. They come before an older stored one.
 const chosen = new Map<string, ShelfSort>();
 const listeners = new Set<() => void>();
 
@@ -27,15 +27,16 @@ function read(key: string): ShelfSort {
     // Storage is blocked.
   }
   const found = SHELF_SORTS.find((choice) => choice.value === stored);
-  return found?.value ?? chosen.get(key) ?? "recent";
+  return chosen.get(key) ?? found?.value ?? "recent";
 }
 
 function save(key: string, sort: ShelfSort) {
-  chosen.set(key, sort);
   try {
     window.localStorage.setItem(key, sort);
+    chosen.delete(key);
   } catch {
     // Storage is blocked or full: the choice lasts until the page is reloaded.
+    chosen.set(key, sort);
   }
   for (const listener of listeners) listener();
 }

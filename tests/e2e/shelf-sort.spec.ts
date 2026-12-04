@@ -127,6 +127,22 @@ test("3g: a browser that refuses to store the choice still sorts", async ({
   await expect(books(page)).toHaveText(["A", "B", "C"]);
 });
 
+test("3g: a new choice applies when storing it fails over an older one", async ({
+  page,
+  context,
+}) => {
+  await childWithThree(context);
+  await open(page, "/child/shelf");
+  await pick(page, "Alphabetical (A–Z)");
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("invented refusal", "QuotaExceededError");
+    };
+  });
+  await pick(page, "Alphabetical Inverse (Z–A)");
+  await expect(books(page)).toHaveText(["C", "B", "A"]);
+});
+
 test("3a: the parent's sort button matches the bar's buttons, and one choice covers every child", async ({
   page,
   context,

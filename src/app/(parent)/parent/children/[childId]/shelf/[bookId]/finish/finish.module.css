@@ -22,3 +22,14 @@
   min-height: 44px;
   padding: 0.45rem 1rem;
 }
+
+.decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.decisions button {
+  min-height: 44px;
+  padding: 0.45rem 1rem;
+}

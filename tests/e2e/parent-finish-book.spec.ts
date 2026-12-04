@@ -265,3 +265,130 @@ test("a failed save stays retryable and a losing tab keeps its unsaved note", as
     otherTab.getByRole("button", { name: "Save", exact: true }),
   ).toHaveCount(0);
 });
+
+test("Not finished yet moves the book back and the child sees the notice until OK", async ({
+  browser,
+  context,
+  page,
+}) => {
+  const { familyId } = await signInParent(context, {
+    parentRole: "main",
+    consentConfirmed: true,
+  });
+  const childContext = await browser.newContext();
+  try {
+    const { childId } = await signInChild(childContext);
+    const db = await e2eDb();
+    await db
+      .collection<{ _id: string }>("children")
+      .updateOne({ _id: childId }, { $set: { familyId } });
+    const bookId = await addBook("Moon Garden");
+    await shelve(childId, bookId, "wantToRead");
+    const childPage = await childContext.newPage();
+    await childPage.goto(`/child/shelf/${bookId}/move`);
+    await childPage
+      .getByRole("button", { name: "Finished", exact: true })
+      .click();
+    await childPage.waitForURL("**/child/shelf?move=awaiting-parent");
+
+    await page.goto("/parent");
+    await page.getByRole("link", { name: "Starfish: Moon Garden" }).click();
+    await page
+      .getByRole("button", { name: "Not finished yet", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toHaveText(
+      "Saved. The book went back on your child's shelf, and they'll see a note about it.",
+    );
+    await expect(page.getByLabel("Note (optional)")).toHaveCount(0);
+    expect(
+      await db.collection("shelfEntries").findOne({ childId, bookId }),
+    ).toMatchObject({ category: "wantToRead" });
+    expect(
+      await db.collection("finishConfirmations").countDocuments({ childId }),
+    ).toBe(0);
+    await page.goto("/parent");
+    await expect(
+      page.getByRole("link", { name: "Starfish: Moon Garden" }),
+    ).toHaveCount(0);
+
+    const notice =
+      "Whoops! Looks like you didn’t finish your book. It went back to where it was.";
+    await childPage.goto("/child/shelf");
+    await expect(childPage.getByText(notice)).toBeVisible();
+    await childPage.reload();
+    await expect(childPage.getByText(notice)).toBeVisible();
+    await childPage.getByRole("button", { name: "OK", exact: true }).click();
+    await expect(childPage.getByText(notice)).toHaveCount(0);
+    await childPage.reload();
+    await expect(childPage.getByText(notice)).toHaveCount(0);
+  } finally {
+    await childContext.close();
+  }
+});
+
+test("Edit note changes and clears a confirmed book's note, and the child never sees it", async ({
+  browser,
+  context,
+  page,
+}) => {
+  const { familyId } = await signInParent(context, {
+    parentRole: "main",
+    consentConfirmed: true,
+  });
+  const childContext = await browser.newContext();
+  try {
+    const { childId } = await signInChild(childContext);
+    const db = await e2eDb();
+    await db
+      .collection<{ _id: string }>("children")
+      .updateOne({ _id: childId }, { $set: { familyId } });
+    const bookId = await addBook("Moon Garden");
+    await shelve(childId, bookId, "finished");
+    await page.goto(`/parent/children/${childId}/shelf/${bookId}/finish`);
+    await page
+      .getByRole("button", { name: "Confirm finished", exact: true })
+      .click();
+    await page.getByLabel("Note (optional)").fill("Loves moon stories");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "Finished confirmed. Your child can now rate this book.",
+    );
+
+    await page.reload();
+    const note = page.getByLabel("Your note about this book");
+    await expect(note).toHaveValue("Loves moon stories");
+    const save = page.getByRole("button", { name: "Save note", exact: true });
+    await note.fill("x".repeat(251));
+    await expect(save).toBeDisabled();
+    await expect(note).toHaveValue("x".repeat(251));
+    await note.fill("Try more space adventures");
+    await save.click();
+    await expect(page.getByRole("status")).toHaveText("Saved");
+    await page.reload();
+    await expect(note).toHaveValue("Try more space adventures");
+    expect(
+      await db.collection("parentNotes").countDocuments({ childId, bookId }),
+    ).toBe(1);
+
+    const childPage = await childContext.newPage();
+    await childPage.goto("/child/shelf");
+    await childPage.getByRole("button", { name: "Moon Garden" }).click();
+    await expect(childPage.getByText("Try more space adventures")).toHaveCount(
+      0,
+    );
+
+    await note.fill("");
+    await save.click();
+    await expect(page.getByRole("status")).toHaveText("Saved");
+    expect(
+      await db.collection("parentNotes").countDocuments({ childId, bookId }),
+    ).toBe(0);
+    expect(
+      await db
+        .collection("finishConfirmations")
+        .countDocuments({ childId, bookId }),
+    ).toBe(1);
+  } finally {
+    await childContext.close();
+  }
+});

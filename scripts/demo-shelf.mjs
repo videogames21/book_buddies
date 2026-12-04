@@ -74,7 +74,12 @@ export async function seedDemoShelf(db, { familyId, parentId, passwordHash }) {
       bookId: removed._id,
       createdAt: minutesAgo(1),
     },
-    { childId, kind: "finish-declined", createdAt: now },
+    {
+      childId,
+      kind: "finish-declined",
+      declinedBookId: "declined-book",
+      createdAt: now,
+    },
   ]);
 
   const { insertedId: batchId } = await db

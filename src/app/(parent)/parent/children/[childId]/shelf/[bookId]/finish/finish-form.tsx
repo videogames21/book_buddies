@@ -2,14 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { confirmFinish, type FinishActionResult } from "./actions";
+import {
+  confirmFinish,
+  declineFinish,
+  type DeclineActionResult,
+  type FinishActionResult,
+} from "./actions";
 import { finishNoteLength, MAX_FINISH_NOTE_LENGTH } from "./schema";
 import type { FinishInput } from "@/server/shelf/finish";
 import styles from "./finish.module.css";
 
 type FinishSubmission = {
   attemptId: FormDataEntryValue | null;
-  result: FinishActionResult;
+  decision: "confirm" | "decline";
+  result: FinishActionResult | DeclineActionResult;
 };
 
 export function FinishForm({
@@ -23,8 +29,20 @@ export function FinishForm({
     FormData
   >(async (_previous, form) => {
     const attemptId = form.get("attemptId");
-    const result = await confirmFinish(null, form);
-    return { attemptId, result };
+    // The submitting button names the decision: "Save" confirms (step 8) and
+    // "Not finished yet" declines (4b). Both send the same page fields.
+    if (form.get("decision") === "decline") {
+      return {
+        attemptId,
+        decision: "decline",
+        result: await declineFinish(null, form),
+      };
+    }
+    return {
+      attemptId,
+      decision: "confirm",
+      result: await confirmFinish(null, form),
+    };
   }, null);
   const [isRefreshing, startRefresh] = useTransition();
   const [showNote, setShowNote] = useState(false);
@@ -50,8 +68,27 @@ export function FinishForm({
     if (needsRefresh) router.refresh();
   }, [needsRefresh, router]);
 
+  const refreshButton = (
+    <button
+      type="button"
+      disabled={isRefreshing}
+      onClick={() => {
+        startRefresh(() => {
+          router.refresh();
+        });
+      }}
+    >
+      Refresh book status
+    </button>
+  );
+
   if (submission?.result.ok)
-    return (
+    return submission.decision === "decline" ? (
+      <p role="status">
+        Saved. The book went back on your child's shelf, and they'll see a note
+        about it.
+      </p>
+    ) : (
       <p role="status">
         Finished confirmed. Your child can now rate this book.
       </p>
@@ -86,14 +123,29 @@ export function FinishForm({
       />
       <input type="hidden" name="attemptId" value={fields.attemptId} />
       {!showNote ? (
-        <button
-          type="button"
-          onClick={() => {
-            setShowNote(true);
-          }}
-        >
-          Confirm finished
-        </button>
+        <>
+          <div className={styles.decisions}>
+            <button
+              type="button"
+              disabled={locked}
+              onClick={() => {
+                setShowNote(true);
+              }}
+            >
+              Confirm finished
+            </button>
+            <button
+              type="submit"
+              name="decision"
+              value="decline"
+              disabled={locked}
+            >
+              {isSaving ? "Saving…" : "Not finished yet"}
+            </button>
+          </div>
+          {error && <p role="alert">{error.message}</p>}
+          {needsRefresh && refreshButton}
+        </>
       ) : (
         <>
           <p id="finish-note-purpose">
@@ -127,19 +179,14 @@ export function FinishForm({
           )}
           {error && <p role="alert">{error.message}</p>}
           {needsRefresh ? (
-            <button
-              type="button"
-              disabled={isRefreshing}
-              onClick={() => {
-                startRefresh(() => {
-                  router.refresh();
-                });
-              }}
-            >
-              Refresh book status
-            </button>
+            refreshButton
           ) : (
-            <button type="submit" disabled={locked || tooLong}>
+            <button
+              type="submit"
+              name="decision"
+              value="confirm"
+              disabled={locked || tooLong}
+            >
               {isSaving ? "Saving…" : "Save"}
             </button>
           )}

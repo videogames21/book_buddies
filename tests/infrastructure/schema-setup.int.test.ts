@@ -554,13 +554,23 @@ it("creates childNotices with a childId and seenAt index, holding the book ID on
   await expect(
     notices.insertOne({ ...notice, parentId: "p" }),
   ).rejects.toThrow();
-  // A declined finish names no book; a removal must name one.
+  // A declined finish names no book but keeps its internal receipt; a removal must
+  // name its book and has no receipt (UC-SHLF-par-finish-book 4b).
   const { bookId: _id, ...noBook } = notice;
+  const declined = {
+    ...noBook,
+    kind: "finish-declined",
+    declinedBookId: "book-1",
+  };
+  await expect(notices.insertOne({ ...declined })).resolves.toBeTruthy();
+  await expect(
+    notices.insertOne({ ...declined, bookId: "book-1" }),
+  ).rejects.toThrow();
   await expect(
     notices.insertOne({ ...noBook, kind: "finish-declined" }),
-  ).resolves.toBeTruthy();
+  ).rejects.toThrow();
   await expect(
-    notices.insertOne({ ...notice, kind: "finish-declined" }),
+    notices.insertOne({ ...notice, declinedBookId: "book-1" }),
   ).rejects.toThrow();
   await expect(notices.insertOne({ ...noBook })).rejects.toThrow();
   const { createdAt: _at, ...undated } = notice;

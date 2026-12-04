@@ -9,6 +9,7 @@ import { removeBookFromMyShelf } from "./actions";
 import {
   INITIAL_CHILD_REMOVE_STATE,
   nextChildRemoveState,
+  SAVE_FAILED_MESSAGE,
   STOP_MESSAGES,
 } from "./remove-state";
 
@@ -89,6 +90,9 @@ export function RemoveConfirm({
         Any rating you gave and any finish your grown-up confirmed will stay
         saved. A finished mark comes back if you put the book back.
       </p>
+      {state.step === "confirm" && state.saveFailed ? (
+        <p role="alert">{SAVE_FAILED_MESSAGE}</p>
+      ) : null}
       <button
         type="button"
         className={styles.primary}

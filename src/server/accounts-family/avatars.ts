@@ -26,6 +26,9 @@ export const AVATAR_KEYS = [
 
 export type AvatarKey = (typeof AVATAR_KEYS)[number];
 
+export const AVATAR_ASSET_QUERY = "?v=kenney-redux-1";
+
 export function avatarSrc(key: AvatarKey): string {
-  return `/avatars/${key}.png`;
+  // Keep stored keys and filenames stable while giving new artwork a fresh cache key.
+  return `/avatars/${key}.png${AVATAR_ASSET_QUERY}`;
 }

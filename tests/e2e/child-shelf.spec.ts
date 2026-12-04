@@ -122,7 +122,12 @@ test("an empty shelf says to find a book, and each notice stays until OK", async
   const db = await e2eDb();
   await db.collection("childNotices").insertMany([
     { childId, kind: "book-removed", bookId: removed, createdAt: new Date(1) },
-    { childId, kind: "finish-declined", createdAt: new Date(2) },
+    {
+      childId,
+      kind: "finish-declined",
+      declinedBookId: "declined-book",
+      createdAt: new Date(2),
+    },
     // The Catalog returns no such book, so this notice has no title.
     {
       childId,
@@ -160,7 +165,12 @@ test("after OK, Back does not bring the notice back", async ({
   const db = await e2eDb();
   await db
     .collection("childNotices")
-    .insertOne({ childId, kind: "finish-declined", createdAt: new Date() });
+    .insertOne({
+      childId,
+      kind: "finish-declined",
+      declinedBookId: "declined-book",
+      createdAt: new Date(),
+    });
   await openShelf(page);
   await page.getByRole("button", { name: "OK" }).click();
   await expect(page.getByText(FINISH_NOTICE)).toHaveCount(0);
@@ -218,7 +228,12 @@ test("an OK that cannot be sent keeps the notice and can be tried again", async 
   const db = await e2eDb();
   await db
     .collection("childNotices")
-    .insertOne({ childId, kind: "finish-declined", createdAt: new Date() });
+    .insertOne({
+      childId,
+      kind: "finish-declined",
+      declinedBookId: "declined-book",
+      createdAt: new Date(),
+    });
   await openShelf(page);
   await page.route("**/child/shelf", (route) =>
     route.request().method() === "POST" ? route.abort() : route.fallback(),
@@ -241,7 +256,12 @@ for (const now of ["signed out", "signed in as a parent"] as const) {
     const db = await e2eDb();
     await db
       .collection("childNotices")
-      .insertOne({ childId, kind: "finish-declined", createdAt: new Date() });
+      .insertOne({
+        childId,
+        kind: "finish-declined",
+        declinedBookId: "declined-book",
+        createdAt: new Date(),
+      });
     await openShelf(page);
     if (now === "signed out") {
       await db.collection("sessions").deleteOne({ _id: sessionId });

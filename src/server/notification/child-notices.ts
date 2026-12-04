@@ -26,17 +26,23 @@ export async function ensureChildNoticeIndexes(db: Db): Promise<void> {
       kind: { enum: [...CHILD_NOTICE_KINDS] },
       // The catalog's book IDs are UUID strings.
       bookId: { bsonType: "string", minLength: 1 },
+      // Internal receipt of a decline (design/shlf.md, "A decline's receipt names its
+      // book"). No reader projects it, so the child-facing notice is unchanged.
+      declinedBookId: { bsonType: "string", minLength: 1, maxLength: 100 },
       createdAt: { bsonType: "date" },
       seenAt: { bsonType: "date" },
     },
-    // A removal names its book; a declined finish names none (fixed wording).
+    // A removal names its book; a declined finish names none (fixed wording) and keeps
+    // the declined book only in `declinedBookId`.
     oneOf: [
       {
         properties: { kind: { enum: ["book-removed"] } },
         required: ["bookId"],
+        not: { required: ["declinedBookId"] },
       },
       {
         properties: { kind: { enum: ["finish-declined"] } },
+        required: ["declinedBookId"],
         not: { required: ["bookId"] },
       },
     ],

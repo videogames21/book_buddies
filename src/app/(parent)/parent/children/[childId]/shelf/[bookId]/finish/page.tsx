@@ -6,6 +6,7 @@ import { avatarSrc } from "@/server/accounts-family/avatars";
 import { requireParent } from "@/server/identity-access/sessions";
 import { getFinishState } from "@/server/shelf/finish";
 import { FinishForm } from "./finish-form";
+import { FinishNoteForm } from "./note-form";
 import { finishRecordId } from "./schema";
 import styles from "./finish.module.css";
 
@@ -76,7 +77,11 @@ export default async function FinishPage({
           {state.kind === "confirmed" && (
             <>
               <p>This book's finish is confirmed.</p>
-              {state.note && <p>{state.note}</p>}
+              <FinishNoteForm
+                childId={childId}
+                bookId={bookId}
+                note={state.note}
+              />
             </>
           )}
         </>

@@ -1231,7 +1231,7 @@ Errors use the §8.2.1 shape. Messages are short and written for a child, and sa
 
 **An unconfirmed move into Finished remembers the source category.** Set `previousCategory` from the entry the transaction read. Awaiting confirmation is derived from Finished and the absence of a confirmation. The child sees the grayed-out entry and the parent sees the existing confirmation prompt on the next read. Clear the source on every other move. A confirmed book keeps its confirmation, icon and stored rating in all categories, with **Rate** offered in Finished only under the proposal in `OI-75`. Rejected: always restoring Reading Now on a decline, which loses the child's actual starting category.
 
-**Leaving an unconfirmed Finished entry needs explicit retraction.** Ask first and perform no writes. Only resubmitting with the child's confirmation can retract it. If a parent has already confirmed it when the child resubmits, the ordinary confirmed-book move applies and preserves that confirmation. If the child cancels, the entry and parent prompt stay. Rejected: moving straight out, which could cancel a parent's pending request without the child realizing.
+**Leaving an unconfirmed Finished entry needs explicit retraction.** Ask first and perform no writes. Only resubmitting with the child's confirmation can retract it. If a parent confirms first, refuse the stale retraction with `FINISH_ALREADY_CONFIRMED` and leave the book in Finished. A stale retraction should not silently move a book the parent just confirmed. The child can choose a category again to move the confirmed book while preserving its confirmation. If the child cancels, the entry and parent prompt stay. Rejected: moving straight out, which could cancel a parent's pending request without the child realizing.
 
 **A move takes no Catalog write lock.** `OI-58` uses `lockActiveBookForWrite` when a write puts a new book in front of the child. A move updates a shelf entry the block transaction deletes. Block-first returns `BOOK_NOT_FOUND` after the retry reads Catalog. Move-first can succeed before the block removes the entry. A later return to draft is hidden on the next shelf read. Rejected: taking the Catalog write lock on ordinary moves, which would serialize children moving the same existing book across shelves without adding block protection.
 
@@ -1807,12 +1807,15 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 
 ## What the build changed
 
-**Built for `UC-SHLF-kid-move-book` (#77):** The move page replaces its placeholder, and the Shelf transaction saves `previousCategory` and increments `writeVersion` with each actual move. The parent's shelf reads the awaiting state from the entry. The parent home prompt and stale-form rejection belong to `UC-SHLF-par-finish-book`; that use case still needs an implementation.
+**Built for `UC-SHLF-kid-move-book` (#77):** The move page replaces its placeholder, and the Shelf transaction saves `previousCategory` and increments `writeVersion` with each actual move. The parent's shelf reads the awaiting state from the entry. The parent home prompt and stale-form rejection belong to `UC-SHLF-par-finish-book`.
 
 - **Shelf feedback:** A newly awaiting finish returns the child to the shelf with "Ask a parent to confirm that you finished reading this book." If the book disappears after the picker loads, the action returns to the shelf with "This book isn’t on your shelf right now." Opening the picker for an unavailable book shows "This book isn’t available to move right now." and a **Back to shelf** link.
 - **Retraction:** The warning names the selected destination. Selecting a different category shows a fresh warning for that destination. Only **Retract completion** submits the displayed destination for confirmation.
+- **Confirmation during retraction:** If the parent confirms before the child's retraction commits, the stale retraction leaves the entry in Finished and tells the child that the book is already confirmed. The child can still choose a category to make an ordinary move while retaining the confirmation.
 - **Refusal and retry copy:** Missing consent or child: "Something went wrong. Please ask a grown-up." Invalid choice: "Please choose a category from this page." Known failure: "That didn’t save. Tap the category again." Unconfirmed save: "We couldn’t check that it saved. Look at the book on your shelf before trying again."
 - **Deploy:** Run `npm run db:setup` against the target database before deploying the application so the shelf validator accepts `previousCategory` and `writeVersion`.
+
+**Built for `UC-SHLF-par-finish-book` (#80), part 1:** The parent home lists awaiting finishes, and the finish page confirms an eligible entry with an optional note and opens child rating. A pre-existing confirmation shows its note read-only until the note-edit flow is built. Declining and note editing follow in part 2. Run `npm run db:setup` before deploying so the validators accept book-linked finish notes and shelf source categories.
 
 Built as `UC-SHLF-parent-view-shelf` and checked against this design. Deliberate departures:
 

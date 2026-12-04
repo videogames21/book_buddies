@@ -34,10 +34,13 @@ const { MoveForm } = await import("./move-form");
 const { moveBook } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 const { auth } = await import("@/server/identity-access/auth");
+const { getFamilyIdForChild } =
+  await import("@/server/accounts-family/child-accounts");
 const { sessionCookie } =
   await import("@/server/identity-access/session-cookie");
 const { getDb } = await import("@/server/lib/db");
 const { setClock, resetClock } = await import("@/server/lib/clock");
+const { confirmFinish, getFinishState } = await import("@/server/shelf/finish");
 const mockedAuth = vi.mocked(
   auth as unknown as () => Promise<{ user: { id: string } } | null>,
 );
@@ -252,6 +255,55 @@ describe("moveBook server action", () => {
       category: "wantToRead",
       writeVersion: 1,
     });
+  });
+
+  it("refuses a parent's old confirmation after the child retracts and finishes again at the same time", async () => {
+    const { childId } = await signedInChild();
+    const familyId = await getFamilyIdForChild(childId);
+    if (!familyId) throw new Error("missing fixture family");
+    const parentRole = "main" as const;
+    const parent = await insertParent({
+      parentRole,
+      familyId: new ObjectId(familyId),
+    });
+    const bookId = await insertBook("active", "Moon Garden");
+    await insertShelfEntry(childId, bookId, "finished", AT);
+
+    const opened = await getFinishState(familyId, childId, bookId);
+    if (opened?.kind !== "awaiting") throw new Error("missing pending finish");
+    const attempt = {
+      childId,
+      bookId,
+      expectedEntryId: opened.expectedEntryId,
+      expectedWriteVersion: opened.expectedWriteVersion,
+      attemptId: new ObjectId().toHexString(),
+    };
+
+    const retract = await moveBook(bookId, null, input("readingNow"));
+    expect(
+      await digestOf(() =>
+        moveBook(bookId, retract, input("readingNow", true)),
+      ),
+    ).toContain(";/child/shelf;");
+    expect(
+      await digestOf(() => moveBook(bookId, null, input("finished"))),
+    ).toContain(";/child/shelf?move=awaiting-parent;");
+
+    const latest = await entryOf(childId, bookId);
+    expect(latest).toMatchObject({ category: "finished", movedAt: AT });
+    expect(latest?._id.toHexString()).toBe(attempt.expectedEntryId);
+    expect(
+      await confirmFinish({ ...parent, parentRole }, attempt, null),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "FINISH_NOT_WAITING" },
+    });
+    expect(await entryOf(childId, bookId)).toEqual(latest);
+    expect(
+      await getDb()
+        .collection("finishConfirmations")
+        .findOne({ childId, bookId }),
+    ).toBeNull();
   });
 
   it("two real actions at a fixed clock preserve the row, rating and confirmation", async () => {

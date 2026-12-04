@@ -1,0 +1,303 @@
+import "server-only";
+import {
+  MongoError,
+  MongoErrorLabel,
+  MongoServerError,
+  ObjectId,
+} from "mongodb";
+import {
+  getChildForFamily,
+  listChildrenForFamily,
+  lockChildForWrite,
+} from "@/server/accounts-family/child-accounts";
+import { lockConsentForWrite } from "@/server/accounts-family/families";
+import {
+  getFinishNote,
+  insertParentNote,
+  type NoteState,
+} from "@/server/accounts-family/parent-notes";
+import type { AvatarKey } from "@/server/accounts-family/avatars";
+import { appendNoteFlagAudit } from "@/server/audit/audit-log";
+import {
+  getBooksForShelf,
+  lockActiveBookForWrite,
+} from "@/server/catalog/books";
+import type { ParentSession } from "@/server/identity-access/sessions";
+import { fail, ok, type ActionResult } from "@/server/lib/action-result";
+import { now } from "@/server/lib/clock";
+import { getDb, withTransaction } from "@/server/lib/db";
+import { logUnexpectedError } from "@/server/lib/log";
+import { insertNoteFlag } from "@/server/safety-flagging/note-flags";
+import type { ScreenResult } from "@/server/safety-flagging/screen-note";
+import {
+  FINISH_CONFIRMATIONS,
+  SHELF_ENTRIES,
+  type FinishConfirmationDocument,
+  type ShelfCategory,
+  type ShelfEntryDocument,
+} from "./shelf-collections";
+
+export function finishNoteState(screening: ScreenResult | null): NoteState {
+  return screening?.state ?? "check_not_run";
+}
+
+export type AwaitingFinish = {
+  childId: string;
+  nickname: string;
+  avatar: AvatarKey;
+  bookId: string;
+  title: string;
+};
+
+const entries = () => getDb().collection<ShelfEntryDocument>(SHELF_ENTRIES);
+const confirmations = () =>
+  getDb().collection<FinishConfirmationDocument>(FINISH_CONFIRMATIONS);
+
+/** UC-SHLF-par-finish-book step 1. The family child IDs scope both shelf reads. */
+export async function listAwaitingFinishesForFamily(
+  familyId: string,
+): Promise<AwaitingFinish[]> {
+  const children = await listChildrenForFamily(familyId);
+  if (children.length === 0) return [];
+  const childrenById = new Map(children.map((child) => [child._id, child]));
+  const finished = await entries()
+    .find({ childId: { $in: [...childrenById.keys()] }, category: "finished" })
+    .sort({ movedAt: 1, _id: 1 })
+    .toArray();
+  if (finished.length === 0) return [];
+
+  const [confirmed, books] = await Promise.all([
+    confirmations()
+      .find({
+        childId: { $in: [...childrenById.keys()] },
+        bookId: { $in: finished.map((entry) => entry.bookId) },
+      })
+      .project<Pick<FinishConfirmationDocument, "childId" | "bookId">>({
+        _id: 0,
+        childId: 1,
+        bookId: 1,
+      })
+      .toArray(),
+    getBooksForShelf(finished.map((entry) => entry.bookId)),
+  ]);
+  const confirmedKeys = new Set(
+    confirmed.map(({ childId, bookId }) => JSON.stringify([childId, bookId])),
+  );
+  const titles = new Map(books.map(({ id, title }) => [id, title]));
+  return finished.flatMap(({ childId, bookId }) => {
+    const child = childrenById.get(childId);
+    const title = titles.get(bookId);
+    if (
+      !child ||
+      title === undefined ||
+      confirmedKeys.has(JSON.stringify([childId, bookId]))
+    ) {
+      return [];
+    }
+    return [
+      {
+        childId,
+        bookId,
+        title,
+        nickname: child.nickname,
+        avatar: child.avatar,
+      },
+    ];
+  });
+}
+
+export type FinishState =
+  | { kind: "not-waiting"; category?: ShelfCategory }
+  | { kind: "unavailable" }
+  | ({ kind: "confirmed"; note: string | null } & AwaitingFinish)
+  | ({
+      kind: "awaiting";
+      expectedEntryId: string;
+      expectedWriteVersion: number;
+    } & AwaitingFinish);
+
+export async function getFinishState(
+  familyId: string,
+  childId: string,
+  bookId: string,
+): Promise<FinishState | null> {
+  const child = await getChildForFamily(familyId, childId);
+  if (!child) return null;
+  const [entry, confirmation, books] = await Promise.all([
+    entries().findOne({ childId, bookId }),
+    confirmations().findOne({ childId, bookId }, { projection: { _id: 1 } }),
+    getBooksForShelf([bookId]),
+  ]);
+  const book = books.at(0);
+  if (!book) return entry || confirmation ? { kind: "unavailable" } : null;
+  const card = {
+    childId,
+    bookId,
+    title: book.title,
+    nickname: child.nickname,
+    avatar: child.avatar,
+  };
+  if (confirmation) {
+    return {
+      ...card,
+      kind: "confirmed",
+      note: await getFinishNote(familyId, childId, bookId),
+    };
+  }
+  if (entry?.category !== "finished")
+    return { kind: "not-waiting", category: entry?.category };
+  return {
+    ...card,
+    kind: "awaiting",
+    expectedEntryId: entry._id.toHexString(),
+    expectedWriteVersion: entry.writeVersion ?? 0,
+  };
+}
+
+export type FinishInput = {
+  childId: string;
+  bookId: string;
+  expectedEntryId: string;
+  expectedWriteVersion: number;
+  attemptId: string;
+  note?: string;
+};
+
+const MESSAGES = {
+  CHILD_NOT_FOUND: "We couldn't find that child.",
+  BOOK_NOT_AVAILABLE:
+    "This book isn't available right now, so nothing was saved.",
+  CONSENT_NOT_CONFIRMED: "We couldn't save that right now.",
+  FINISH_NOT_WAITING:
+    "This book isn't waiting for a decision any more, so nothing was saved.",
+  FINISH_ALREADY_DECIDED: "This book's finish was already confirmed.",
+  SAVE_FAILED: "We couldn't save that. Nothing was saved.",
+  OUTCOME_UNKNOWN: "We couldn't confirm whether that was saved.",
+};
+
+export type FinishErrorCode = keyof typeof MESSAGES;
+type FinishResult = ActionResult<{ state: "confirmed" }, FinishErrorCode>;
+
+class Refusal extends Error {
+  constructor(readonly code: FinishErrorCode) {
+    super(code);
+  }
+}
+
+export async function confirmFinish(
+  parent: ParentSession,
+  input: FinishInput,
+  screening: ScreenResult | null,
+): Promise<FinishResult> {
+  const {
+    childId,
+    bookId,
+    expectedEntryId,
+    expectedWriteVersion,
+    attemptId,
+    note,
+  } = input;
+  const key = { childId, bookId };
+  const confirmationId = new ObjectId(attemptId);
+  const confirmed = () => ok({ state: "confirmed" as const });
+  try {
+    return await withTransaction(async (tx) => {
+      if (!(await getChildForFamily(parent.familyId, childId, tx)))
+        throw new Refusal("CHILD_NOT_FOUND");
+      if (!(await lockChildForWrite(tx, childId)))
+        throw new Refusal("CHILD_NOT_FOUND");
+      if (!(await lockConsentForWrite(tx, parent.familyId)))
+        throw new Refusal("CONSENT_NOT_CONFIRMED");
+
+      const existing = await confirmations().findOne(key, {
+        session: tx,
+        projection: { _id: 1 },
+      });
+      // Abort both lock writes when this is a repeated submission.
+      if (existing?._id.equals(confirmationId)) throw new AlreadyConfirmed();
+      if (existing) throw new Refusal("FINISH_ALREADY_DECIDED");
+      if (!(await lockActiveBookForWrite(tx, bookId)))
+        throw new Refusal("BOOK_NOT_AVAILABLE");
+
+      const updated = await entries().updateOne(
+        {
+          _id: new ObjectId(expectedEntryId),
+          ...key,
+          category: "finished",
+          ...(expectedWriteVersion === 0
+            ? {
+                $or: [
+                  { writeVersion: 0 },
+                  { writeVersion: { $exists: false } },
+                  { writeVersion: { $type: "null" as const } },
+                ],
+              }
+            : { writeVersion: expectedWriteVersion }),
+        },
+        { $inc: { writeVersion: 1 }, $unset: { previousCategory: "" } },
+        { session: tx },
+      );
+      if (updated.matchedCount !== 1) throw new Refusal("FINISH_NOT_WAITING");
+      await confirmations().insertOne(
+        {
+          _id: confirmationId,
+          ...key,
+          confirmedByParentId: new ObjectId(parent.userId),
+          confirmedAt: now(),
+        },
+        { session: tx },
+      );
+      if (note) {
+        const noteId = await insertParentNote(
+          tx,
+          childId,
+          note,
+          finishNoteState(screening),
+          bookId,
+        );
+        if (screening?.state === "flagged") {
+          const flagId = await insertNoteFlag(tx, noteId, childId, screening);
+          await appendNoteFlagAudit(tx, parent.userId, childId, flagId);
+        }
+      }
+      return confirmed();
+    });
+  } catch (err) {
+    if (err instanceof AlreadyConfirmed) return confirmed();
+    if (err instanceof Refusal) return fail(err.code, MESSAGES[err.code]);
+    if (
+      err instanceof MongoServerError &&
+      err.code === 11000 &&
+      (err.keyPattern as Record<string, unknown> | undefined)?.childId === 1 &&
+      (err.keyPattern as Record<string, unknown> | undefined)?.bookId === 1
+    ) {
+      return fail("FINISH_ALREADY_DECIDED", MESSAGES.FINISH_ALREADY_DECIDED);
+    }
+    const id = logUnexpectedError("confirmFinish", err);
+    if (!(
+      err instanceof MongoError &&
+      err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
+    )) {
+      return fail("SAVE_FAILED", MESSAGES.SAVE_FAILED, id);
+    }
+    try {
+      if (await getChildForFamily(parent.familyId, childId)) {
+        const receipt = await confirmations().findOne(key, {
+          projection: { _id: 1 },
+          readConcern: { level: "majority" },
+        });
+        if (receipt?._id.equals(confirmationId)) return confirmed();
+        if (receipt)
+          return fail(
+            "FINISH_ALREADY_DECIDED",
+            MESSAGES.FINISH_ALREADY_DECIDED,
+          );
+      }
+    } catch (readbackError) {
+      logUnexpectedError("confirmFinish receipt", readbackError);
+    }
+    return fail("OUTCOME_UNKNOWN", MESSAGES.OUTCOME_UNKNOWN, id);
+  }
+}
+
+class AlreadyConfirmed extends Error {}

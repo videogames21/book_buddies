@@ -29,6 +29,8 @@ const MESSAGES: Record<MoveActionErrorCode, string> = {
   NOT_A_CHILD: "Something went wrong. Please ask a grown-up.",
   BOOK_NOT_FOUND: "This book isn’t on your shelf right now.",
   NOT_ON_SHELF: "This book isn’t on your shelf right now.",
+  FINISH_ALREADY_CONFIRMED:
+    "Your parent already confirmed this book. Choose a category if you still want to move it.",
   CHILD_NOT_FOUND: "Something went wrong. Please ask a grown-up.",
   CONSENT_NOT_CONFIRMED: "Something went wrong. Please ask a grown-up.",
   INVALID_INPUT: "Please choose a category from this page.",

@@ -117,7 +117,7 @@ export function ShelfBrowser({
               <li>
                 <Link
                   prefetch={false}
-                  href={`${base}/${selected.bookId}/finish`}
+                  href={`${base}/${encodeURIComponent(selected.bookId)}/finish`}
                 >
                   Confirm finished
                 </Link>
@@ -127,7 +127,7 @@ export function ShelfBrowser({
               <li>
                 <Link
                   prefetch={false}
-                  href={`${base}/${selected.bookId}/finish`}
+                  href={`${base}/${encodeURIComponent(selected.bookId)}/finish`}
                 >
                   Edit note
                 </Link>

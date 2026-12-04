@@ -6,7 +6,7 @@ import {
   lockChildForWrite,
 } from "@/server/accounts-family/child-accounts";
 import { lockConsentForWrite } from "@/server/accounts-family/families";
-import { findActiveBookIds, getBooksForShelf } from "@/server/catalog/books";
+import { findActiveBookIds } from "@/server/catalog/books";
 import type { ChildSession } from "@/server/identity-access/sessions";
 import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { now } from "@/server/lib/clock";
@@ -19,19 +19,13 @@ import {
   type ShelfEntryDocument,
 } from "./shelf-collections";
 
-// UC-SHLF-kid-move-book (design/shlf.md). Both reads and writes use only the
+// UC-SHLF-kid-move-book (design/shlf.md). Reads and writes use only the
 // authenticated child's ID. Dates and other family's books are never action payloads.
-
-export type MovableBook = {
-  bookId: string;
-  title: string;
-  category: ShelfCategory;
-  awaitingConfirmation: boolean;
-};
 
 export type MoveBookErrorCode =
   | "BOOK_NOT_FOUND"
   | "NOT_ON_SHELF"
+  | "FINISH_ALREADY_CONFIRMED"
   | "CHILD_NOT_FOUND"
   | "CONSENT_NOT_CONFIRMED"
   | "SAVE_FAILED"
@@ -64,9 +58,11 @@ const NOT_ON_YOUR_SHELF = "This book isn’t on your shelf right now.";
 const MESSAGES: Record<MoveBookErrorCode, string> = {
   BOOK_NOT_FOUND: NOT_ON_YOUR_SHELF,
   NOT_ON_SHELF: NOT_ON_YOUR_SHELF,
+  FINISH_ALREADY_CONFIRMED:
+    "Your parent already confirmed this book. Choose a category if you still want to move it.",
   CHILD_NOT_FOUND: ASK_A_GROWN_UP,
   CONSENT_NOT_CONFIRMED: ASK_A_GROWN_UP,
-  SAVE_FAILED: "That didn’t save. Tap the category again.",
+  SAVE_FAILED: "That didn’t save. Try moving it again.",
   OUTCOME_UNKNOWN:
     "We couldn’t check that it saved. Look at the book on your shelf before trying again.",
 };
@@ -93,35 +89,6 @@ function confirmationExists(
     .collection(FINISH_CONFIRMATIONS)
     .findOne({ childId, bookId }, { projection: { _id: 1 }, session })
     .then((confirmation) => confirmation !== null);
-}
-
-/** The active book, this child's entry and the derived finish state for the page. */
-export async function getMovableBook(
-  childSession: ChildSession,
-  bookId: string,
-): Promise<ActionResult<MovableBook, RefusalCode>> {
-  const { childId } = childSession;
-  const familyId = await getFamilyIdForChild(childId);
-  if (!familyId) return fail("CHILD_NOT_FOUND", MESSAGES.CHILD_NOT_FOUND);
-  if (!(await isConsentConfirmed(familyId))) {
-    return fail("CONSENT_NOT_CONFIRMED", MESSAGES.CONSENT_NOT_CONFIRMED);
-  }
-
-  const entry = await getDb()
-    .collection<ShelfEntryDocument>(SHELF_ENTRIES)
-    .findOne({ childId, bookId });
-  if (!entry) return fail("NOT_ON_SHELF", MESSAGES.NOT_ON_SHELF);
-
-  const book = (await getBooksForShelf([bookId])).at(0);
-  if (!book) return fail("BOOK_NOT_FOUND", MESSAGES.BOOK_NOT_FOUND);
-
-  const confirmed = await confirmationExists(childId, bookId);
-  return ok({
-    bookId,
-    title: book.title,
-    category: entry.category,
-    awaitingConfirmation: entry.category === "finished" && !confirmed,
-  });
 }
 
 /**
@@ -166,6 +133,11 @@ export async function moveShelfBook(
           category,
           awaitingConfirmation: sourceAwaitingConfirmation,
         });
+      }
+
+      // A stale retraction must not turn into a regular move after confirmation.
+      if (retractConfirmed && confirmed) {
+        throw new MoveRefused("FINISH_ALREADY_CONFIRMED");
       }
 
       if (sourceAwaitingConfirmation && !retractConfirmed) {

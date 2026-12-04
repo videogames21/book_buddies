@@ -7,7 +7,10 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import type { ShelfCategory } from "@/server/shelf/shelf-collections";
+import type {
+  RatingValue,
+  ShelfCategory,
+} from "@/server/shelf/shelf-collections";
 import { CATEGORY_LABELS } from "./categories";
 import styles from "./shelf-board.module.css";
 
@@ -15,6 +18,8 @@ export type BoardBook = {
   bookId: string;
   title: string;
   confirmed: boolean;
+  /** A rated book's checkmark is gold. */
+  rating: RatingValue | null;
 };
 
 export type BoardShelf = { category: ShelfCategory; entries: BoardBook[] };
@@ -224,6 +229,8 @@ function Shelf({
         ) : (
           <ul ref={track} className={styles.track} onScroll={measure}>
             {entries.map((book) => {
+              const rated = book.confirmed && book.rating !== null;
+              const mark = rated ? `${confirmedLabel}, Rated` : confirmedLabel;
               const waiting = category === "finished" && !book.confirmed;
               const classes = [
                 styles.book,
@@ -237,9 +244,7 @@ function Shelf({
                     id={`shelf-book-${book.bookId}`}
                     className={classes.filter(Boolean).join(" ")}
                     aria-label={
-                      book.confirmed
-                        ? `${book.title}, ${confirmedLabel}`
-                        : book.title
+                      book.confirmed ? `${book.title}, ${mark}` : book.title
                     }
                     onPointerDown={(event) => {
                       onPress(event, book);
@@ -254,9 +259,13 @@ function Shelf({
                     <span aria-hidden="true">{firstLetter(book.title)}</span>
                     {book.confirmed && (
                       <span
-                        className={styles.confirmed}
+                        className={
+                          rated
+                            ? `${styles.confirmed} ${styles.rated}`
+                            : styles.confirmed
+                        }
                         role="img"
-                        aria-label={confirmedLabel}
+                        aria-label={mark}
                       >
                         ✓
                       </span>

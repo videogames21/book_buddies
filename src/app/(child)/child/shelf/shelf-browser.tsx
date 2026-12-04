@@ -12,6 +12,7 @@ import { ShelfBoard } from "@/app/_shelf/shelf-board";
 import board from "@/app/_shelf/shelf-board.module.css";
 import { useSavedSort } from "@/app/_shelf/saved-sort";
 import { sortShelves } from "@/app/_shelf/sort";
+import { useLive } from "@/app/_shelf/use-live";
 import { SortMenu } from "@/app/_shelf/sort-menu";
 import type {
   ChildShelfEntry,
@@ -27,7 +28,7 @@ import {
 import { moveBook } from "./[bookId]/move/actions";
 import { RateForm } from "./[bookId]/rate/rate-form";
 import { RemoveConfirm } from "./[bookId]/remove/remove-confirm";
-import { dismissChildNotice } from "./actions";
+import { dismissChildNotice, loadChildShelf } from "./actions";
 
 const OUTCOME_UNKNOWN =
   "We couldn’t check that it saved. Look at the book on your shelf before trying again.";
@@ -142,13 +143,24 @@ function withMove(view: ChildShelfView, moving: Moving) {
   });
 }
 
+async function readShelf(): Promise<ChildShelfView | null> {
+  const result = await loadChildShelf();
+  if (result.ok) return result.data;
+  const { code } = result.error;
+  if (code === "NOT_SIGNED_IN" || code === "NOT_A_CHILD") {
+    window.location.replace(CHILD_SIGN_IN_PATH);
+  }
+  return null;
+}
+
 /**
  * Steps 3 to 5 of UC-SHLF-kid-view-shelf and the moves of UC-SHLF-kid-move-book. The
  * whole shelf arrives at once, so opening a book makes no request and changes no
- * address. Every action happens in a pop-up over the shelf.
+ * address. Every action happens in a pop-up over the shelf. The open page also picks up
+ * changes made elsewhere, such as a parent confirming a finish.
  */
 export function ShelfBrowser({
-  view,
+  view: loaded,
   nickname,
   sortKey,
 }: {
@@ -163,6 +175,8 @@ export function ShelfBrowser({
   const [moving, setMoving] = useState<Moving | null>(null);
   const [putAway, setPutAway] = useState<ReadonlySet<string>>(new Set());
   const inFlight = useRef(false);
+  // Not while a move is being saved: an earlier shelf would put the book back on screen.
+  const view = useLive(loaded, readShelf, () => inFlight.current);
 
   const entries = view.categories.flatMap((group) =>
     group.entries.map((entry) => ({ ...entry, category: group.category })),
@@ -174,6 +188,9 @@ export function ShelfBrowser({
       ? withMove(view, moving)
       : view.categories;
   const notice = view.notices.find((other) => !putAway.has(other.id));
+  // A pop-up on a book that has since left the shelf counts as closed.
+  const bookGone =
+    (open?.kind === "details" || open?.kind === "where") && !found(open.bookId);
 
   function putBack(message?: string) {
     setMoving(null);
@@ -217,7 +234,9 @@ export function ShelfBrowser({
         return;
       }
       putBack(message);
-      if (code === "OUTCOME_UNKNOWN") router.refresh();
+      if (code === "OUTCOME_UNKNOWN" || code === "FINISH_ALREADY_CONFIRMED") {
+        router.refresh();
+      }
     } catch {
       // The request may have reached the server, so this is not "nothing was saved".
       putBack(OUTCOME_UNKNOWN);
@@ -237,7 +256,7 @@ export function ShelfBrowser({
   };
 
   function openPopup() {
-    if (!open) {
+    if (!open || bookGone) {
       return (
         notice && (
           <NoticePopup

@@ -228,6 +228,9 @@ main.screen {
   right: 0.25rem;
   font-size: clamp(0.75rem, 18cqh, 1.25rem);
 }
+.rated {
+  color: #ffc93c;
+}
 .arrow {
   position: absolute;
   top: 50%;

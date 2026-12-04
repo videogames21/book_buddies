@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { BookDetails } from "@/app/_shelf/book-details";
 import { capitalize, capitalizeList } from "@/app/_shelf/capitalize";
 import { RATING_LABELS } from "@/app/_shelf/categories";
@@ -12,6 +11,7 @@ import { ShelfBoard } from "@/app/_shelf/shelf-board";
 import board from "@/app/_shelf/shelf-board.module.css";
 import { PARENT_SORT_KEY, useSavedSort } from "@/app/_shelf/saved-sort";
 import { sortShelves } from "@/app/_shelf/sort";
+import { useLive } from "@/app/_shelf/use-live";
 import type {
   ParentShelfView,
   ShelfBookView,
@@ -19,11 +19,16 @@ import type {
 import type { ShelfCategory } from "@/server/shelf/shelf-collections";
 import { ReportForm } from "../report-book/report-form";
 import reportStyles from "./report-popup.module.css";
+import { FinishPopup } from "./[bookId]/finish/finish-popup";
 import { RemoveConfirm } from "./[bookId]/remove/remove-confirm";
+import { loadParentShelf } from "./actions";
 
 type Entry = ShelfBookView & { category: ShelfCategory };
 // A copy of the entry: it stays on the pop-up after the shelf has lost it.
-type Open = { kind: "details" | "remove" | "report"; entry: Entry };
+type Open =
+  | { kind: "details" | "remove" | "report"; entry: Entry }
+  // Only the book: the pop-up reads its finish state fresh, on the shelf or not.
+  | { kind: "finish"; bookId: string };
 
 function ReportPopup({
   childId,
@@ -57,17 +62,33 @@ function ReportPopup({
 /**
  * Steps 3 to 6 of UC-SHLF-parent-view-shelf. The whole shelf arrives at once, so opening
  * a book makes no request and cannot hit a failed read halfway through a visit. This view
- * never writes (POST-2): Remove and Report open the pop-ups of their own use cases.
+ * never writes (POST-2): Confirm finished, Edit note, Remove and Report open the pop-ups
+ * of their own use cases.
  */
 export function ShelfBrowser({
-  view,
+  view: loaded,
   childId,
+  finishBookId,
 }: {
   view: ParentShelfView;
   childId: string;
+  /** Opens that book's finish pop-up, for a "Books to confirm" link on the home page. */
+  finishBookId?: string;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState<Open | null>(null);
+  const read = useCallback(async () => {
+    const result = await loadParentShelf(childId);
+    if (result.ok) return result.data;
+    if (result.error.code === "NOT_SIGNED_IN") {
+      window.location.replace("/sign-in");
+    }
+    return null;
+  }, [childId]);
+  // The open page picks up the child's moves.
+  const view = useLive(loaded, read);
+  const [open, setOpen] = useState<Open | null>(
+    finishBookId ? { kind: "finish", bookId: finishBookId } : null,
+  );
   // Chosen from the sort menu in the bar above (parent-bar.tsx).
   const [sort] = useSavedSort(PARENT_SORT_KEY);
   const { nickname } = view.child;
@@ -83,9 +104,33 @@ export function ShelfBrowser({
     router.refresh();
   };
 
+  /** Also drops the home page's link from the address, so a reload stays closed. */
+  const closeFinish = () => {
+    if (!finishBookId) {
+      closeAndReload();
+      return;
+    }
+    setOpen(null);
+    router.replace(`/parent/children/${childId}/shelf`, { scroll: false });
+  };
+
   function openPopup() {
     if (!open) return null;
-    const { entry } = open;
+    if (open.kind === "finish") {
+      return (
+        <FinishPopup
+          key="finish"
+          childId={childId}
+          bookId={open.bookId}
+          onClose={closeFinish}
+        />
+      );
+    }
+    // The details follow the shelf; Remove and Report keep the book they were opened on.
+    const entry =
+      (open.kind === "details" &&
+        all.find((found) => found.bookId === open.entry.bookId)) ||
+      open.entry;
     if (open.kind === "remove") {
       return (
         <RemoveConfirm
@@ -110,7 +155,6 @@ export function ShelfBrowser({
         />
       );
     }
-    const finish = `/parent/children/${childId}/shelf/${encodeURIComponent(entry.bookId)}/finish`;
     return (
       <Popup key="details" label="Selected book" wide onClose={close}>
         <h2>{entry.title}</h2>
@@ -150,9 +194,15 @@ export function ShelfBrowser({
         </div>
         <div className={popup.buttons}>
           {(entry.confirmed || entry.category === "finished") && (
-            <Link className={popup.primary} prefetch={false} href={finish}>
+            <button
+              type="button"
+              className={popup.primary}
+              onClick={() => {
+                setOpen({ kind: "finish", bookId: entry.bookId });
+              }}
+            >
               {entry.confirmed ? "Edit note" : "Confirm finished"}
-            </Link>
+            </button>
           )}
           <button
             type="button"

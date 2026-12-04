@@ -195,14 +195,36 @@ it("reviews and exports only projected data with committed audits, even after co
   ]);
 });
 
-it("lets a linked parent view a flagged note but returns no file or export audit", async () => {
+it("reviews a flagged finish note with bookId and supersededAt but returns no file", async () => {
   const { childId } = await fixture();
-  await withTransaction((tx) =>
-    insertParentNote(tx, childId, "<b>Invented note</b>", "flagged"),
-  );
+  const bookId = await insertBook("active", "The Reviewed Finish");
+  const supersededAt = new Date("2026-11-30T10:11:12.000Z");
+  await withTransaction(async (tx) => {
+    const noteId = await insertParentNote(
+      tx,
+      childId,
+      "<b>Invented note</b>",
+      "flagged",
+      bookId,
+    );
+    await getDb()
+      .collection("parentNotes")
+      .updateOne({ _id: noteId }, { $set: { supersededAt } }, { session: tx });
+  });
   const review = await reviewChildData({ childId, password });
   if (!review.ok) throw new Error("Expected review to succeed");
-  expect(review.data).toContain("<b>Invented note</b>");
+  const reviewed = JSON.parse(review.data) as ChildDataSnapshot;
+  expect(
+    reviewed.categories.find(({ key }) => key === "notes")?.records,
+  ).toEqual([
+    expect.objectContaining({
+      text: "<b>Invented note</b>",
+      flag: "flagged",
+      bookId,
+      supersededAt: supersededAt.toISOString(),
+    }),
+  ]);
+  expect(reviewed.bookTitles).toEqual({ [bookId]: "The Reviewed Finish" });
   await expect(exportChildData({ childId, password })).resolves.toMatchObject({
     error: { code: "EXPORT_UNAVAILABLE" },
   });

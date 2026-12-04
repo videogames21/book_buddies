@@ -141,11 +141,8 @@ test("main: the four categories show in order and a tapped book shows its rating
   await expect(
     panel.getByText("Reading Independently", { exact: true }),
   ).toBeVisible();
-  await expect(panel.getByRole("link", { name: "Edit note" })).toHaveAttribute(
-    "href",
-    `/parent/children/${childId}/shelf/${moon}/finish`,
-  );
   await expect(panel.getByRole("button")).toHaveText([
+    "Edit note",
     "Remove from shelf",
     "Report",
     "Close",
@@ -214,9 +211,9 @@ test("5a: a confirmed book in Reading Now keeps its icon and Edit note, and an u
   await rereadButton.click();
   const panel = page.getByRole("dialog", { name: "Selected book" });
   await expect(panel.getByText("Liked it")).toBeVisible();
-  await expect(panel.getByRole("link", { name: "Edit note" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Edit note" })).toBeVisible();
   await expect(
-    panel.getByRole("link", { name: "Confirm finished" }),
+    panel.getByRole("button", { name: "Confirm finished" }),
   ).toHaveCount(0);
 
   await panel.getByRole("button", { name: "Close" }).click();
@@ -230,14 +227,16 @@ test("5a: a confirmed book in Reading Now keeps its icon and Edit note, and an u
     waitingButton.getByRole("img", { name: "Finish confirmed" }),
   ).toHaveCount(0);
   await waitingButton.click();
-  await expect(
-    panel.getByRole("link", { name: "Confirm finished" }),
-  ).toHaveAttribute(
-    "href",
-    `/parent/children/${childId}/shelf/${waiting}/finish`,
-  );
-  await expect(panel.getByRole("link", { name: "Edit note" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Edit note" })).toHaveCount(0);
   await expect(panel.getByText("Rating:")).toHaveCount(0);
+  const url = page.url();
+  await panel.getByRole("button", { name: "Confirm finished" }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Confirm finished" })
+      .getByText("Waiting E2E"),
+  ).toBeVisible();
+  expect(page.url()).toBe(url);
 });
 
 test("2a and 5b: a child with no books shows the empty message, and a blocked book is not shown", async ({

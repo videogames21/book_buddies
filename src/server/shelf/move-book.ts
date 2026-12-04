@@ -25,6 +25,7 @@ import {
 export type MoveBookErrorCode =
   | "BOOK_NOT_FOUND"
   | "NOT_ON_SHELF"
+  | "FINISH_ALREADY_CONFIRMED"
   | "CHILD_NOT_FOUND"
   | "CONSENT_NOT_CONFIRMED"
   | "SAVE_FAILED"
@@ -57,6 +58,8 @@ const NOT_ON_YOUR_SHELF = "This book isn’t on your shelf right now.";
 const MESSAGES: Record<MoveBookErrorCode, string> = {
   BOOK_NOT_FOUND: NOT_ON_YOUR_SHELF,
   NOT_ON_SHELF: NOT_ON_YOUR_SHELF,
+  FINISH_ALREADY_CONFIRMED:
+    "Your parent already confirmed this book. Choose a category if you still want to move it.",
   CHILD_NOT_FOUND: ASK_A_GROWN_UP,
   CONSENT_NOT_CONFIRMED: ASK_A_GROWN_UP,
   SAVE_FAILED: "That didn’t save. Try moving it again.",
@@ -130,6 +133,11 @@ export async function moveShelfBook(
           category,
           awaitingConfirmation: sourceAwaitingConfirmation,
         });
+      }
+
+      // A stale retraction must not turn into a regular move after confirmation.
+      if (retractConfirmed && confirmed) {
+        throw new MoveRefused("FINISH_ALREADY_CONFIRMED");
       }
 
       if (sourceAwaitingConfirmation && !retractConfirmed) {

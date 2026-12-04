@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.33
+**Version:** 0.39
 
 ---
 
@@ -53,6 +53,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
 | _[2026-12-02]_ | 0.31    | `OI-47` resolved (team decision 2026-12-02): in `UC-ADM-suspend-parent-account`, suspending the Main Parent also suspends the family's child accounts and its Sub Parent, and suspending a Sub Parent suspends only that Sub Parent, so the Secondary Actors, Description, POST-3, POST-4, steps 4 and 6, extension 4a, the Assumptions and the Open Issues change; an account can carry both its own suspension and the one with its Main Parent and is active only when both are lifted, so in `UC-ADM-reinstate-account` reinstating the Main Parent reinstates the accounts suspended with it unless they also carry their own, and no account in the family can be reinstated while the Main Parent is suspended (Description, step 6, new POST-5, new extension 2c); `UC-ADM-suspend-account` PRE-2 and 2a, `UC-ADM-suspend-parent-account` PRE-2 and 2a, and `UC-ADM-flag-review` 5a let an account suspended only with its Main Parent also be suspended on its own. | _Cabdifataax Maxamuud_, _Claude_ |
 | _[2026-12-01]_ | 0.33    | `UC-PAR-revoke-consent`, from its design (`design/par.md`): consent is revoked for the whole family, not one child at a time (`OI-45`, team proposal for the client to confirm), so the Description, Secondary Actors, PRE-2, POST-1, POST-2, steps 1, 2 and 5, the Consent status row and the Assumptions say so; step 5 no longer sets a child account to consent revoked; 5a is removed, because the child sessions end in the same save, so a failure there is 5b; new 5c says calmly that consent was already withdrawn; 2a revokes and then offers each child's deletion; new open issues cite `OI-85` (how long a revoked family's data is kept), `OI-86` (a suspended family has no parent who can exercise these rights) and `OI-88` (whether the admin may still review a revoked family's flagged note); PRE-1 requires a signed-in Main Parent, since the email link carries no token and 1b asks for sign-in; POST-3 names `OI-88` as a pending exception. `UC-PAR-delete-kid-account` 7a does not offer a new child to a family whose consent is revoked. Other owners' use cases: `UC-ADM-flag-review` gains an open issue citing `OI-88`; `UC-REC-parent-review` gains 4b and 5b (a revoked family's removal and confirmation are refused) and 2a says a revoked family's past-deadline batch still reads as released, but no child sees it and it cannot be confirmed or changed; `UC-REC-kid-onboarding` gains PRE-4 (consent confirmed and not revoked) and 5b (the save is refused after revocation). | _McKenzie Mitchell-Richardson_, _Claude_ |
+| _[2026-12-03]_ | 0.39    | `UC-REC-kid-onboarding`, from issue #176 and its design (`design/rec.md`): step 2 offers a search of catalog books with the favorite books chosen so far instead of a picker of the whole catalog, step 4 says the Parent searches, and 4a also refuses a book the Parent has reported for this child (`BR-parent-report-book`, added to the Business Rules field). Numbered 0.39 because open pull requests claim 0.32 (#190), 0.34 (#188), 0.35 and 0.36 (#194), 0.37 (#183) and 0.38 (#191). | _Tam Nguyen_, _Claude_ |
 
 ---
 
@@ -915,22 +916,22 @@ _The two quiz use cases are mutually exclusive. Which one a request enters is de
 **Main Success Scenario:**
 
 1. The Parent starts onboarding for the new child profile.
-2. The system displays a set of reading-interest options, a picker of catalog books, and a link to the online privacy notice (`BR-coppa-notice`).
+2. The system displays a set of reading-interest options, a search of catalog books with the favorite books chosen so far (none at first), and a link to the online privacy notice (`BR-coppa-notice`).
 3. The Parent selects zero or more reading interests.
-4. The Parent selects zero or more favorite books the child has already read.
+4. The Parent searches the catalog and selects zero or more favorite books the child has already read.
 5. The system saves the onboarding profile and marks onboarding complete.
 6. If this use case was started from `UC-PAR-create-kid-account` step 9, the system returns the Parent there, which shows the onboarding-complete message (step 10). Use case ends.
 
 **Extensions:**
 
 - 1a. If onboarding is already complete, raise an error to the parent. The kid should still be able to access their account like normal.
-- 4a. The Parent tries to add a favorite book that is not in the seed catalog. The system does not accept it; the picker only offers catalog books, so the recommender can use the entry.
+- 4a. The Parent tries to add a favorite book that is not in the seed catalog, or one the Parent has reported for this child (`BR-parent-report-book`). The system does not accept it; the search only offers catalog books the child may be shown, so the recommender can use the entry.
 - 5a. The system fails to save the onboarding profile. The system displays an error and keeps every selection the Parent has made so far in the form; onboarding is not marked complete.
 - 5b. The family's consent was revoked before the save (`UC-PAR-revoke-consent`). The system saves nothing, does not mark onboarding complete, and tells the Parent that consent was withdrawn.
 
 **Priority:** High — the recommender's starting profile depends on it, and `FR-ONB-profile` in the SRS places its collection at child account creation.\
 **Frequency of Use:** Once per child profile, at setup; rare after that.\
-**Business Rules:** `BR-parent-creates-kid-account`, `BR-kid-data-stored`, `BR-reading-level-proxy`, `BR-no-reading-level-assessment`, `BR-child-structured-responses`, `BR-coppa-notice`, `BR-coppa-parent-rights`, `BR-coppa-retention`
+**Business Rules:** `BR-parent-creates-kid-account`, `BR-kid-data-stored`, `BR-reading-level-proxy`, `BR-no-reading-level-assessment`, `BR-child-structured-responses`, `BR-coppa-notice`, `BR-coppa-parent-rights`, `BR-coppa-retention`, `BR-parent-report-book`
 
 **Associated Information:**
 

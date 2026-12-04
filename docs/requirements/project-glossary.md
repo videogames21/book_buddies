@@ -3,7 +3,7 @@
 **Project:** BookBuddies
 **Team:** Team 05 — BookBuddies
 **Client:** Dr. Yang Yang
-**Version:** 0.13
+**Version:** 0.14
 
 ---
 
@@ -28,6 +28,7 @@
 | 2026-10-29 | 0.11 | Applied the client's 2026-10-28 answers (`docs/external/client-answers-10-28-2026.md`): added Child Dashboard, Finish Confirmation, Interest Profile, Internal Child ID, Parent Dashboard, Parent Note, Usage Data, Weekly Check-in and Word List; withdrew 24-Hour Review, Pending Deletion and Reflection (children write no free text); the child's real name is no longer stored; Safety Flag applies to parent notes; Seed Catalog is the curated spreadsheet; System Admin gains the child lookup by internal ID; Decline Reason, Rating, Recap, Recommender, Parent, Shelf and the other entries updated to match. | Team 05 (with Claude) |
 | 2026-11-27 | 0.12 | Parent Note: the recommender reads only the note from profile creation for now (`OI-76`). Safety Flag and System Admin: the flag appears in the admin's flagged-content list, which is the alert, with no separate alert (team decision 2026-11-27, review of #155). | Team 05 (with Claude) |
 | 2026-12-01 | 0.13 | Child Dashboard, Gamification Badge, the child profile display and Achievement Page follow the changed `BR-kid-no-metrics`, and Parent Dashboard and Recap follow the changed `BR-recap-qualitative-only` (business rules v0.10). | Team 05 (with Claude) |
+| 2026-12-03 | 0.14 | Manual Search: told apart from the parent's favorite-book search in onboarding (`UC-REC-kid-onboarding`, use cases v0.39, issue #176). |
 
 ---
 
@@ -195,6 +196,8 @@ _**Synonyms:** primary parent; guardian._
 Keyword search of the active catalog, without using the recommender (`FEAT-manual-search`, `UC-SHLF-manual-search`). A child can ask to add a found book to their shelf, and a linked parent must confirm or deny the request before it is added.
 
 _**Open:** the flowchart doesn't show Manual Search. Confirm it is still in the MVP._
+
+_**Not to be confused with:** the parent's search for favorite books already read during onboarding (`UC-REC-kid-onboarding` step 4), which only picks books for the **Starting Reader Profile** and never asks to add a book to a **Shelf**._
 
 ### MVP (December Showcase)
 

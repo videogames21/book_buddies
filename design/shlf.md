@@ -20,6 +20,8 @@
 
 > **Revised for:** `UC-SHLF-kid-dashboard` (#76), 2026-11-27, against `main` at `95c6670`, which holds the merged rating design (#133), the child shelf and child sign-in (#148), the quiz (#149) and the child's recommendation list (#152). The dashboard placeholder page is on `main`; no dashboard code exists.
 
+> **Revised for:** the child home as the dashboard, 2026-12-03 (team decision, use cases v0.34): `UC-SHLF-kid-dashboard` is the page at `/child`, and `/child/dashboard` is gone.
+
 > **Revised for:** `UC-SHLF-kid-remove-book`, 2026-11-28, updated 2026-11-30 against `main` at `d90aaa8` (#158) and use cases v0.29; this PR's revision is v0.28, the number #158 left for it. That `main` holds #150 (`UC-SHLF-kid-move-book` designed), #155 (`UC-SHLF-par-finish-book` designed), #156 (`UC-SHLF-kid-rate-book` built) #159 (`UC-SHLF-parent-remove-book` built, with the `afterAudit` hook and the `childRemoves` fixture its race test uses) and #158 (`UC-SHLF-kid-dashboard` designed, filing `OI-80` and `OI-81`). The child's shelf (#148) links every entry to a placeholder at `/child/shelf/{bookId}/remove`.
 
 **Status of this draft.** The parent's shelf view was revised from PR #42 after it was reviewed against the 2026-10-28 client answers: children no longer enter free text, so reflections, flagging of reflections and the 24-hour deletion window are gone. The child's shelf and child sign-in were added and revised through two rounds of review on PR #106. The questions test (design process step 3) was run on the first version of the child's half and still needs a re-run on the current design. Parent removal (`UC-SHLF-parent-remove-book`) was added on 2026-11-24. It covers `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, child sign-in and `UC-SHLF-parent-remove-book`; the other SHLF use cases are appended as each is designed. The child's rating flow (`UC-SHLF-kid-rate-book`, #79) was added on 2026-11-26 and revised after the reviews on PR #133; its questions test (design process Phase 4) was re-run in a fresh session on the revised design; the results are in the pull request description. The child move design (PR #150) was revised to align with the parent finish design (#155). Its questions-test results are in the pull request description. The parent's finish confirmation (`UC-SHLF-par-finish-book`, #80) was added on 2026-11-27. Its questions test was run on 2026-11-27 and the design revised for its results, which are in the pull request description; it still needs a re-run in a fresh session on the revised design. The child's removal (`UC-SHLF-kid-remove-book`) was added on 2026-11-28; the team decided on 2026-12-01 that a child may remove a book (`OI-82`), so it can be built.
@@ -40,7 +42,7 @@ A child rates a book from its Finished shelf entry. The rating screen and its sa
 
 A parent decides whether a child really finished a book the child moved to Finished (`UC-SHLF-par-finish-book`). The design builds the page the parent shelf already links to for "Confirm finished" and "Edit note", a "Books to confirm" section on `/parent` as the in-app prompt, and one Shelf module with three writes: confirm (with an optional note), "not finished yet" (the book goes back with the child's notice) and editing the note. Each is one transaction that also writes the shelf entry, so it conflicts with the child's move or removal and with the other parent's decision, and only the first decision counts. The note is the parent note of `UC-PAR-create-kid-account`, screened by the same word list, now able to belong to a book. It adds two optional fields to `parentNotes` and no collection.
 
-`UC-SHLF-kid-dashboard` is the child's read-only "My Dashboard" screen, opened from the shelf. It writes nothing (POST-2) and stores nothing new: it joins three reads, each from the component that owns the data: the books a parent approved (Recommendation), the child's current interests as words (Recommendation), and what the child did with their books (Shelf, derived from the entries, ratings and finish confirmations that exist). It shows book data, words and time groups, never a number, which `BR-kid-no-metrics` and §8.2.11 allow (team decision 2026-12-01).
+`UC-SHLF-kid-dashboard` is the child's home screen, read-only, where a child lands on signing in. It writes nothing (POST-2) and stores nothing new: it joins three reads, each from the component that owns the data: the books a parent approved (Recommendation), the child's current interests as words (Recommendation), and what the child did with their books (Shelf, derived from the entries, ratings and finish confirmations that exist). It shows book data, words and time groups, never a number, which `BR-kid-no-metrics` and §8.2.11 allow (team decision 2026-12-01).
 
 A child takes a book off their own shelf (`UC-SHLF-kid-remove-book`). The design replaces the placeholder page the child's shelf already links to and adds one Shelf function, `removeBookForChild`, which deletes the entry in one transaction and writes nothing else: no notice to anyone, no audit entry and no exclusion (Key decisions). The rating and the finish confirmation stay, because they live in their own collections, so the book's icon and rating come back if it is added again. It is also the real child's removal that `UC-SHLF-parent-remove-book`'s race test switches to from its fixture.
 
@@ -236,7 +238,7 @@ classDiagram
     childShelf --> childNotices
 ```
 
-- `src/app/(child)/child/page.tsx` (new): the **child home**, a basic landing screen. It exists because the use case's trigger ("taps My Shelf on their home screen") and child sign-in both need one. It calls `requireChild()` and `getChildDisplay`, shows the child's nickname and avatar (8.2.11), a large "My Shelf" link and a "Sign out" button, and nothing else beyond the layout's privacy notice link. The other use cases that start from the home screen (`UC-REC-recommend-quiz-rules`, `UC-SHLF-manual-search`) add their own buttons when they are designed. The reading dashboard is `UC-SHLF-kid-dashboard`, not this page.
+- `src/app/(child)/child/page.tsx` (new): the **child home**. It is the page of `UC-SHLF-kid-dashboard` ([Child dashboard](#child-dashboard-uc-shlf-kid-dashboard)), where sign-in lands and where this use case's trigger ("taps My Shelf on their home screen") starts.
 - `src/app/(child)/child/shelf/page.tsx` (new): a server component, marked dynamic, with no caching, like the parent page. It calls `requireChild()`: `NOT_SIGNED_IN` redirects to `/child/sign-in`, and `NOT_A_CHILD` (a parent or admin session) is `notFound()`. It then calls `getShelfForChild` with the child ID **from the session**; no child ID is in the URL or the request. The page itself changes nothing; the one write on the shelf is the `dismissChildNotice` action below (POST-2).
 - `src/app/(child)/child/shelf/shelf-browser.tsx` (new, client component): renders the four categories in fixed order with large tap targets, each entry with its title (no cover, see Open items), the confirmed-finished icon on every confirmed entry in any category, and a Finished entry that is not confirmed grayed out with no icon (3c). When the child taps a book it shows, from what is already loaded, the book's details, the child's own rating if there is one, and the actions the server listed for that entry (steps 4 and 5). Selection is its own state, with no request and no URL parameter. It shows each pending notice at the top with a large "OK" button (3d, 3f); tapping it calls `dismissChildNotice` and removes that notice from the screen once the call succeeds, and the notice stays until then, the "find a book" message at the top for an empty shelf (2a), a "My Dashboard" link (3e), and nothing at all under an empty category (3a).
 - `src/app/(child)/child/shelf/error.tsx` (new): the retry message for extension 2b, with no shelf content and a "Try again" button.
@@ -443,7 +445,7 @@ Each file is new unless marked reused.
 ```mermaid
 classDiagram
     direction LR
-    class DashboardPage {
+    class ChildHomePage {
         <<server component>>
     }
     class RadarChart {
@@ -462,14 +464,14 @@ classDiagram
         <<reused>>
         +getBooksForShelf(ids) ShelfBook[]
     }
-    DashboardPage --> RadarChart
-    DashboardPage --> shelfHistory
-    DashboardPage --> recommendationReads
+    ChildHomePage --> RadarChart
+    ChildHomePage --> shelfHistory
+    ChildHomePage --> recommendationReads
     shelfHistory --> Catalog
 ```
 
-- `src/app/(child)/child/dashboard/page.tsx` (replaces the placeholder `main` has at this path): a server component, marked dynamic with no caching, like the shelf page. It calls `requireChild()`: `NOT_SIGNED_IN` redirects to `/child/sign-in`, and `NOT_A_CHILD` is `notFound()`. It then reads the three sections together and `getChildDisplay` for the nickname and avatar. **All or nothing (2a):** if any read throws, the page throws, and the child area's `error.tsx` is the retry screen, so no partial dashboard is rendered. Each section renders its own empty state (4a, 5a, 5b, 6a). A "Back to My Shelf" link ends the use case (step 8). The shelf's "My Dashboard" link already points here (`CHILD_DASHBOARD_PATH`).
-- `src/app/(child)/child/dashboard/radar-chart.tsx` (new, server component, no client JS): draws one axis per interest, each labelled in words, and a filled shape. It draws no gridlines, ticks, scale labels or numbers. **Geometry (pinned, so a wrong guess cannot hide an interest or rank them):** the axes follow the fixed interest list's order, never the strength order; an axis's radius is `0.25 + 0.75 × strength` of the chart's radius, so every interest stays visible; strengths are never rescaled to the strongest. The geometry is a pure function of `{ key, strength }[]`, unit-tested with fixed input. A visually hidden list under it names the interests strongest first, so a screen reader gets the same information in words. The weights reach this component and no further: the browser receives SVG markup, not a data field. The SVG's corner coordinates follow the shape and are in the markup, never displayed.
+- `src/app/(child)/child/page.tsx` (the child home): a server component, marked dynamic with no caching, like the shelf page. It calls `requireChild()`: `NOT_SIGNED_IN` redirects to `/child/sign-in`, and `NOT_A_CHILD` is `notFound()`. It reads `getChildDisplay` first (no record is `notFound()`), and shows, once, the avatar and nickname, then a "My Shelf" link, a "My recommendations" link, the "Get recommendations" button when the quiz is available (`isRulesQuizAvailable()`), the three sections and "Sign out". **Layout:** "Sign out" is in the top right corner of the page (until the shared layout of issue #171). On a wide screen the page is three columns, centred vertically, except that the right one is placed so its last button is level with the bottom of My Shelf History: on the left My Interests (or the retry message), in the centre Recommended for You above My Shelf History, and on the right a large avatar, the nickname and those controls; on a narrow screen one column holds the avatar and controls, then the picks and history, then the interests. No divider line is drawn above the section at the top of a column. The page is sized to fit one screen: a long history or list of picks scrolls in place. It then reads the three sections together. **All or nothing (2a):** if any of the three reads throws, the failure is logged (§8.2.7) and one retry message with a "Try again" link to `/child` stands in place of all three sections; the avatar, nickname, links, button and "Sign out" stay. A failure before that (the session or `getChildDisplay`) still throws to `error.tsx`. Each section renders its own empty state (4a, 5a, 5b, 6a).
+- `src/app/(child)/child/radar-chart.tsx` (new, server component, no client JS): draws one axis per interest, each labelled in words, and a filled shape. It draws no gridlines, ticks, scale labels or numbers. **Geometry (pinned, so a wrong guess cannot hide an interest or rank them):** the axes follow the fixed interest list's order, never the strength order; an axis's radius is `0.25 + 0.75 × strength` of the chart's radius, so every interest stays visible; strengths are never rescaled to the strongest. The geometry is a pure function of `{ key, strength }[]`, unit-tested with fixed input. A visually hidden list under it names the interests strongest first, so a screen reader gets the same information in words. The weights reach this component and no further: the browser receives SVG markup, not a data field. The SVG's corner coordinates follow the shape and are in the markup, never displayed.
 - `src/server/shelf/shelf-history.ts` (new, server-only): `listShelfHistoryForChild(childId)` reads the child's `shelfEntries`, `ratings` and `finishConfirmations` (its own collections), then the titles of the active books through `getBooksForShelf`. For each entry it emits up to three lines: the book is on the shelf in its category (at `movedAt`), a parent confirmed it finished (at `confirmedAt`), and the child's own rating (at `ratedAt`). **A finish appears only once a parent confirmed it (Associated Information):** an entry in Finished with no confirmation record gets no category line, and a rating with no confirmation record gets no line, as in both shelf views. A book with no shelf entry produces nothing, even if a rating or confirmation is retained after a parent removed it (6b). A book the Catalog does not return (blocked or draft) or that is excluded for this child (`listExcludedBookIds`) produces nothing (6b). Lines are sorted newest first, cut to the 50 newest, grouped as Today, This week and Earlier in the zone `CHILD_SESSION_TIME_ZONE` uses, and returned **without their times**.
 - `src/server/recommendation/reactions.ts` (reused, one function added; built there, not in `batches.ts`, because only `reactions.ts` reads the reactions collection (§8.2.4) and `reactions.ts` already imports `batches.ts`; `batches.ts` adds `listConfirmedBatchesForChild`, the approval rule below; [`rec.md`](rec.md) lists both): `listApprovedPicksForChild(childId, tx?)` returns the books of batches a parent confirmed, newest batch first and in ranked order, once each, as `{ bookId, title, author }`, leaving out books the child has already reacted to, books reported for this child, and blocked, draft or out-of-age-band books (`remainingBooks`, the rule the child's recommendation list uses). A batch counts as confirmed when it is stored `released` with `releasedAt` strictly earlier than `handoffDeadline`; a batch with no `releasedAt` is not confirmed (Key decisions). Recommendation reads the child's age itself, as `listReleasedBatchesForChild` does (`getChildAgeForRecommendation`), and throws when none is recorded; no age or grade reaches the page.
 - `src/server/recommendation/interest-signals.ts` (new; built there, not in `reading-profiles.ts`, to avoid an import cycle): `deriveInterestWeights(childId, tx?)` holds the signal sums the quiz's `rankQuizBooks` used inline (moved out unchanged, developer approved 2026-12-01), and `getInterestProfileForChild(childId, tx?)` returns the child's current interests as `{ key, label, strength }`, one per catalog genre or subject key, labelled with the tag's own words (developer decision 2026-12-01; the fixed interest list is `GENRES` then `SUBJECTS` in `src/shared/catalog/tags.ts`), strongest first, at most 6 (5c), where `strength` is a relative weight between 0 and 1 that never leaves the server; ties break by the fixed interest list's order, so "strongest first" and the six kept under 5c do not change between loads. It is worked out in memory on every load and never saved or cached (POST-2), and an interest is current only when its total is above zero (below). For each interest key the function adds the signed adjustments of [`rec-field-values.md`](rec-field-values.md#rules-quiz-proposal-oi-2) (onboarding, favorites, note, reactions, shelf activity, ratings), then keeps the keys whose total is greater than 0 and sets `strength = min(1, total / INTEREST_STRENGTH_CAP)`. `INTEREST_STRENGTH_CAP` is one fixed internal constant in `interest-signals.ts`, proposed at 6 (team proposal, `OI-2`); it is never the strongest child's total, so a lone weak interest is not stretched to full size. A topic with only negative or zero signals (declined, or rated "Not for me") is not shown, and it is not drawn as a minimum-size axis either. It uses the rules in [`rec-field-values.md`](rec-field-values.md#rules-quiz-proposal-oi-2); no child-callable read returns the stored lists (`rec.md`, key decisions).
@@ -642,16 +644,17 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor C as Child
-    participant PG as Dashboard page
+    participant PG as Child home page
     participant IA as Identity & Access
     participant REC as Recommendation
     participant SH as Shelf
     participant CAT as Catalog
-    C->>PG: tap "My Dashboard" on the shelf (1)
+    C->>PG: sign in, or go back to /child (1)
     PG->>IA: requireChild()
     alt no session, or a parent or admin session
         PG-->>C: redirect to sign-in, or 404
     end
+    PG->>PG: getChildDisplay: nickname and avatar
     par the three reads (2)
         PG->>REC: listApprovedPicksForChild(childId) (2, 4)
         REC->>CAT: titles of active books, minus exclusions and reacted books (4b)
@@ -662,9 +665,9 @@ sequenceDiagram
         SH->>CAT: titles of active books (6b)
     end
     alt any read throws (2a)
-        PG-->>C: error.tsx, a retry message, nothing partial
+        PG-->>C: nickname, avatar, navigation, Sign out and one retry message in place of the sections
     end
-    PG-->>C: nickname, avatar, three sections (3)
+    PG-->>C: nickname, avatar, navigation, three sections, Sign out (3)
     opt no approved picks (4a)
         PG-->>C: a short message pointing to ask for recommendations
     end
@@ -676,7 +679,7 @@ sequenceDiagram
     end
     C->>PG: tap a recommended book (7)
     PG-->>C: /child/recommendations, where accept, defer and decline are (UC-REC-kid-review)
-    C->>PG: tap back to the shelf (8)
+    C->>PG: leave, for example by "My Shelf" (8)
 ```
 
 Nothing is written: no step touches a collection except to read it (POST-2). An unavailable book (7a) is left out of that list by its own rules, so the dashboard shows no error for it.
@@ -779,7 +782,7 @@ sequenceDiagram
         ACT2->>NOT: markNoticeSeen(childId from the session, noticeId)
         ACT2-->>UI: ok, the notice is removed from the screen
     end
-    C->>UI: "My Dashboard" (3e), or leave (step 6)
+    C->>UI: "Home" (3e), or leave (step 6)
 ```
 
 Step 4 needs no second request: the page already holds every entry's details, rating and allowed actions. Extension 3b needs no code here, as in the parent view: the block removed the entry and nobody is told.
@@ -1031,7 +1034,7 @@ This use case only reads: its row is a page and the server functions behind it (
 
 | Endpoint or job | Caller (who may) | Request | Success | Errors, by extension |
 |---|---|---|---|---|
-| Page `/child/dashboard` (UC-SHLF-kid-dashboard steps 1–8) | A signed-in child; the child is the session's, never a parameter | None | The child's nickname and avatar and three sections. Recommended for You: each approved book's `bookId`, `title` and `author`. My Interests: interest names in words, strongest first, drawn as a chart (SVG). My Shelf History: Today, This week and Earlier, each a list of lines `{ kind, bookId, title }` plus the category word or the rating word. Plus the flags `noPicks`, `fewInterests`, `noInterests`, `noHistory` | No session: redirect to `/child/sign-in`. A parent or admin session: `404`. 2a: the `error.tsx` retry screen, no dashboard content. 4a, 5a, 5b, 6a: an empty-state message in that section, not an error. 4b, 6b: the book or line is left out with no notice. 5c: the six strongest only. 7a: handled by the list the tap leads to |
+| Page `/child` (UC-SHLF-kid-dashboard steps 1–8) | A signed-in child; the child is the session's, never a parameter | None | The child's nickname and avatar, the "My Shelf" and "My recommendations" links, "Get recommendations" when the quiz is available, "Sign out", the privacy notice link every child page has, and three sections. Recommended for You: each approved book's `bookId`, `title` and `author`. My Interests: interest names in words, strongest first, drawn as a chart (SVG). My Shelf History: Today, This week and Earlier, each a list of lines `{ kind, bookId, title }` plus the category word or the rating word. Plus the flags `noPicks`, `fewInterests`, `noInterests`, `noHistory` | No session: redirect to `/child/sign-in`. A parent or admin session: `404`. 2a: one retry message in place of the three sections, with the rest of the page kept. A failed session or nickname read: the `error.tsx` retry screen. No child record: `404`. 4a, 5a, 5b, 6a: an empty-state message in that section, not an error. 4b, 6b: the book or line is left out with no notice. 5c: the six strongest only. 7a: handled by the list the tap leads to |
 | `listApprovedPicksForChild(childId)`, `getInterestProfileForChild(childId)` in Recommendation; `listShelfHistoryForChild(childId)` in Shelf | Only the page above | The child ID from the session | The three sections' data | Throw on any failed read (2a); write nothing |
 
 **Never in the payload:** any number, count or total, any date or time, `childId`, age, grade, reading level, an interest's strength, a rating's date, the confirming parent, the parent's note, a book's tags (8.2.11, `BR-kid-no-metrics`). The flags are booleans, not counts. The chart's SVG coordinates are drawn on the server and are markup, not a field of the payload.
@@ -1044,7 +1047,7 @@ This use case reads: its rows are pages and the server function behind them (8.2
 
 | Endpoint or job | Caller (who may) | Request | Success | Errors, by extension |
 |---|---|---|---|---|
-| Page `/child` | A signed-in child | None | The child's nickname and avatar, a "My Shelf" link and "Sign out", with the privacy notice link every child page has | No session: redirect to `/child/sign-in`. A parent or admin session: `404` |
+| Page `/child` | A signed-in child | None | The child home, which is the dashboard: see the `UC-SHLF-kid-dashboard` table above | No session: redirect to `/child/sign-in`. A parent or admin session: `404` |
 | Page `/child/shelf` (UC-SHLF-kid-view-shelf) | A signed-in child; the child is the session's, never a parameter | None | The four categories in fixed order, entries most recently moved first. Per entry: `bookId`, `title`, `author`, `seriesName` (or none), `category`, `confirmed`, `rating` (one of four words, or none) and `actions`: `move` and `remove`, plus `rate` only when the entry is confirmed and in Finished (`OI-75`); an entry awaiting confirmation (3c) has `move` and `remove`, and either one cancels the parent's pending request. Plus `notices` (kind and, for a removal, the title) and a `showFindBookMessage` flag | 2a: all four categories still show, with the flag set, not an error. 2b: the `error.tsx` retry screen, no shelf content. 3a: an empty category has its heading and nothing else. 3c: a Finished entry that is not confirmed has `confirmed` false and no `rate`. 3d, 3f: a notice shows on every load until the child taps OK, then never. 3b: a blocked book is absent. 5a: `rate` is not in `actions` for an unconfirmed entry or one outside Finished. No session: redirect to `/child/sign-in`. A parent or admin session: `404` |
 | `getShelfForChild(childId)` in Shelf | Only the page above | The child ID from the session | One complete view | Throws on any failed read (2b); marks nothing |
 | `dismissChildNotice(noticeId)` in `src/app/(child)/child/shelf/actions.ts` | A signed-in child; the child is the session's | `noticeId` (zod: a notice ID) | `{ ok: true }`, also when the notice was already seen | `NOT_SIGNED_IN`: the session ended, the notice stays. `NOT_A_CHILD`: a parent or admin session. `INVALID_NOTICE`: not a notice ID. `DISMISS_FAILED`: an unexpected failure, and the notice stays. A notice that is not the child's changes nothing and returns `{ ok: true }`, so the response does not show whether it exists |
@@ -1191,9 +1194,9 @@ Errors use the §8.2.1 shape. Messages are short and written for a child, and sa
 
 **The time zone is the sign-in zone.** `CHILD_SESSION_TIME_ZONE` is required for child sign-in, so a child with a session means it is set; a read that finds it missing throws and shows the retry screen. The use case says "the child's local time"; one zone for every child is the accepted departure of `OI-48`.
 
-**The empty-picks message (4a)** reads "No picks yet. Tap Get recommendations to ask for some!" with a link to `/child/recommendations/quiz`, the page the child home's "Get recommendations" button opens. The link shows only when the quiz is available (`isRulesQuizAvailable()`), the same check the child home uses, as the team decided for every child-facing quiz link; the message is unchanged, and there is no separate "quiz off" message, because telling a child the service is switched off is worse than not offering the link. It mentions no waiting and no grown-up.
+**The empty-picks message (4a)** reads "No picks yet. Tap Get recommendations to ask for some!". It has no link of its own: the home screen's "Get recommendations" button, shown only when the quiz is available (`isRulesQuizAvailable()`), is the one such control on the page. With the quiz unavailable the message is unchanged and there is no separate "quiz off" message, because telling a child the service is switched off is worse than not offering the button. It mentions no waiting and no grown-up.
 
-**The dashboard is all or nothing.** The three reads run together and any failure throws to `error.tsx` (2a). Rejected: showing the sections that loaded, which the use case forbids.
+**The dashboard sections are all or nothing, and the home screen is not.** The three reads run together and any failure replaces all three sections with one retry message (2a). The navigation and "Sign out" stay, because this is the screen a child lands on, and a failed dashboard read must not take away the way to the shelf or out (review of the build). Rejected: showing the sections that loaded, which the use case forbids; throwing to `error.tsx`, which offers only "Try again".
 
 **Recommended for You leaves out books the child already reacted to**, by the rule the child's recommendation list uses: a reaction of any of the three kinds (yes, maybe later, not for me) removes the book, because step 7 offers accept, defer and decline and a reacted book no longer offers them. Rejected: listing every approved book, which would offer a reaction the child has made.
 
@@ -1576,14 +1579,14 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 | Use case, flow | Level | Asserts |
 |---|---|---|
 | UC-SHLF-kid-dashboard main | integration | A child with an approved book, three interests and shelf activity gets the three sections with the child's own data only; a second child's data does not appear |
-| UC-SHLF-kid-dashboard main | end-to-end | A signed-in child taps "My Dashboard" on the shelf, sees the three sections, taps a recommended book and lands on `/child/recommendations`, and taps back to the shelf |
+| UC-SHLF-kid-dashboard main | end-to-end | A child signs in, lands on `/child`, sees the three sections, taps a recommended book and lands on `/child/recommendations`, goes back home and opens "My Shelf" |
 | UC-SHLF-kid-dashboard no metrics | integration, rendered markup | The payload holds no count, total, date or time, `childId`, age, grade, reading level or strength; the chart's visible text is the interest names only, with no number, tick or scale label |
 | UC-SHLF-kid-dashboard who may call | integration | No session redirects to `/child/sign-in`; a parent or admin session is a `404`; the child ID is never read from the request |
 | UC-SHLF-kid-dashboard nothing written (POST-2) | integration | The shelf, ratings, confirmations, batches, reactions and profile are identical before and after a load |
-| UC-SHLF-kid-dashboard 2a | integration | When any one of the three reads throws, the page throws and renders no section |
+| UC-SHLF-kid-dashboard 2a | integration | When any one of the three reads throws, no section is rendered, one retry message is, and the nickname, avatar, "My Shelf", "My recommendations" and "Sign out" are still there; a child with no recorded age gets the same |
 | UC-SHLF-kid-dashboard 4, approval | integration | Under a fixed clock, a batch confirmed before its deadline is listed; a batch released by the timeout (`releasedAt` equal to `handoffDeadline`, or missing), a pending batch and a parent suggestion are not; the timeout release stores exactly `handoffDeadline` in `releasedAt` (pins the rule against a later change to that write) |
 | UC-SHLF-kid-dashboard 4, reacted | integration | A book the child answered in `UC-REC-kid-review` with any of the three reactions is not listed; books are newest batch first, in ranked order, once each |
-| UC-SHLF-kid-dashboard 4a | integration | With no approved book, including a batch still pending, the section shows the short message and says nothing about a parent; with the quiz unavailable (`isRulesQuizAvailable()` false), the message shows with no link |
+| UC-SHLF-kid-dashboard 4a | integration | With no approved book, including a batch still pending, the section shows the short message and says nothing about a parent; the page has exactly one "Get recommendations" control, and none with the quiz unavailable (`isRulesQuizAvailable()` false) |
 | UC-SHLF-kid-dashboard 4b | integration | A book blocked, set to draft or reported for this child after approval is left out with no notice |
 | UC-SHLF-kid-dashboard 5, chart | unit, rendered markup | With 3 to 6 interests the chart has one labelled axis each and the hidden list is strongest first; the geometry is a pure function with a fixed input: axes in the fixed interest-list order, radius `0.25 + 0.75 × strength`, ties by list order |
 | UC-SHLF-kid-dashboard 5, strength | integration | An interest with only negative or zero signals is not shown; a total at or above `INTEREST_STRENGTH_CAP` gives strength 1; a lone weak interest is not rescaled to 1; strength never appears in the payload |
@@ -1610,14 +1613,14 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 | UC-SHLF-kid-view-shelf 3d | integration | A pending finish notice shows with the fixed wording and an OK button on every load until `dismissChildNotice` is called, and not after; it names no parent |
 | UC-SHLF-kid-view-shelf dismiss | integration | `dismissChildNotice` sets `seenAt` on the child's own unseen notice; a second call, and a call from another tab, return `{ ok: true }` and change nothing; another child's notice ID changes nothing and returns the same response; with an ended session it returns `NOT_SIGNED_IN` and the notice stays unseen |
 | UC-SHLF-kid-view-shelf 3c, actions | integration | An entry awaiting confirmation lists `move` and `remove` and no `rate` |
-| UC-SHLF-kid-view-shelf 3e | component | "My Dashboard" links to `/child/dashboard` |
+| UC-SHLF-kid-view-shelf 3e | component | "Home" links to `/child`, and the shelf has no other way home |
 | UC-SHLF-kid-view-shelf 3f | integration | A pending removal notice shows until the child taps OK, with the book's title when the Catalog returns it and without it when not; the book is not on the shelf |
 | UC-SHLF-kid-view-shelf 5, selection | component | Selecting a book makes no request and changes no URL |
 | UC-SHLF-kid-view-shelf 5a | integration | A confirmed entry keeps its icon in every category and offers `rate` only in Finished. An unconfirmed entry has neither |
 | UC-SHLF-kid-view-shelf POST-2 | integration | Viewing changes no entry, rating or confirmation; only notices change, and only to seen, and only by `dismissChildNotice` |
 | UC-SHLF-kid-view-shelf fresh read | integration | After a parent removal, the next load omits the book; nothing is cached |
 | UC-SHLF-kid-view-shelf authorization | integration | No session redirects to `/child/sign-in`; a parent session and an admin session get `404`; no request can name another child |
-| `/child` home | integration | A signed-in child sees only their nickname and avatar, "My Shelf" and "Sign out"; a parent session gets `404` |
+| `/child` home | integration | A signed-in child sees their nickname and avatar once, "My Shelf", "My recommendations", the quiz button when available, the three sections and "Sign out"; a parent session gets `404` |
 | UC-SHLF-kid-move-book steps 1–5, 2a, 4a | browser and integration | Show four categories and update ordering. A Catalog ID needing URL encoding works. Empty or overlong IDs, foreign entries and invalid categories write nothing. A blocked book with a remaining entry and a missing entry show the same **Back to shelf** outcome. |
 | UC-SHLF-kid-move-book 3a, 3b | browser and integration | A same-category submit and Cancel preserve timestamp, source category, entry and lock versions, confirmation, rating and notices. A same-target retry preserves the original source. |
 | UC-SHLF-kid-move-book 3c, step 6 | browser and integration | Entering Finished records the source and shows the parent prompt. Retraction requires a second explicit action, then clears the source and withdraws the prompt on the next parent read. |
@@ -1891,6 +1894,8 @@ Built as designed: `removeBookForParent` in `src/server/shelf/parent-removal.ts`
 
 ### Built for `UC-SHLF-kid-dashboard`
 
+**Revised 2026-12-03:** the page moved to `/child` (see Components). The two notes below about the 4a link and a child with no recorded age describe the first build: 4a now has no link of its own, and a child with no age gets the retry message in place of the sections.
+
 Built as designed in five commits: the signal-sum extraction, the approved picks, the interest profile, the shelf history, then the page and chart. Differences, and how the test list was met:
 
 - **What an interest is** (developer decision 2026-12-01): one catalog genre or subject, the keys `design/rec-field-values.md` scores, in `GENRES` then `SUBJECTS` order, labelled with the tag's words with a capital first letter. The onboarding options feed them (+2 per mapped key). With the six onboarding options alone, 5c could never occur. The use case's Associated Information is edited to match (use cases v0.31).
@@ -1898,7 +1903,7 @@ Built as designed in five commits: the signal-sum extraction, the approved picks
 - **The 4a quiz link is a plain link** to `/child/recommendations/quiz`, as designed, not the child home's start button; the quiz page handles a pending batch itself.
 - **History wording:** "Moon Garden is in Reading Now", "You finished Moon Garden", "You rated Moon Garden: Loved it". Lines at the same time sort by title, then book ID.
 - **A child with no recorded age** gets the retry screen, as on the recommendation list: the approved-picks read needs the age for the age band. Every real child has one from account creation; the child-shelf browser test now gives its child one.
-- **Test rows:** the page rows are in `src/app/(child)/child/dashboard/page.int.test.ts`; "4, approval", "4, reacted" and "4b" at the server in `reactions.int.test.ts`; "5, strength" and "5c" in `interest-signals.int.test.ts`; "6", "6a" and "6b" in `shelf-history.int.test.ts`; "5, chart" in `radar-geometry.test.ts`; main end-to-end in `tests/e2e/kid-dashboard.spec.ts`. "Who may call" checks that the page takes no props, since a server component with no parameters cannot read a child ID from the request.
+- **Test rows:** the page rows are in `src/app/(child)/child/dashboard.int.test.ts` (the `/child` home row in `child/page.int.test.ts`); "4, approval", "4, reacted" and "4b" at the server in `reactions.int.test.ts`; "5, strength" and "5c" in `interest-signals.int.test.ts`; "6", "6a" and "6b" in `shelf-history.int.test.ts`; "5, chart" in `radar-geometry.test.ts`; main end-to-end in `tests/e2e/kid-dashboard.spec.ts`. "Who may call" checks that the page takes no props, since a server component with no parameters cannot read a child ID from the request.
 
 ## Open questions & risks
 
@@ -1935,7 +1940,7 @@ Built as designed in five commits: the signal-sum extraction, the approved picks
 
 **For `UC-SHLF-kid-view-shelf` and child sign-in** (decisions the developer gave on 2026-11-19 are recorded as such; each open item also has a row in `OPEN-ISSUES.md`):
 
-- **No use case for child sign-in or the home screen (team, `OI-46`).** Designed here as supporting flows. If the team writes a use case, `/implement` should follow it and this section moves under it.
+- **No use case for child sign-in or sign-out (team, `OI-46`).** The home screen is now `UC-SHLF-kid-dashboard`. Sign-in and sign-out are designed here as supporting flows. If the team writes a use case, `/implement` should follow it and this section moves under it.
 - **A suspended parent's children (team, `OI-47`, resolved 2026-12-02).** The check lives in `childMaySignIn`. `UC-ADM-suspend-parent-account` and `UC-ADM-reinstate-account` now say it: suspending the Main Parent suspends the family's children and Sub Parent, suspending a Sub Parent suspends only that parent, and reinstating the Main Parent brings back the accounts suspended with it. **Not built here.** The decision stands, but the suspend and reinstate use cases belong to the administration designs, which are outside this design's scope. This design leaves the contract they follow: `childMaySignIn` is the one place that refuses a child at sign-in, and anything that ends a child's sessions also deletes that session's `childSessionEnds` record (Key decisions), so an administration design that ends sessions adds no cleanup of its own.
 - **The time zone of midnight (team, `OI-48`).** One configured zone for every child. A family in another zone would be signed out at the wrong local hour.
 - **Wording of the removal notice (client, `OI-71`).** Fixed provisionally by the `UC-SHLF-parent-remove-book` key decisions: "_&lt;title&gt;_ was taken off your shelf."

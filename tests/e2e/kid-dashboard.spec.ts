@@ -8,7 +8,7 @@ import { addBook, shelve } from "./shelf-fixture";
 // books only.
 test.afterAll(closeE2eDb);
 
-test("a child opens My Dashboard from the shelf, sees the three sections, taps a recommended book and comes back to the shelf", async ({
+test("a child lands on the dashboard at home, sees the three sections, taps a recommended book, comes back and opens My Shelf", async ({
   page,
   context,
 }) => {
@@ -43,13 +43,11 @@ test("a child opens My Dashboard from the shelf, sees the three sections, taps a
   });
   await shelve(childId, await addBook("Moon Garden"), "readingNow");
 
-  await page.goto("/child/shelf");
-  await page.getByRole("link", { name: "My Dashboard" }).click();
-  await expect(page).toHaveURL(/\/child\/dashboard$/);
+  await page.goto("/child");
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     "Recommended for You",
-    "My Interests",
     "My Shelf History",
+    "My Interests",
   ]);
   await expect(page.getByText("Starfish")).toBeVisible();
   await expect(page.locator("svg")).toBeVisible();
@@ -61,7 +59,9 @@ test("a child opens My Dashboard from the shelf, sees the three sections, taps a
   await expect(page.getByRole("heading", { name: "Owl Night" })).toBeVisible();
 
   await page.goBack();
-  await expect(page).toHaveURL(/\/child\/dashboard$/);
-  await page.getByRole("link", { name: "Back to My Shelf" }).click();
+  await expect(page).toHaveURL(/\/child$/);
+  await page.getByRole("link", { name: "My Shelf", exact: true }).click();
   await expect(page).toHaveURL(/\/child\/shelf$/);
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page).toHaveURL(/\/child$/);
 });

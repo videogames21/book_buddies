@@ -8,7 +8,6 @@ import type {
 } from "@/server/shelf/child-shelf";
 import styles from "../child.module.css";
 import {
-  CHILD_DASHBOARD_PATH,
   CHILD_HOME_PATH,
   CHILD_SHELF_PATH,
   CHILD_SIGN_IN_PATH,
@@ -227,17 +226,10 @@ export function ShelfBrowser({
       )}
       <Link
         className={styles.secondary}
-        href={CHILD_DASHBOARD_PATH}
-        prefetch={false}
-      >
-        My Dashboard
-      </Link>
-      <Link
-        className={styles.secondary}
         href={CHILD_HOME_PATH}
         prefetch={false}
       >
-        Back
+        Home
       </Link>
     </main>
   );

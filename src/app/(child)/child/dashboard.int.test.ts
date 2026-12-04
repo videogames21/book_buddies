@@ -1,24 +1,24 @@
 import { ObjectId } from "mongodb";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { insertBatch } from "../../../../../tests/fixtures/batches";
-import { insertBook } from "../../../../../tests/fixtures/catalog";
-import { insertSignedInChild } from "../../../../../tests/fixtures/child-session";
+import { insertBatch } from "../../../../tests/fixtures/batches";
+import { insertBook } from "../../../../tests/fixtures/catalog";
+import { insertSignedInChild } from "../../../../tests/fixtures/child-session";
 import {
   insertFinishConfirmation,
   insertRating,
   insertShelfEntry,
-} from "../../../../../tests/fixtures/shelf";
-import { insertSuggestion } from "../../../../../tests/fixtures/suggestions";
+} from "../../../../tests/fixtures/shelf";
+import { insertSuggestion } from "../../../../tests/fixtures/suggestions";
 import {
   insertParent,
   insertUserWithRole,
-} from "../../../../../tests/fixtures/users";
-import { resetDatabase } from "../../../../../tests/integration/db";
+} from "../../../../tests/fixtures/users";
+import { resetDatabase } from "../../../../tests/integration/db";
 import type { InterestKey } from "@/server/recommendation/interests";
 
-// UC-SHLF-kid-dashboard (design/shlf.md, Tests). Invented data only. The page is a
-// server component, so what reaches the browser is its rendered markup.
+// UC-SHLF-kid-dashboard, the child home (design/shlf.md, Tests). Invented data only.
+// The page is a server component, so what reaches the browser is its rendered markup.
 
 vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
 const jar = vi.hoisted(() => new Map<string, string>());
@@ -31,7 +31,13 @@ vi.mock("next/headers", () => ({
     }),
 }));
 
-const { default: ChildDashboardPage } = await import("./page");
+// The quiz's start button reads the router; a server render has none mounted.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+const { default: ChildHomePage } = await import("./page");
 const { auth } = await import("@/server/identity-access/auth");
 const { sessionCookie } =
   await import("@/server/identity-access/session-cookie");
@@ -69,7 +75,7 @@ async function signedIn(nickname?: string) {
 }
 
 async function render(): Promise<string> {
-  return renderToStaticMarkup(await ChildDashboardPage());
+  return renderToStaticMarkup(await ChildHomePage());
 }
 
 /** The text a child sees, tag by tag, with entities decoded. */
@@ -153,8 +159,16 @@ afterEach(() => {
   resetClock();
 });
 
-describe("/child/dashboard (UC-SHLF-kid-dashboard)", () => {
-  it("main: the nickname, avatar and three sections with the child's own data only", async () => {
+const NO_PICKS = "No picks yet. Tap Get recommendations to ask for some!";
+const LOAD_FAILED = "We couldn't load your books just now.";
+const HEADINGS = ["Recommended for You", "My Interests", "My Shelf History"];
+
+/** How many controls or labels read exactly this. */
+const times = (html: string, text: string) =>
+  visibleText(html).filter((t) => t === text).length;
+
+describe("/child dashboard (UC-SHLF-kid-dashboard)", () => {
+  it("main: the nickname, avatar, navigation and three sections with the child's own data only", async () => {
     const other = await child("Otter");
     await insertShelfEntry(
       other.childId,
@@ -168,19 +182,14 @@ describe("/child/dashboard (UC-SHLF-kid-dashboard)", () => {
 
     const html = await render();
     expect(visibleText(html)).toEqual([
+      "Sign out",
       "Starfish",
-      "My Dashboard",
+      "My Shelf",
+      "My recommendations",
+      "Get recommendations",
       "Recommended for You",
       "Owl Night",
       "B. Hooter",
-      "My Interests",
-      // The chart's labels in the fixed list's order, then the hidden list, all tied.
-      "Fantasy",
-      "Mystery",
-      "Adventure",
-      "Fantasy",
-      "Mystery",
-      "Adventure",
       "My Shelf History",
       "Today",
       "Moon Garden is in Reading Now",
@@ -189,7 +198,14 @@ describe("/child/dashboard (UC-SHLF-kid-dashboard)", () => {
       "You finished Crab Cove",
       "You rated Crab Cove: Loved it",
       "Crab Cove is in Finished",
-      "Back to My Shelf",
+      "My Interests",
+      // The chart's labels in the fixed list's order, then the hidden list, all tied.
+      "Fantasy",
+      "Mystery",
+      "Adventure",
+      "Fantasy",
+      "Mystery",
+      "Adventure",
     ]);
     expect(html).toContain("<svg");
     expect(html).toContain("1-1.png");
@@ -213,17 +229,15 @@ describe("/child/dashboard (UC-SHLF-kid-dashboard)", () => {
 
   it("who may call: no session goes to the child sign-in; a parent and an admin get a 404; the page takes no child ID from the request", async () => {
     mockedAuth.mockResolvedValue(null);
-    expect(await digestOf(() => ChildDashboardPage())).toContain(
-      ";/child/sign-in;",
-    );
+    expect(await digestOf(() => ChildHomePage())).toContain(";/child/sign-in;");
     const parent = await insertParent({ parentRole: "main" });
     const admin = await insertUserWithRole("admin");
     for (const userId of [parent.userId, admin.userId]) {
       mockedAuth.mockResolvedValue({ user: { id: userId } });
-      expect(await digestOf(() => ChildDashboardPage())).toContain("404");
+      expect(await digestOf(() => ChildHomePage())).toContain("404");
     }
     // The page has no props: there is no parameter a child ID could come from.
-    expect(ChildDashboardPage.length).toBe(0);
+    expect(ChildHomePage.length).toBe(0);
   });
 
   it("nothing written (POST-2): the child's records are identical before and after a load", async () => {
@@ -234,8 +248,9 @@ describe("/child/dashboard (UC-SHLF-kid-dashboard)", () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it("2a: when any one of the three reads throws, the page throws and renders no section", async () => {
-    const { childId } = await signedIn();
+  it("2a: when any one of the three reads throws, one retry message replaces the sections and the navigation and Sign out stay", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { childId } = await signedIn("Starfish");
     await fullDashboard(childId);
     const reads = [
       vi.spyOn(reactions, "listApprovedPicksForChild"),
@@ -244,12 +259,36 @@ describe("/child/dashboard (UC-SHLF-kid-dashboard)", () => {
     ];
     for (const read of reads) {
       read.mockRejectedValueOnce(new Error("invented read failure"));
-      expect(await digestOf(() => ChildDashboardPage())).toBe("thrown");
+      const html = await render();
+      expect(visibleText(html)).toEqual([
+        "Sign out",
+        "Starfish",
+        "My Shelf",
+        "My recommendations",
+        "Get recommendations",
+        LOAD_FAILED,
+        "Try again",
+      ]);
+      expect(html).toContain('href="/child"');
+      expect(html).toContain('href="/child/shelf"');
+      expect(html).not.toContain("invented read failure");
     }
     expect(await render()).toContain("Owl Night");
   });
 
-  it("4a: with no approved book, a batch still pending and a parent suggestion, the short message shows and names no parent; with the quiz unavailable, no link", async () => {
+  it("2a: a child with no recorded age gets the retry message, with the navigation kept", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { childId } = await signedIn();
+    await getDb().collection("childIdentities").deleteMany({ childId });
+    const text = visibleText(await render());
+    expect(text).toContain(LOAD_FAILED);
+    expect(text).toEqual(
+      expect.arrayContaining(["My Shelf", "My recommendations", "Sign out"]),
+    );
+    for (const heading of HEADINGS) expect(text).not.toContain(heading);
+  });
+
+  it("4a: with no approved book, a batch still pending and a parent suggestion, the short message shows, names no parent and there is one Get recommendations control; with the quiz unavailable, none", async () => {
     const { childId } = await signedIn();
     await insertBatch({
       childId,
@@ -258,19 +297,19 @@ describe("/child/dashboard (UC-SHLF-kid-dashboard)", () => {
       handoffDeadline: new Date(NOW.getTime() + HOUR),
     });
     await insertSuggestion(childId, await insertBook("active", "Suggested"));
-    const message = "No picks yet. Tap Get recommendations to ask for some!";
 
     let html = await render();
-    expect(visibleText(html)).toContain(message);
+    expect(visibleText(html)).toContain(NO_PICKS);
     expect(visibleText(html).join(" ")).not.toMatch(
       /Waiting|Suggested|parent|grown-up|approv/i,
     );
-    expect(html).toContain('href="/child/recommendations/quiz"');
+    expect(times(html, "Get recommendations")).toBe(1);
+    expect(html).not.toContain('href="/child/recommendations/quiz"');
 
     vi.spyOn(catalog, "getQuizCatalogGuard").mockReturnValue(undefined);
     html = await render();
-    expect(visibleText(html)).toContain(message);
-    expect(html).not.toContain('href="/child/recommendations/quiz"');
+    expect(visibleText(html)).toContain(NO_PICKS);
+    expect(times(html, "Get recommendations")).toBe(0);
   });
 
   it("4b: a book blocked after approval is left out with no notice", async () => {
@@ -336,7 +375,8 @@ describe("/child/dashboard (UC-SHLF-kid-dashboard)", () => {
       await insertBook("active", "Bravo"),
     ]);
     const html = await render();
-    expect(html.match(/href="\/child\/recommendations"/g)).toHaveLength(2);
+    // The two picks and the "My recommendations" link.
+    expect(html.match(/href="\/child\/recommendations"/g)).toHaveLength(3);
     expect(html).toContain('href="/child/shelf"');
   });
 });

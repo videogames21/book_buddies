@@ -9,7 +9,7 @@ This skill applies the project's UI rules. It restates none of them: read the so
 
 ## Read first
 
-1. **`design/architectural-design.md` §8.2.12 Page layout**: the shells, header, back link, action row, sign out, the shared sign-in page, shared components and design tokens.
+1. **`design/architectural-design.md` §8.2.12 Page layout**: the shells, header, back link, action row, pop-ups, sign out, the shared sign-in page, shared components and design tokens.
 2. **§8.2.11 Child-facing views**: what a child's screen may show.
 3. **§8.1**: a shell or layout only displays. Every page and action still checks the session itself.
 4. **`BR-coppa-notice`** (`docs/requirements/business-rules.md`) and **`COPPA-online-notice`** (`docs/coppa/coppa-design-requirements.md`): where the privacy notice link must appear.
@@ -20,20 +20,20 @@ This skill applies the project's UI rules. It restates none of them: read the so
 
 For each screen the use case adds or changes, the design says:
 
-- which shell it uses (child, parent, admin or public);
-- whether it has a back link, and to which page;
+- which shell it uses (child, parent, admin or public), and whether it is a page or a pop-up;
+- for a page, whether it has a back link, and to which fixed page;
 - what goes in its action row (main action, secondary action);
 - for a child screen, that it shows only what §8.2.11 allows;
 - whether it collects information from a child, and if so where the privacy notice link goes.
 
-Sketch a new screen in a `text` code block in the design, in the shape of the sketch in §8.2.12. A screen that needs a pattern §8.2.12 doesn't have is raised as a change to §8.2.12 under "Changes to the architecture-of-record", not invented in the page. The installed `frontend-design` skill may be used only for that new pattern, never to restyle a screen §8.2.12 already covers.
+Sketch a new screen in a `text` code block in the design, in the shape of the sketch in §8.2.12. A screen that needs a pattern §8.2.12 doesn't have is raised as a change to §8.2.12 under "Changes to the architecture-of-record", not invented in the page.
 
 ## In /implement
 
 - Build screens only from the shared components and tokens. A page's own CSS module may lay out its content, but it never sets its own colors, button styles or the position of the back link, action row or sign out.
 - Read `.claude/skills/frontend-ui-engineering/SKILL.md` while building, subject to the overrides below.
 - Before the pull request, run the `web-design-guidelines` skill on the changed `.tsx` and `.css` files. Fix each finding, or list it under Areas to Look At with the reason it does not apply.
-- Run the feature (the `run` skill or `npm run demo`) and attach a screenshot of each new or changed screen to the pull request. Include a narrow phone width (320 px) and a desktop width.
+- Run the feature with `npm run demo` and attach a screenshot of each new or changed screen to the pull request. Include a narrow phone width (320 px) and a desktop width.
 - Work through the Verification list in `frontend-ui-engineering`. Say which checks you could not run.
 
 ## Where project rules win over the vendored skills

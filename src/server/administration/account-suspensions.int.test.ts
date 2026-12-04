@@ -264,7 +264,7 @@ describe("deleteChildRecords", () => {
     });
     await withTransaction((tx) => deleteChildRecords(tx, childId));
     const left = await getDb()
-      .collection("accountSuspensions")
+      .collection<{ accountId: string }>("accountSuspensions")
       .find()
       .toArray();
     expect(left.map((row) => row.accountId)).toEqual([sibling]);

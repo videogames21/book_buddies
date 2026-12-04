@@ -82,13 +82,16 @@ describe("admin boundary (DI-consent-record)", () => {
     // createFamily and resendConsentEmailFor return whether an email was sent;
     // confirmConsentByToken the family ID; getOnboardingStep a step name; lockConsentForWrite
     // whether consent matched (UC-PAR-report-book); markChildRemoved only writes
-    // (UC-PAR-delete-kid-account POST-4). None is reachable from an admin page or action.
+    // (UC-PAR-delete-kid-account POST-4). Only the two locks are reachable from an admin
+    // action, the reinstatement (UC-ADM-reinstate-account), and each returns only whether
+    // a record matched, never consent data.
     expect(Object.keys(families).sort()).toEqual([
       "confirmConsentByToken",
       "createFamily",
       "getOnboardingStep",
       "hashConfirmationToken",
       "lockConsentForWrite",
+      "lockFamilyForSuspension",
       "markChildRemoved",
       "newConfirmationToken",
       "purgeExpiredUnconfirmed",

@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetDatabase } from "../../../tests/integration/db";
+import { resetClock, setClock } from "@/server/lib/clock";
 import { getDb, withTransaction } from "@/server/lib/db";
 import {
   createParentNoticeInTx,
@@ -62,6 +63,12 @@ describe("parentWarnings validator", () => {
 });
 
 describe("notice writes", () => {
+  const AT = new Date("2026-12-01T16:00:00Z");
+  beforeEach(() => {
+    setClock(() => AT);
+  });
+  afterEach(resetClock);
+
   it("saves a false-report warning with its kind", async () => {
     const recipientId = new ObjectId();
     await withTransaction((tx) => createParentWarningInTx(tx, recipientId));
@@ -101,7 +108,7 @@ describe("notice writes", () => {
         kind: "account-reinstated",
         reason: "suspension-in-error",
         childId: "invented-child",
-        createdAt: expect.any(Date),
+        createdAt: AT,
       },
       {
         recipientId: new ObjectId(recipient),
@@ -109,7 +116,7 @@ describe("notice writes", () => {
         reason: "other",
         subjectParentId: new ObjectId(subject),
         othersStaySuspended: true,
-        createdAt: expect.any(Date),
+        createdAt: AT,
       },
     ]);
   });

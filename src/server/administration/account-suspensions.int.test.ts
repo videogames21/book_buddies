@@ -9,7 +9,8 @@ import {
 } from "../../../tests/fixtures/suspensions";
 import { insertParent } from "../../../tests/fixtures/users";
 import { resetDatabase } from "../../../tests/integration/db";
-import { getDb } from "@/server/lib/db";
+import { getDb, withTransaction } from "@/server/lib/db";
+import { deleteChildRecords, isSuspended } from "./account-suspensions";
 
 // UC-ADM-reinstate-account, design/adm.md: Reinstate-account acceptance cases.
 
@@ -159,12 +160,113 @@ describe("auditLog validator, account.reinstated", () => {
 
   it("accepts the IDs-only entry and refuses one carrying a reason", async () => {
     await expect(
-      getDb().collection("auditLog").insertOne({ ...entry }),
+      getDb()
+        .collection("auditLog")
+        .insertOne({ ...entry }),
     ).resolves.toBeDefined();
     await expect(
       getDb()
         .collection("auditLog")
         .insertOne({ ...entry, _id: new ObjectId(), reason: "other" }),
     ).rejects.toThrow();
+  });
+});
+
+describe("isSuspended, derived access (OI-47)", () => {
+  async function withSub() {
+    const { main, childId } = await family();
+    const sub = await insertParent({
+      parentRole: "sub",
+      familyId: new ObjectId(main.familyId),
+    });
+    return {
+      main: { kind: "parent" as const, ...main, parentRole: "main" as const },
+      sub: { kind: "parent" as const, ...sub, parentRole: "sub" as const },
+      child: { kind: "child" as const, childId, familyId: main.familyId },
+    };
+  }
+
+  it("is false for every account of a family with no open record", async () => {
+    const { main, sub, child } = await withSub();
+    expect(await isSuspended("parent", main.userId)).toBe(false);
+    expect(await isSuspended("parent", sub.userId)).toBe(false);
+    expect(await isSuspended("child", child.childId)).toBe(false);
+  });
+
+  it("is true for an account with its own open record, and only for it", async () => {
+    const { main, sub, child } = await withSub();
+    await insertOwnSuspension(child);
+    expect(await isSuspended("child", child.childId)).toBe(true);
+    expect(await isSuspended("parent", main.userId)).toBe(false);
+    expect(await isSuspended("parent", sub.userId)).toBe(false);
+  });
+
+  it("suspends a child and a Sub Parent with no record of their own while the Main Parent has an open own record", async () => {
+    const { main, sub, child } = await withSub();
+    await insertOwnSuspension(main);
+    expect(await isSuspended("parent", main.userId)).toBe(true);
+    expect(await isSuspended("parent", sub.userId)).toBe(true);
+    expect(await isSuspended("child", child.childId)).toBe(true);
+  });
+
+  it("does not suspend the children or the Main Parent for a Sub Parent's own record", async () => {
+    const { main, sub, child } = await withSub();
+    await insertOwnSuspension(sub);
+    expect(await isSuspended("parent", sub.userId)).toBe(true);
+    expect(await isSuspended("parent", main.userId)).toBe(false);
+    expect(await isSuspended("child", child.childId)).toBe(false);
+  });
+
+  it("ignores another family's Main Parent and a closed record", async () => {
+    const { child } = await withSub();
+    const other = await insertParent({ parentRole: "main" });
+    await insertOwnSuspension({
+      kind: "parent",
+      ...other,
+      parentRole: "main",
+    });
+    const own = await insertOwnSuspension(child);
+    await getDb()
+      .collection("accountSuspensions")
+      .updateOne(
+        { _id: own },
+        {
+          $set: {
+            state: "closed",
+            reinstatedAt: new Date(),
+            reinstatedBy: SUSPENDING_ADMIN,
+            reinstatementReason: "other",
+          },
+        },
+      );
+    expect(await isSuspended("child", child.childId)).toBe(false);
+  });
+
+  it("is false for an unknown account or a malformed parent ID", async () => {
+    expect(await isSuspended("child", "no-such-child")).toBe(false);
+    expect(await isSuspended("parent", "not-an-id")).toBe(false);
+  });
+});
+
+describe("deleteChildRecords", () => {
+  it("deletes only that child's records, open or closed", async () => {
+    const { main, childId } = await family();
+    const sibling = await insertChild(main.familyId);
+    await insertOwnSuspension({
+      kind: "child",
+      childId,
+      familyId: main.familyId,
+    });
+    await insertOwnSuspension({
+      kind: "child",
+      childId: sibling,
+      familyId: main.familyId,
+    });
+    await withTransaction((tx) => deleteChildRecords(tx, childId));
+    const left = await getDb()
+      .collection("accountSuspensions")
+      .find()
+      .toArray();
+    expect(left.map((row) => row.accountId)).toEqual([sibling]);
   });
 });

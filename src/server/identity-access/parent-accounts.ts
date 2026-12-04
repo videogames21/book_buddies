@@ -134,6 +134,37 @@ export async function getParentCredential(
   return { email: user.email, passwordHash: user.passwordHash };
 }
 
+export type ParentAccount = {
+  userId: string;
+  familyId: string;
+  parentRole: "main" | "sub";
+};
+
+/**
+ * One parent by user ID: the family and Main or Sub, nothing else. For the suspension
+ * checks and the admin's account page (UC-ADM-reinstate-account), which need the
+ * family before anything else is read. Any other role, or an ID that is not a user ID,
+ * is null.
+ */
+export async function getParentForAdmin(
+  userId: string,
+  tx?: Tx,
+): Promise<ParentAccount | null> {
+  if (!/^[0-9a-f]{24}$/.test(userId)) return null;
+  const user = await getDb()
+    .collection<ParentUser>(USERS)
+    .findOne(
+      { _id: new ObjectId(userId), role: "parent" },
+      { projection: { familyId: 1, parentRole: 1 }, session: tx },
+    );
+  if (!user) return null;
+  return {
+    userId,
+    familyId: user.familyId.toHexString(),
+    parentRole: user.parentRole,
+  };
+}
+
 /** Used by notifications, which must never be sent to a removed or different role. */
 export async function parentRecipientExists(
   tx: Tx,

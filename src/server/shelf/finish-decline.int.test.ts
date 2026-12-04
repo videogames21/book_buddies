@@ -18,7 +18,7 @@ import {
 import { getShelfForChild } from "./child-shelf";
 import { confirmFinish, declineFinish, getFinishState } from "./finish";
 import { moveShelfBook } from "./move-book";
-import type { ShelfEntryDocument } from "./shelf-collections";
+import type { ShelfCategory, ShelfEntryDocument } from "./shelf-collections";
 
 vi.mock("@/server/lib/db", async (load) => {
   const actual = await load<typeof import("@/server/lib/db")>();
@@ -126,7 +126,7 @@ const childSession = (childId: string) => ({
 async function awaiting(
   childId: string,
   title = "Moon Garden",
-  previousCategory: string | null = "wantToRead",
+  previousCategory: Exclude<ShelfCategory, "finished"> | null = "wantToRead",
 ) {
   const bookId = await insertBook("active", title);
   await insertShelfEntry(childId, bookId, "finished");

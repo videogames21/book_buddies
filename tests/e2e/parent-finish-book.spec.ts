@@ -33,9 +33,9 @@ async function moveTo(page: Page, shelf: string) {
 
 async function retractTo(page: Page, shelf: string) {
   await moveTo(page, shelf);
-  const retraction = page.getByRole("dialog", { name: "Retract completion" });
+  const retraction = page.getByRole("dialog", { name: "Take off Finished" });
   await retraction
-    .getByRole("button", { name: "Retract completion", exact: true })
+    .getByRole("button", { name: "Yes, move it", exact: true })
     .click();
   await expect(retraction).toHaveCount(0);
 }
@@ -90,6 +90,14 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
       .getByRole("button", { name: "Confirm finished", exact: true })
       .click();
     const note = page.getByLabel("Note (optional)");
+    // Nothing is confirmed yet, so leaving this step cancels.
+    await expect(
+      finishPopup(page).getByRole("button", { name: "Cancel" }),
+    ).toBeVisible();
+    await note.fill("   ");
+    await expect(
+      page.getByRole("button", { name: "Skip note", exact: true }),
+    ).toBeEnabled();
     await note.fill("x".repeat(250));
     await expect(
       page.getByRole("button", { name: "Save", exact: true }),
@@ -115,13 +123,12 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
     await expect(
       childPage.getByRole("button", { name: "Moon Garden, Finished" }),
     ).toBeVisible(LIVE);
-    await finishPopup(page).getByRole("button", { name: "Close" }).click();
+    await finishPopup(page).getByRole("button", { name: "Done" }).click();
     await expect(finishPopup(page)).toHaveCount(0);
     await expect(page).toHaveURL(`/parent/children/${childId}/shelf`);
-    await expect(page.getByRole("img", { name: "Finish confirmed" })).toHaveCSS(
-      "color",
-      "rgb(255, 254, 249)",
-    );
+    const mark = page.getByRole("img", { name: "Finish confirmed" });
+    await expect(mark).toHaveText("✓");
+    await expect(mark).toHaveCSS("color", "rgb(255, 254, 249)");
 
     const confirmed = await openBook(childPage);
     await expect(
@@ -138,7 +145,7 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
       value: "lovedIt",
     });
     await childPage.getByRole("button", { name: "Done" }).click();
-    // A rated book's checkmark is gold, on the parent's open shelf too.
+    // A rated book's checkmark becomes a gold star, on the parent's open shelf too.
     const gold = "rgb(255, 201, 60)";
     await expect(
       childPage.getByRole("img", { name: "Finished, Rated" }),
@@ -146,6 +153,9 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
     await expect(
       page.getByRole("img", { name: "Finish confirmed, Rated" }),
     ).toHaveCSS("color", gold, LIVE);
+    await expect(
+      page.getByRole("img", { name: "Finish confirmed, Rated" }),
+    ).toHaveText("★");
 
     await page.goto("/parent");
     await expect(
@@ -154,6 +164,56 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
   } finally {
     await childContext.close();
   }
+});
+
+test("Cancel on the note step confirms nothing, and Skip note confirms without one", async ({
+  context,
+  page,
+}) => {
+  const { familyId } = await signInParent(context, {
+    parentRole: "main",
+    consentConfirmed: true,
+  });
+  const db = await e2eDb();
+  const childId = randomUUID();
+  await db
+    .collection<{ _id: string; [field: string]: unknown }>("children")
+    .insertOne({
+      _id: childId,
+      familyId,
+      nickname: "Reader",
+      avatar: "1-1",
+      createdAt: new Date(),
+    });
+  const bookId = await addBook("Moon Garden");
+  await shelve(childId, bookId, "finished");
+  const path = `/parent/children/${childId}/shelf?finish=${bookId}`;
+  const confirmations = () =>
+    db.collection("finishConfirmations").countDocuments({ childId, bookId });
+  const openNoteStep = async () => {
+    await page.goto(path);
+    await finishPopup(page)
+      .getByRole("button", { name: "Confirm finished", exact: true })
+      .click();
+  };
+
+  await openNoteStep();
+  await finishPopup(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(finishPopup(page)).toHaveCount(0);
+  expect(await confirmations()).toBe(0);
+
+  await openNoteStep();
+  await page.getByRole("button", { name: "Skip note", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Finished confirmed. Your child can now rate this book.",
+  );
+  await expect(
+    finishPopup(page).getByRole("button", { name: "Done" }),
+  ).toBeVisible();
+  expect(await confirmations()).toBe(1);
+  expect(
+    await db.collection("parentNotes").countDocuments({ childId, bookId }),
+  ).toBe(0);
 });
 
 test("a stale finish form refreshes to the new request and keeps the parent's note", async ({

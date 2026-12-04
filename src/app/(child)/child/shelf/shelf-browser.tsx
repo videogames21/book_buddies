@@ -184,9 +184,7 @@ export function ShelfBrowser({
   const found = (bookId: string) =>
     entries.find((entry) => entry.bookId === bookId);
   const shown =
-    moving && (moving.base === view || open?.kind === "retract")
-      ? withMove(view, moving)
-      : view.categories;
+    moving?.base === view ? withMove(view, moving) : view.categories;
   const notice = view.notices.find((other) => !putAway.has(other.id));
   // A pop-up on a book that has since left the shelf counts as closed.
   const bookGone =
@@ -206,7 +204,11 @@ export function ShelfBrowser({
     if (inFlight.current) return;
     inFlight.current = true;
     setOpen(null);
-    setMoving({ bookId, to, base: view });
+    // A book awaiting confirmation stays on Finished until the child has said yes.
+    const source = found(bookId);
+    const mayAsk =
+      !retractConfirmed && source?.category === "finished" && !source.confirmed;
+    setMoving(mayAsk ? null : { bookId, to, base: view });
     try {
       const result = await moveBook({
         bookId,
@@ -216,6 +218,7 @@ export function ShelfBrowser({
       if (result.ok) {
         const { outcome, awaitingConfirmation } = result.data;
         if (outcome === "retraction-required") {
+          setMoving(null);
           setOpen({ kind: "retract", bookId, to });
         } else if (outcome === "unchanged") {
           putBack();
@@ -309,12 +312,11 @@ export function ShelfBrowser({
         putBack();
       };
       return (
-        <Popup key="retract" label="Retract completion" onClose={cancel}>
+        <Popup key="retract" label="Take off Finished" onClose={cancel}>
           <p role="alert">
-            Your parent hasn’t confirmed this yet. Do you want to retract your
-            completion?
+            Your grown-up hasn’t checked this book yet. Take it off Finished and
+            put it in {CATEGORY_LABELS[open.to]}?
           </p>
-          <p>Move to {CATEGORY_LABELS[open.to]}.</p>
           <div className={popup.actions}>
             <button
               type="button"
@@ -323,10 +325,10 @@ export function ShelfBrowser({
                 void move(open.bookId, open.to, true);
               }}
             >
-              Retract completion
+              Yes, move it
             </button>
             <button type="button" className={popup.secondary} onClick={cancel}>
-              Cancel
+              Keep it in Finished
             </button>
           </div>
         </Popup>
@@ -384,25 +386,39 @@ export function ShelfBrowser({
         )}
         <div className={popup.buttons}>
           {/* Only what the server listed for this entry (5a). */}
-          {entry.actions.map((action) => (
-            <button
-              key={action}
-              type="button"
-              className={popup.primary}
-              onClick={() => {
-                setOpen(
-                  action === "move"
-                    ? { kind: "where", bookId: entry.bookId }
-                    : { kind: action, entry },
-                );
-              }}
-            >
-              {{ move: "Move", remove: "Remove", rate: "Rate" }[action]}
-            </button>
-          ))}
+          {entry.actions
+            .filter((action) => action !== "remove")
+            .map((action) => (
+              <button
+                key={action}
+                type="button"
+                className={popup.primary}
+                onClick={() => {
+                  setOpen(
+                    action === "move"
+                      ? { kind: "where", bookId: entry.bookId }
+                      : { kind: action, entry },
+                  );
+                }}
+              >
+                {{ move: "Move", rate: "Rate" }[action]}
+              </button>
+            ))}
           <button type="button" className={popup.secondary} onClick={close}>
             Close
           </button>
+          {/* Last and in its own color, so it is not tapped in place of Move. */}
+          {entry.actions.includes("remove") && (
+            <button
+              type="button"
+              className={popup.danger}
+              onClick={() => {
+                setOpen({ kind: "remove", entry });
+              }}
+            >
+              Remove
+            </button>
+          )}
         </div>
       </Popup>
     );

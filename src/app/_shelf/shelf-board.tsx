@@ -18,7 +18,7 @@ export type BoardBook = {
   bookId: string;
   title: string;
   confirmed: boolean;
-  /** A rated book's checkmark is gold. */
+  /** A rated book's checkmark becomes a gold star. */
   rating: RatingValue | null;
 };
 
@@ -214,7 +214,7 @@ function Shelf({
         {more.left && (
           <button
             type="button"
-            className={`${styles.arrow} ${styles.left}`}
+            className={styles.arrow}
             aria-label={`Scroll ${label} left`}
             onClick={() => {
               scroll(-1);
@@ -267,7 +267,7 @@ function Shelf({
                         role="img"
                         aria-label={mark}
                       >
-                        ✓
+                        {rated ? "★" : "✓"}
                       </span>
                     )}
                   </button>
@@ -279,7 +279,7 @@ function Shelf({
         {more.right && (
           <button
             type="button"
-            className={`${styles.arrow} ${styles.right}`}
+            className={styles.arrow}
             aria-label={`Scroll ${label} right`}
             onClick={() => {
               scroll(1);

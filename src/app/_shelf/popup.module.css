@@ -79,7 +79,8 @@
   display: flex;
 }
 .primary,
-.secondary {
+.secondary,
+.danger {
   flex: none;
   display: flex;
   align-items: center;
@@ -108,6 +109,12 @@
 .actions > .secondary {
   flex: 1 1 8rem;
 }
+/* Takes something away: outlined in red, unlike the buttons beside it. */
+.danger {
+  border-color: #9d3129;
+  background: transparent;
+  color: #9d3129;
+}
 .primary:disabled,
 .secondary:disabled {
   opacity: 0.65;
@@ -123,7 +130,8 @@
   gap: 0.5rem;
 }
 .buttons > .primary,
-.buttons > .secondary {
+.buttons > .secondary,
+.buttons > .danger {
   min-height: 2.75rem;
   height: 100%;
 }
@@ -137,7 +145,8 @@
     font-size: 0.8rem;
   }
   .wide .buttons > .primary,
-  .wide .buttons > .secondary {
+  .wide .buttons > .secondary,
+  .wide .buttons > .danger {
     padding-inline: 0.25rem;
     font-size: inherit;
   }

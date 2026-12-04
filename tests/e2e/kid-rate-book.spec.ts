@@ -123,8 +123,8 @@ test("1a and 1b: a book outside Finished or awaiting confirmation offers no rati
     await page.getByRole("button", { name: title }).click();
     await expect(details.getByRole("button")).toHaveText([
       "Move",
-      "Remove",
       "Close",
+      "Remove",
     ]);
     await details.getByRole("button", { name: "Close" }).click();
   }

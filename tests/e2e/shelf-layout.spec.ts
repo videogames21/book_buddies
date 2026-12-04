@@ -193,6 +193,10 @@ async function checkScreens(page: Page, path: string, who: string) {
     for (const region of await page.getByRole("region").all()) {
       const box = await region.boundingBox();
       expect(box!.y + box!.height, size).toBeLessThanOrEqual(height);
+      // Each shelf's name stands above its books.
+      const name = (await region.getByRole("heading").boundingBox())!;
+      const books = (await region.getByRole("list").boundingBox())!;
+      expect(name.y + name.height, size).toBeLessThanOrEqual(books.y + 1);
     }
     const book = await page
       .getByRole("region")
@@ -308,8 +312,32 @@ test("an arrow scrolls a full shelf along, and back", async ({
   const scrolled = () =>
     shelf.getByRole("list").evaluate((list) => list.scrollLeft);
   await expect(left).toHaveCount(0);
-  await shelf.getByRole("button", { name: "Scroll Reading Now right" }).click();
+  const right = shelf.getByRole("button", { name: "Scroll Reading Now right" });
+  const firstBookX = async (name: string) =>
+    (await page
+      .getByRole("region", { name })
+      .getByRole("listitem")
+      .first()
+      .boundingBox())!.x;
+  // At its start a full shelf lines up with a shelf that has no arrows.
+  await expect(right).toBeVisible();
+  expect(await firstBookX("Reading Now")).toBe(
+    await firstBookX("Want to Read"),
+  );
+  /** No arrow lies over the books. */
+  const expectBeside = async (arrow: typeof left) => {
+    const box = (await arrow.boundingBox())!;
+    const books = (await shelf.getByRole("list").boundingBox())!;
+    expect(
+      box.x + box.width <= books.x + 0.5 ||
+        box.x >= books.x + books.width - 0.5,
+    ).toBe(true);
+  };
+  await expectBeside(right);
+  await right.click();
   await expect.poll(scrolled).toBeGreaterThan(0);
+  await expect(left).toBeVisible();
+  await expectBeside(left);
   await left.click();
   await expect.poll(scrolled).toBe(0);
   // A shelf with room to spare has no arrows.

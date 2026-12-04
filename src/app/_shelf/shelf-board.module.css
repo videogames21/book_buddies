@@ -148,10 +148,8 @@ main.screen {
   background: #dfe9d8;
   outline: 3px dashed #2f4f45;
 }
-/* The books stand on the plank, and the shelf's name hangs under it. */
+/* The shelf's name stands above its books, and the books stand on the plank. */
 .row {
-  order: 1;
-  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -159,7 +157,6 @@ main.screen {
   container-type: size;
 }
 .label {
-  order: 2;
   margin: 0;
   font-size: clamp(0.75rem, 2.4dvh, 1.1rem);
   line-height: 1.3;
@@ -231,11 +228,10 @@ main.screen {
 .rated {
   color: #ffc93c;
 }
+/* Beside the books, never over them. */
 .arrow {
-  position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-  z-index: 1;
+  flex: none;
+  align-self: center;
   width: 2.75rem;
   height: min(2.75rem, 100cqh);
   border: 2px solid #2f4f45;
@@ -246,12 +242,6 @@ main.screen {
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
-}
-.left {
-  left: 0;
-}
-.right {
-  right: 0;
 }
 .ghost {
   position: fixed;

@@ -39,7 +39,7 @@ const choice = (page: Page, label: string) =>
   page.getByRole("button", { name: label, exact: true });
 const where = (page: Page) => page.getByRole("dialog", { name: "Move where?" });
 const retraction = (page: Page) =>
-  page.getByRole("dialog", { name: "Retract completion" });
+  page.getByRole("dialog", { name: "Take off Finished" });
 const message = (page: Page) => page.getByRole("dialog", { name: "Message" });
 const onShelf = (page: Page, label: string, title: string) =>
   page
@@ -153,17 +153,19 @@ test("3c: dragging an unconfirmed finish asks first; every way of cancelling put
   const before = await persistedState(childId, bookId);
 
   const cancels = [
-    () => retraction(page).getByRole("button", { name: "Cancel" }).click(),
+    () => choice(page, "Keep it in Finished").click(),
     () => page.keyboard.press("Escape"),
     () => page.mouse.click(2, 2),
   ];
   for (const cancel of cancels) {
     await drag(page, "Moon Garden", "Finished", "Maybe Later");
     await expect(retraction(page)).toContainText(
-      "Your parent hasn’t confirmed this yet. Do you want to retract your completion?",
+      "Your grown-up hasn’t checked this book yet. Take it off Finished and put it in Maybe Later?",
     );
+    // The book has not moved while the child is asked.
+    await expect(page.locator('[data-shelf="finished"] button')).toHaveCount(1);
     await expect(page.locator('[data-shelf="maybeLater"] button')).toHaveCount(
-      1,
+      0,
     );
     await cancel();
     await expect(retraction(page)).toHaveCount(0);
@@ -172,11 +174,56 @@ test("3c: dragging an unconfirmed finish asks first; every way of cancelling put
   }
 
   await drag(page, "Moon Garden", "Finished", "Maybe Later");
-  await choice(page, "Retract completion").click();
+  await choice(page, "Yes, move it").click();
   await expect(onShelf(page, "Maybe Later", "Moon Garden")).toBeVisible();
   await expect
     .poll(async () => (await persistedState(childId, bookId))[0])
     .toMatchObject({ category: "maybeLater", writeVersion: 1 });
+});
+
+test("3c: an unconfirmed finish stays on Finished while the server has not answered", async ({
+  page,
+  context,
+}) => {
+  await childWithShelf(context, "Moon Garden", "finished");
+  await openShelf(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let sent = 0;
+  await page.route("**/child/shelf", async (route) => {
+    if (route.request().method() === "POST") {
+      sent += 1;
+      await held;
+    }
+    await route.fallback();
+  });
+
+  await drag(page, "Moon Garden", "Finished", "Maybe Later");
+  await expect.poll(() => sent).toBeGreaterThan(0);
+  await expect(onShelf(page, "Finished", "Moon Garden")).toBeVisible();
+  await expect(onShelf(page, "Maybe Later", "Moon Garden")).toHaveCount(0);
+
+  release();
+  await expect(retraction(page)).toBeVisible();
+});
+
+test("3c: a finish the open page has not seen yet goes back while the child is asked", async ({
+  page,
+  context,
+}) => {
+  const { childId, bookId } = await childWithShelf(context);
+  await openShelf(page);
+  const db = await e2eDb();
+  await db
+    .collection("shelfEntries")
+    .updateOne({ childId, bookId }, { $set: { category: "finished" } });
+
+  await drag(page, "Moon Garden", "Reading Now", "Maybe Later");
+
+  await expect(retraction(page)).toBeVisible();
+  await expect(page.locator('[data-shelf="maybeLater"] button')).toHaveCount(0);
 });
 
 test("an opaque Catalog ID moves", async ({ page, context }) => {

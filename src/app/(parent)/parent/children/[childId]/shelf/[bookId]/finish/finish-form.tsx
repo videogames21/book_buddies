@@ -12,15 +12,20 @@ type FinishSubmission = {
   result: FinishActionResult;
 };
 
+export type CloseLabel = "Close" | "Cancel" | "Done";
+
 export function FinishForm({
   fields,
   onRefresh,
   onBusyChange,
+  onCloseLabelChange,
 }: {
   fields: Omit<FinishInput, "note"> | null;
   /** Reads the book's finish state again. Must keep the same identity between renders. */
   onRefresh: () => Promise<void>;
   onBusyChange: (busy: boolean) => void;
+  /** Names the pop-up's closing button for the step on screen. */
+  onCloseLabelChange: (label: CloseLabel) => void;
 }) {
   const [submission, save, isSaving] = useActionState<
     FinishSubmission | null,
@@ -57,6 +62,17 @@ export function FinishForm({
   useEffect(() => {
     onBusyChange(isSaving);
   }, [isSaving, onBusyChange]);
+
+  const saved = submission?.result.ok === true;
+  // On the note step nothing is saved yet, so leaving it cancels the confirmation.
+  const closeLabel: CloseLabel = saved
+    ? "Done"
+    : showNote && fields && !needsRefresh
+      ? "Cancel"
+      : "Close";
+  useEffect(() => {
+    onCloseLabelChange(closeLabel);
+  }, [closeLabel, onCloseLabelChange]);
 
   if (submission?.result.ok)
     return (
@@ -160,7 +176,7 @@ export function FinishForm({
               className={popup.primary}
               disabled={locked || tooLong}
             >
-              {isSaving ? "Saving…" : "Save"}
+              {isSaving ? "Saving…" : note.trim() ? "Save" : "Skip note"}
             </button>
           )}
         </>

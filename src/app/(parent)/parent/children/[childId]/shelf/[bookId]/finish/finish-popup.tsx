@@ -7,7 +7,7 @@ import { Popup } from "@/app/_shelf/popup";
 import popup from "@/app/_shelf/popup.module.css";
 import { avatarSrc } from "@/server/accounts-family/avatars";
 import { loadFinish, type FinishDetails } from "./actions";
-import { FinishForm } from "./finish-form";
+import { FinishForm, type CloseLabel } from "./finish-form";
 import styles from "./finish.module.css";
 
 const LOAD_FAILED = "We couldn't open that book. Try again.";
@@ -25,6 +25,7 @@ export function FinishPopup({
   const [details, setDetails] = useState<FinishDetails | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [closeLabel, setCloseLabel] = useState<CloseLabel>("Close");
 
   // A failed read keeps what is on screen, so a typed note is never thrown away.
   const load = useCallback(async () => {
@@ -118,6 +119,7 @@ export function FinishPopup({
           }
           onRefresh={load}
           onBusyChange={setBusy}
+          onCloseLabelChange={setCloseLabel}
         />
       )}
       <button
@@ -126,7 +128,7 @@ export function FinishPopup({
         disabled={busy}
         onClick={onClose}
       >
-        Close
+        {closeLabel}
       </button>
     </Popup>
   );

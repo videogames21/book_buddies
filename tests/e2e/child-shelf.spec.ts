@@ -86,15 +86,20 @@ test("shows the four categories in order, and a tapped book's details without a 
   // Confirmed but in Reading Now: no Rate (UC-SHLF-kid-rate-book PRE-2, OI-75).
   await expect(panel(page).getByRole("button")).toHaveText([
     "Move",
-    "Remove",
     "Close",
+    "Remove",
   ]);
+  // Remove stands apart from the buttons beside it.
+  await expect(panel(page).getByRole("button", { name: "Remove" })).toHaveCSS(
+    "color",
+    "rgb(157, 49, 41)",
+  );
   expect(page.url()).toBe(url);
   expect(requests).toEqual([]);
 
   await close(page);
   // The shelf shows a letter in place of a cover; the title is in the details.
-  await expect(book(page, "Moon Garden")).toHaveText("M✓");
+  await expect(book(page, "Moon Garden")).toHaveText("M★");
   await expect(book(page, "River Song")).toHaveText("R");
 
   // 3c and 5a: awaiting confirmation has no icon and no Rate.
@@ -111,8 +116,8 @@ test("shows the four categories in order, and a tapped book's details without a 
   await book(page, "River Song").click();
   await expect(panel(page).getByRole("button")).toHaveText([
     "Move",
-    "Remove",
     "Close",
+    "Remove",
   ]);
   await expect(panel(page)).not.toContainText("Series");
   // The way into the rating page is tested in kid-rate-book.spec.ts.

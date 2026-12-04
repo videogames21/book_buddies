@@ -27,7 +27,8 @@ Read widely but skeptically. Note anything that looks wrong and raise it in Phas
 6. **What already exists**: the row in `docs/traceability.md`, and `design/<area>.md` if the area already has a design. One document per area: if it exists, you are revising it in place for this use case.
 7. **The template**, `design/design-of-record.md` if the team keeps it there, or the course copy at https://github.com/tcu-cosc-40943/course-templates/blob/main/design/design-of-record.md. Its italic instructions are part of the brief. Read them, except its first step ("Sketch it yourselves first"): you draft directly.
 8. **The existing code** the area touches, if any. The design extends what exists. Record the commit of `main` you read for the template's *Designed against* line.
-9. **The team's charter** (`CLAUDE.md` or `AGENTS.md`) for project-wide constraints and the things the agent must not do.
+9. **The UI rules**, if the use case adds or changes a screen: load the `bookbuddies-ui` skill and read what it lists, architecture §8.2.12 (Page layout) first.
+10. **The team's charter** (`CLAUDE.md` or `AGENTS.md`) for project-wide constraints and the things the agent must not do.
 
 ## Phase 2: draft the design and wait
 
@@ -36,6 +37,7 @@ Draft every section of the template **in the proposal itself**, so the shape is 
 - **Realizes / Depends on**: the `UC-*` and `FR-*` identifiers, and the `BR-*` and constraints it builds on.
 - **Sequence diagram** of the main success scenario in mermaid, with each interaction labeled by the use case step it implements. Add a class diagram for new structure, an ER diagram for the data change, and a state diagram for any lifecycle.
 - **Components and classes**, each marked reused or new, as a pointer to the file where one exists.
+- **Screens**, if the use case has any: for each, what the `bookbuddies-ui` skill asks a design to say (shell, back link, action row, child-facing limits, privacy notice link), and a sketch of any new screen. A pattern §8.2.12 lacks is a change to the architecture-of-record, not a one-off.
 - **API contract**, one row per endpoint or scheduled job: caller and who may call it, request fields, success response, and the error each extension returns, in the error shape section 8.2 fixes. **Never drop this section.**
 - **Key decisions**, only the ones a reader could not recover from the code, each naming the alternative it rejected and why. If you cannot name a rival, it probably is not a decision.
 - **Data model**: the change only, or "No change" with its reason.

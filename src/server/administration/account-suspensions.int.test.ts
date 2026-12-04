@@ -1,20 +1,59 @@
 import { ObjectId } from "mongodb";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertChild } from "../../../tests/fixtures/children";
+import { insertConsentedMainParent } from "../../../tests/fixtures/family";
 import {
   insertOwnSuspension,
   insertWithMainParentSuspension,
   SUSPENDED_AT,
   SUSPENDING_ADMIN,
+  type SuspendableAccount,
 } from "../../../tests/fixtures/suspensions";
 import { insertParent } from "../../../tests/fixtures/users";
 import { resetDatabase } from "../../../tests/integration/db";
+import * as childAccounts from "@/server/accounts-family/child-accounts";
+import { deleteChild } from "@/server/accounts-family/child-deletion";
+import { lockFamilyForSuspension } from "@/server/accounts-family/families";
+import * as audit from "@/server/audit/audit-log";
+import { resetClock, setClock } from "@/server/lib/clock";
 import { getDb, withTransaction } from "@/server/lib/db";
-import { deleteChildRecords, isSuspended } from "./account-suspensions";
+import * as notices from "@/server/notification/parent-warnings";
+import {
+  deleteChildRecords,
+  isSuspended,
+  reinstateAccount,
+} from "./account-suspensions";
+
+// The family lock, wrapped so a test can run a competing write at the moment the
+// reinstatement is about to take it: after its first read, so its snapshot is fixed,
+// and before its first write. With no hook set it is the real function.
+const hooks = vi.hoisted(() => ({
+  beforeFamilyLock: undefined as (() => Promise<void>) | undefined,
+}));
+vi.mock("@/server/accounts-family/families", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/server/accounts-family/families")>();
+  return {
+    ...actual,
+    lockFamilyForSuspension: async (
+      ...args: Parameters<typeof actual.lockFamilyForSuspension>
+    ) => {
+      const hook = hooks.beforeFamilyLock;
+      hooks.beforeFamilyLock = undefined;
+      if (hook) await hook();
+      return actual.lockFamilyForSuspension(...args);
+    },
+  };
+});
 
 // UC-ADM-reinstate-account, design/adm.md: Reinstate-account acceptance cases.
 
 beforeEach(resetDatabase);
+afterEach(() => {
+  hooks.beforeFamilyLock = undefined;
+  resetClock();
+  vi.restoreAllMocks();
+});
 
 async function family() {
   const main = await insertParent({ parentRole: "main" });
@@ -269,4 +308,600 @@ describe("deleteChildRecords", () => {
       .toArray();
     expect(left.map((row) => row.accountId)).toEqual([sibling]);
   });
+});
+
+// ---------------------------------------------------------------------------------------
+// reinstateAccount (UC-ADM-reinstate-account steps 6 and 7, with every guard)
+
+const AT = new Date("2026-12-01T16:00:00Z");
+const admin = { userId: new ObjectId().toHexString(), role: "admin" as const };
+
+type Notice = {
+  recipientId: ObjectId;
+  kind?: string;
+  reason?: string;
+  childId?: string;
+  subjectParentId?: ObjectId;
+  othersStaySuspended?: boolean;
+};
+type AuditRow = {
+  event: string;
+  actorId: ObjectId;
+  actorRole: string;
+  recordId: ObjectId;
+  occurredAt: Date;
+};
+
+const noticeRows = () =>
+  getDb()
+    .collection<Notice>("parentWarnings")
+    .find({}, { projection: { _id: 0, createdAt: 0 } })
+    .toArray();
+const auditRows = () =>
+  getDb()
+    .collection<AuditRow>("auditLog")
+    .find({ event: "account.reinstated" }, { projection: { _id: 0 } })
+    .toArray();
+const record = (id: ObjectId) =>
+  getDb()
+    .collection<{ state: string }>("accountSuspensions")
+    .findOne({ _id: id });
+const idOf = (account: SuspendableAccount) =>
+  account.kind === "child" ? account.childId : account.userId;
+
+function request(
+  account: SuspendableAccount,
+  suspensionId: ObjectId,
+  extra: { escalationAcknowledged?: boolean } = {},
+) {
+  return {
+    accountKind: account.kind,
+    accountId: idOf(account),
+    suspensionId: suspensionId.toHexString(),
+    reason: "suspension-in-error" as const,
+    escalationAcknowledged: extra.escalationAcknowledged ?? false,
+  };
+}
+
+/** A Main Parent with confirmed consent, a Sub Parent and a child: invented accounts. */
+async function consentedFamily() {
+  const main = await insertConsentedMainParent();
+  const sub = await insertParent({
+    parentRole: "sub",
+    familyId: new ObjectId(main.familyId),
+  });
+  const childId = await insertChild(main.familyId);
+  return {
+    familyId: main.familyId,
+    main: { kind: "parent" as const, ...main, parentRole: "main" as const },
+    sub: { kind: "parent" as const, ...sub, parentRole: "sub" as const },
+    child: { kind: "child" as const, childId, familyId: main.familyId },
+  };
+}
+type Family = Awaited<ReturnType<typeof consentedFamily>>;
+
+/** Nothing a refused or failed reinstatement may leave: no notice, audit or lock write. */
+async function expectNothingWritten(familyId: string) {
+  expect(await noticeRows()).toEqual([]);
+  expect(await auditRows()).toEqual([]);
+  const consent = await getDb()
+    .collection("consentRecords")
+    .findOne({ familyId: new ObjectId(familyId) });
+  expect(consent?.suspensionWriteVersion).toBeUndefined();
+  expect(consent?.consentWriteVersion).toBeUndefined();
+}
+
+/**
+ * A test double for UC-ADM-suspend-parent-account (#191), which is not built: it takes
+ * the family lock and, for a child, the child lock, then writes the Main Parent's own
+ * record and the account's with-main-parent record. `between` runs once, after its first
+ * read and before its first write, to let another transaction commit in between.
+ */
+async function suspendMainParent(
+  family: Family,
+  account: SuspendableAccount,
+  between?: () => Promise<void>,
+) {
+  let pending = between;
+  await withTransaction(async (tx) => {
+    await getDb()
+      .collection("consentRecords")
+      .findOne({ familyId: new ObjectId(family.familyId) }, { session: tx });
+    const hook = pending;
+    pending = undefined;
+    if (hook) await hook();
+    await lockFamilyForSuspension(tx, family.familyId);
+    if (account.kind === "child") {
+      await childAccounts.lockChildForWrite(tx, account.childId);
+    }
+    const mainId = await insertOwnSuspension(family.main, { session: tx });
+    await insertWithMainParentSuspension(account, mainId, tx);
+  });
+}
+
+/** A test double for UC-PAR-revoke-consent, which is not built: it writes revokedAt. */
+async function revokeConsent(familyId: string, between?: () => Promise<void>) {
+  let pending = between;
+  await withTransaction(async (tx) => {
+    const records = getDb().collection("consentRecords");
+    await records.findOne(
+      { familyId: new ObjectId(familyId) },
+      { session: tx },
+    );
+    const hook = pending;
+    pending = undefined;
+    if (hook) await hook();
+    await records.updateOne(
+      { familyId: new ObjectId(familyId) },
+      { $set: { revokedAt: new Date() } },
+      { session: tx },
+    );
+  });
+}
+
+describe("reinstateAccount", () => {
+  beforeEach(() => {
+    setClock(() => AT);
+  });
+
+  it("main, child: closes the own record with the reason, admin and now() and keeps its suspension fields (POST-1); one notice per parent with the child ID; one audit entry", async () => {
+    const f = await consentedFamily();
+    const id = await insertOwnSuspension(f.child);
+
+    expect(await reinstateAccount(admin, request(f.child, id))).toEqual({
+      ok: true,
+      data: { status: "active", staySuspendedCount: 0 },
+    });
+
+    expect(await record(id)).toMatchObject({
+      state: "closed",
+      reinstatedAt: AT,
+      reinstatedBy: admin.userId,
+      reinstatementReason: "suspension-in-error",
+      source: "suspend-account",
+      suspensionReason: "conduct",
+      suspendedAt: SUSPENDED_AT,
+      suspendedBy: SUSPENDING_ADMIN,
+    });
+    const rows = await noticeRows();
+    expect(rows.map((n) => n.recipientId.toHexString()).sort()).toEqual(
+      [f.main.userId, f.sub.userId].sort(),
+    );
+    for (const row of rows) {
+      expect(row).toEqual({
+        recipientId: row.recipientId,
+        kind: "account-reinstated",
+        reason: "suspension-in-error",
+        childId: f.child.childId,
+      });
+    }
+    expect(await auditRows()).toEqual([
+      {
+        event: "account.reinstated",
+        actorId: new ObjectId(admin.userId),
+        actorRole: "admin",
+        recordId: id,
+        occurredAt: AT,
+      },
+    ]);
+    expect(await isSuspended("child", f.child.childId)).toBe(false);
+  });
+
+  it("main, Sub Parent: the same, and both notices name the Sub Parent, the recipient's own account for the Sub Parent", async () => {
+    const f = await consentedFamily();
+    const id = await insertOwnSuspension(f.sub);
+
+    expect((await reinstateAccount(admin, request(f.sub, id))).ok).toBe(true);
+
+    expect(await record(id)).toMatchObject({ state: "closed" });
+    const rows = await noticeRows();
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.subjectParentId?.toHexString()).toBe(f.sub.userId);
+      expect(row.childId).toBeUndefined();
+    }
+    expect(await auditRows()).toHaveLength(1);
+    expect(await isSuspended("parent", f.sub.userId)).toBe(false);
+  });
+
+  it("main, Main Parent (POST-5): its own record and every open record suspended with it close in one transaction, with one audit entry each", async () => {
+    const f = await consentedFamily();
+    const mainId = await insertOwnSuspension(f.main);
+    const subWith = await insertWithMainParentSuspension(f.sub, mainId);
+    const childWith = await insertWithMainParentSuspension(f.child, mainId);
+
+    expect(await reinstateAccount(admin, request(f.main, mainId))).toEqual({
+      ok: true,
+      data: { status: "active", staySuspendedCount: 0 },
+    });
+
+    for (const id of [mainId, subWith, childWith]) {
+      expect(await record(id)).toMatchObject({
+        state: "closed",
+        reinstatedAt: AT,
+        reinstatedBy: admin.userId,
+        reinstatementReason: "suspension-in-error",
+      });
+    }
+    expect(
+      (await auditRows()).map((row) => row.recordId.toHexString()).sort(),
+    ).toEqual(
+      [mainId, subWith, childWith].map((id) => id.toHexString()).sort(),
+    );
+    const rows = await noticeRows();
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.subjectParentId?.toHexString()).toBe(f.main.userId);
+      expect(row.othersStaySuspended).toBeUndefined();
+    }
+    expect(await isSuspended("parent", f.main.userId)).toBe(false);
+    expect(await isSuspended("parent", f.sub.userId)).toBe(false);
+    expect(await isSuspended("child", f.child.childId)).toBe(false);
+  });
+
+  it("POST-5, both ways: a child with its own record stays suspended after its Main Parent is reinstated, and the result and notices count it", async () => {
+    const f = await consentedFamily();
+    const mainId = await insertOwnSuspension(f.main);
+    const childOwn = await insertOwnSuspension(f.child);
+    const childWith = await insertWithMainParentSuspension(f.child, mainId);
+
+    expect(await reinstateAccount(admin, request(f.main, mainId))).toEqual({
+      ok: true,
+      data: { status: "active", staySuspendedCount: 1 },
+    });
+
+    expect(await record(childWith)).toMatchObject({ state: "closed" });
+    expect(await record(childOwn)).toMatchObject({ state: "open" });
+    expect(await isSuspended("child", f.child.childId)).toBe(true);
+    for (const row of await noticeRows()) {
+      expect(row.othersStaySuspended).toBe(true);
+    }
+  });
+
+  it("1a: an unknown child or parent is ACCOUNT_NOT_FOUND and nothing is written", async () => {
+    const f = await consentedFamily();
+    const id = new ObjectId();
+    const ghostChild = {
+      kind: "child" as const,
+      childId: "6b0f2c6e-0f3c-4b5e-9d51-0c2d5e1a7b99",
+      familyId: f.familyId,
+    };
+    const ghostParent = {
+      ...f.main,
+      userId: new ObjectId().toHexString(),
+    };
+    for (const ghost of [ghostChild, ghostParent]) {
+      const result = await reinstateAccount(admin, request(ghost, id));
+      expect(!result.ok && result.error.code).toBe("ACCOUNT_NOT_FOUND");
+    }
+    await expectNothingWritten(f.familyId);
+  });
+
+  it("2a: an active account is NOT_SUSPENDED and nothing is written", async () => {
+    const f = await consentedFamily();
+    for (const account of [f.child, f.sub, f.main]) {
+      const result = await reinstateAccount(
+        admin,
+        request(account, new ObjectId()),
+      );
+      expect(!result.ok && result.error.code).toBe("NOT_SUSPENDED");
+    }
+    await expectNothingWritten(f.familyId);
+  });
+
+  it("2b: an open escalation needs the acknowledgement; without it ESCALATION_CONFIRMATION_REQUIRED and nothing is written", async () => {
+    const f = await consentedFamily();
+    const id = await insertOwnSuspension(f.child, {
+      source: "flag-review",
+      escalationOpen: true,
+    });
+
+    const refused = await reinstateAccount(admin, request(f.child, id));
+    expect(!refused.ok && refused.error.code).toBe(
+      "ESCALATION_CONFIRMATION_REQUIRED",
+    );
+    expect(await record(id)).toMatchObject({ state: "open" });
+    await expectNothingWritten(f.familyId);
+
+    const done = await reinstateAccount(
+      admin,
+      request(f.child, id, { escalationAcknowledged: true }),
+    );
+    expect(done.ok).toBe(true);
+    expect(await record(id)).toMatchObject({
+      state: "closed",
+      escalationOpen: true,
+    });
+  });
+
+  it("2c, suspended only with the Main Parent: a child and a Sub Parent are MAIN_PARENT_SUSPENDED, stay suspended, and nothing is written", async () => {
+    const f = await consentedFamily();
+    const mainId = await insertOwnSuspension(f.main);
+    for (const account of [f.child, f.sub]) {
+      const withId = await insertWithMainParentSuspension(account, mainId);
+      const result = await reinstateAccount(admin, request(account, withId));
+      expect(!result.ok && result.error.code).toBe("MAIN_PARENT_SUSPENDED");
+      expect(await record(withId)).toMatchObject({ state: "open" });
+      expect(await isSuspended(account.kind, idOf(account))).toBe(true);
+    }
+    await expectNothingWritten(f.familyId);
+  });
+
+  it("2c, suspended both ways: the own record's ID is still MAIN_PARENT_SUSPENDED and both records stay open", async () => {
+    const f = await consentedFamily();
+    const mainId = await insertOwnSuspension(f.main);
+    const own = await insertOwnSuspension(f.child);
+    const withId = await insertWithMainParentSuspension(f.child, mainId);
+
+    const result = await reinstateAccount(admin, request(f.child, own));
+
+    expect(!result.ok && result.error.code).toBe("MAIN_PARENT_SUSPENDED");
+    expect(await record(own)).toMatchObject({ state: "open" });
+    expect(await record(withId)).toMatchObject({ state: "open" });
+    await expectNothingWritten(f.familyId);
+  });
+
+  it("2c, after the Main Parent: once it is reinstated, the child's own suspension can be", async () => {
+    const f = await consentedFamily();
+    const mainId = await insertOwnSuspension(f.main);
+    const own = await insertOwnSuspension(f.child);
+    await insertWithMainParentSuspension(f.child, mainId);
+
+    expect((await reinstateAccount(admin, request(f.main, mainId))).ok).toBe(
+      true,
+    );
+    expect((await reinstateAccount(admin, request(f.child, own))).ok).toBe(
+      true,
+    );
+    expect(await isSuspended("child", f.child.childId)).toBe(false);
+  });
+
+  for (const which of ["child", "sub"] as const) {
+    it(`2c, concurrent suspension commits first (${which}): MAIN_PARENT_SUSPENDED, the own record stays open, no notice or audit entry`, async () => {
+      const f = await consentedFamily();
+      const account = f[which];
+      const own = await insertOwnSuspension(account);
+      hooks.beforeFamilyLock = () => suspendMainParent(f, account);
+
+      const result = await reinstateAccount(admin, request(account, own));
+
+      expect(!result.ok && result.error.code).toBe("MAIN_PARENT_SUSPENDED");
+      expect(await record(own)).toMatchObject({ state: "open" });
+      expect(await noticeRows()).toEqual([]);
+      expect(await auditRows()).toEqual([]);
+      expect(await isSuspended(account.kind, idOf(account))).toBe(true);
+    });
+
+    it(`2c, concurrent suspension, reinstatement commits first (${which}): ok with its notices and audit entry, then the suspension reruns and the account is suspended with its Main Parent`, async () => {
+      const f = await consentedFamily();
+      const account = f[which];
+      const own = await insertOwnSuspension(account);
+      const result: { value?: Awaited<ReturnType<typeof reinstateAccount>> } =
+        {};
+
+      await suspendMainParent(f, account, async () => {
+        result.value = await reinstateAccount(admin, request(account, own));
+      });
+
+      expect(result.value?.ok).toBe(true);
+      expect(await record(own)).toMatchObject({ state: "closed" });
+      expect(await noticeRows()).toHaveLength(2);
+      expect(await auditRows()).toHaveLength(1);
+      const withMain = await getDb()
+        .collection("accountSuspensions")
+        .countDocuments({
+          accountId: idOf(account),
+          scope: "with-main-parent",
+          state: "open",
+        });
+      expect(withMain).toBe(1);
+      expect(await isSuspended(account.kind, idOf(account))).toBe(true);
+    });
+  }
+
+  it("2c, revoked family: a Sub Parent gets the same outcomes in both orders, since the family lock writes whatever the consent state", async () => {
+    const first = await consentedFamily();
+    await revokeConsent(first.familyId);
+    const own = await insertOwnSuspension(first.sub);
+    hooks.beforeFamilyLock = () => suspendMainParent(first, first.sub);
+    const refused = await reinstateAccount(admin, request(first.sub, own));
+    expect(!refused.ok && refused.error.code).toBe("MAIN_PARENT_SUSPENDED");
+    expect(await record(own)).toMatchObject({ state: "open" });
+
+    const second = await consentedFamily();
+    await revokeConsent(second.familyId);
+    const own2 = await insertOwnSuspension(second.sub);
+    const result: { value?: Awaited<ReturnType<typeof reinstateAccount>> } = {};
+    await suspendMainParent(second, second.sub, async () => {
+      result.value = await reinstateAccount(admin, request(second.sub, own2));
+    });
+    expect(result.value?.ok).toBe(true);
+    expect(await isSuspended("parent", second.sub.userId)).toBe(true);
+  });
+
+  it("concurrency, two admins: one ok, one NOT_SUSPENDED, one notice per parent and one audit entry", async () => {
+    const f = await consentedFamily();
+    const id = await insertOwnSuspension(f.child);
+
+    const results = await Promise.all([
+      reinstateAccount(admin, request(f.child, id)),
+      reinstateAccount(admin, request(f.child, id)),
+    ]);
+
+    const outcomes = results
+      .map((result) => (result.ok ? "ok" : result.error.code))
+      .sort();
+    expect(outcomes).toEqual(["NOT_SUSPENDED", "ok"]);
+    expect(await noticeRows()).toHaveLength(2);
+    expect(await auditRows()).toHaveLength(1);
+  });
+
+  it("a stale page: an old suspension ID while a newer own record is open is SUSPENSION_CHANGED and the newer stays open", async () => {
+    const f = await consentedFamily();
+    const old = await insertOwnSuspension(f.child);
+    await getDb()
+      .collection("accountSuspensions")
+      .updateOne(
+        { _id: old },
+        {
+          $set: {
+            state: "closed",
+            reinstatedAt: SUSPENDED_AT,
+            reinstatedBy: SUSPENDING_ADMIN,
+            reinstatementReason: "other",
+          },
+        },
+      );
+    const newer = await insertOwnSuspension(f.child);
+
+    const result = await reinstateAccount(admin, request(f.child, old));
+
+    expect(!result.ok && result.error.code).toBe("SUSPENSION_CHANGED");
+    expect(await record(newer)).toMatchObject({ state: "open" });
+    await expectNothingWritten(f.familyId);
+  });
+
+  it("child deletion race: whichever wins, no notice or suspension record with the child's ID remains", async () => {
+    const f = await consentedFamily();
+    const id = await insertOwnSuspension(f.child);
+    const parent = {
+      userId: f.main.userId,
+      familyId: f.familyId,
+      parentRole: "main" as const,
+    };
+
+    const [deleted, reinstated] = await Promise.all([
+      deleteChild(parent, f.child.childId),
+      reinstateAccount(admin, request(f.child, id)),
+    ]);
+
+    expect(deleted.ok).toBe(true);
+    expect(reinstated.ok || reinstated.error.code === "ACCOUNT_NOT_FOUND").toBe(
+      true,
+    );
+    expect(
+      await getDb()
+        .collection("parentWarnings")
+        .countDocuments({ childId: f.child.childId }),
+    ).toBe(0);
+    expect(
+      await getDb()
+        .collection("accountSuspensions")
+        .countDocuments({ accountId: f.child.childId }),
+    ).toBe(0);
+  });
+
+  it("revoked consent (PRE-2, OI-91): a child is CONSENT_NOT_CONFIRMED and nothing is written; a Sub Parent of the family can be reinstated", async () => {
+    const f = await consentedFamily();
+    await revokeConsent(f.familyId);
+    const childOwn = await insertOwnSuspension(f.child);
+    const subOwn = await insertOwnSuspension(f.sub);
+
+    const refused = await reinstateAccount(admin, request(f.child, childOwn));
+    expect(!refused.ok && refused.error.code).toBe("CONSENT_NOT_CONFIRMED");
+    expect(await record(childOwn)).toMatchObject({ state: "open" });
+    await expectNothingWritten(f.familyId);
+
+    expect((await reinstateAccount(admin, request(f.sub, subOwn))).ok).toBe(
+      true,
+    );
+  });
+
+  it("revocation race: revocation first is CONSENT_NOT_CONFIRMED with nothing written; reinstatement first stands, then the revocation reruns and the child may not sign in", async () => {
+    const first = await consentedFamily();
+    const own = await insertOwnSuspension(first.child);
+    hooks.beforeFamilyLock = () => revokeConsent(first.familyId);
+    const refused = await reinstateAccount(admin, request(first.child, own));
+    expect(!refused.ok && refused.error.code).toBe("CONSENT_NOT_CONFIRMED");
+    expect(await record(own)).toMatchObject({ state: "open" });
+    expect(await noticeRows()).toEqual([]);
+
+    const second = await consentedFamily();
+    const own2 = await insertOwnSuspension(second.child);
+    const result: { value?: Awaited<ReturnType<typeof reinstateAccount>> } = {};
+    await revokeConsent(second.familyId, async () => {
+      result.value = await reinstateAccount(admin, request(second.child, own2));
+    });
+    expect(result.value?.ok).toBe(true);
+    expect(await childAccounts.childMaySignIn(second.child.childId)).toBe(
+      false,
+    );
+  });
+
+  it("POST-2 and POST-4: a reinstatement writes only suspensions, notices, audit and the lock counters; users, sessions and every other collection are unchanged", async () => {
+    const f = await consentedFamily();
+    const id = await insertOwnSuspension(f.child);
+    const written = new Set([
+      "accountSuspensions",
+      "parentWarnings",
+      "auditLog",
+      "consentRecords",
+      "children",
+    ]);
+    const dump = async () => {
+      const names = (
+        await getDb().listCollections({}, { nameOnly: true }).toArray()
+      )
+        .map((c) => c.name)
+        .filter((name) => !written.has(name))
+        .sort();
+      const out: Record<string, unknown[]> = {};
+      for (const name of names) {
+        out[name] = await getDb().collection(name).find().toArray();
+      }
+      return out;
+    };
+    const before = await dump();
+
+    expect((await reinstateAccount(admin, request(f.child, id))).ok).toBe(true);
+
+    expect(await dump()).toEqual(before);
+  });
+
+  for (const [what, fail] of [
+    [
+      "the notice insert",
+      () =>
+        vi
+          .spyOn(notices, "createParentNoticeInTx")
+          .mockRejectedValueOnce(new Error("invented notice failure")),
+    ],
+    [
+      "the audit append",
+      () =>
+        vi
+          .spyOn(audit, "appendAudit")
+          .mockRejectedValueOnce(new Error("invented audit failure")),
+    ],
+    [
+      "a lock write",
+      () =>
+        vi
+          .spyOn(childAccounts, "lockChildForWrite")
+          .mockRejectedValueOnce(new Error("invented write failure")),
+    ],
+  ] as const) {
+    it(`6a: when ${what} fails, the record stays open, nothing is written, and the result is REINSTATE_FAILED with an error ID; the log holds no reason or email`, async () => {
+      const f = await consentedFamily();
+      const id = await insertOwnSuspension(f.child);
+      fail();
+      const logged = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+
+      const result = await reinstateAccount(admin, request(f.child, id));
+
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error.code).toBe("REINSTATE_FAILED");
+      expect(typeof result.error.errorId).toBe("string");
+      expect(result.error.message).toContain(result.error.errorId);
+      expect(await record(id)).toMatchObject({ state: "open" });
+      await expectNothingWritten(f.familyId);
+      const output = JSON.stringify(logged.mock.calls);
+      expect(output).not.toContain("suspension-in-error");
+      expect(output).not.toContain("@example.test");
+      expect(output).not.toContain(f.child.childId);
+    });
+  }
 });

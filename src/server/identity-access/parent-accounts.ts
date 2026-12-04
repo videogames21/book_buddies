@@ -165,6 +165,28 @@ export async function getParentForAdmin(
   };
 }
 
+/**
+ * Every parent of the family, by ID and role only, for the reinstatement notices
+ * (UC-ADM-reinstate-account step 7). Joins the caller's transaction.
+ */
+export async function listParentIdsForFamily(
+  familyId: string,
+  tx: Tx,
+): Promise<{ userId: string; parentRole: "main" | "sub" }[]> {
+  const parents = await getDb()
+    .collection<ParentUser>(USERS)
+    .find(
+      { familyId: new ObjectId(familyId), role: "parent" },
+      { projection: { _id: 1, parentRole: 1 }, session: tx },
+    )
+    .sort({ _id: 1 })
+    .toArray();
+  return parents.map((parent) => ({
+    userId: parent._id.toHexString(),
+    parentRole: parent.parentRole,
+  }));
+}
+
 /** Used by notifications, which must never be sent to a removed or different role. */
 export async function parentRecipientExists(
   tx: Tx,

@@ -1,9 +1,31 @@
 import "server-only";
 import { ObjectId } from "mongodb";
-import { getFamilyIdForChild } from "@/server/accounts-family/child-accounts";
-import { getParentForAdmin } from "@/server/identity-access/parent-accounts";
-import { getDb, type Tx } from "@/server/lib/db";
-import type { ReinstatementReason } from "@/shared/administration/reinstatement";
+import {
+  getFamilyIdForChild,
+  lockChildForWrite,
+} from "@/server/accounts-family/child-accounts";
+import {
+  lockConsentForWrite,
+  lockFamilyForSuspension,
+} from "@/server/accounts-family/families";
+import { appendAudit } from "@/server/audit/audit-log";
+import {
+  getParentForAdmin,
+  listParentIdsForFamily,
+} from "@/server/identity-access/parent-accounts";
+import type { AdminSession } from "@/server/identity-access/sessions";
+import { fail, ok, type ActionResult } from "@/server/lib/action-result";
+import { now } from "@/server/lib/clock";
+import { getDb, withTransaction, type Tx } from "@/server/lib/db";
+import { logUnexpectedError } from "@/server/lib/log";
+import {
+  createParentNoticeInTx,
+  type ParentNotice,
+} from "@/server/notification/parent-warnings";
+import type {
+  ReinstatementReason,
+  ReinstatementRequest,
+} from "@/shared/administration/reinstatement";
 import {
   ACCOUNT_SUSPENSIONS,
   type SUSPENSION_SOURCES,
@@ -128,4 +150,206 @@ export async function deleteChildRecords(
     { accountKind: "child", accountId: childId },
     { session: tx },
   );
+}
+
+const TRANSACTION_TIMEOUT_MS = 5_000;
+
+const refusals = {
+  ACCOUNT_NOT_FOUND: "No account matches.",
+  MAIN_PARENT_SUSPENDED:
+    "This account can be reinstated only after its Main Parent is.",
+  CONSENT_NOT_CONFIRMED:
+    "This child's family has revoked consent, so the account cannot be reinstated.",
+  NOT_SUSPENDED: "This account is not suspended. Its status is active.",
+  SUSPENSION_CHANGED:
+    "This account's suspension has changed. Refresh the page before reinstating.",
+  ESCALATION_CONFIRMATION_REQUIRED:
+    "The escalation is still marked open. Tick the box to confirm you have seen this.",
+} as const;
+
+export type ReinstateCode = keyof typeof refusals | "REINSTATE_FAILED";
+
+class Refused extends Error {
+  constructor(readonly code: keyof typeof refusals) {
+    super(code);
+  }
+}
+
+export type Reinstated = {
+  status: "active";
+  /** For a Main Parent: accounts suspended with it that stay suspended on their own (POST-5). */
+  staySuspendedCount: number;
+};
+
+/**
+ * UC-ADM-reinstate-account steps 6 and 7, all or nothing (§8.2.8; 7a is folded into 6a).
+ * In order: the account (1a); for a child or Sub Parent the family lock, then for a child
+ * the child lock and the consent lock (PRE-2), then the Main Parent check (2c); then the
+ * conditional close of the own record the page showed (2a, 2b, a stale page); for a Main
+ * Parent every open record suspended with it (POST-5); one notice per parent of the
+ * family; one audit entry per closed record. Every refusal throws, so the transaction
+ * aborts and nothing it wrote, the lock counters included, remains. A write conflict
+ * reruns the whole callback with a fresh snapshot (design/adm.md, Key decisions).
+ */
+export async function reinstateAccount(
+  admin: AdminSession,
+  request: ReinstatementRequest,
+): Promise<ActionResult<Reinstated, ReinstateCode>> {
+  try {
+    const data = await withTransaction(
+      (tx) => reinstateInTx(tx, admin, request),
+      { timeoutMS: TRANSACTION_TIMEOUT_MS },
+    );
+    return ok(data);
+  } catch (err) {
+    if (err instanceof Refused) return fail(err.code, refusals[err.code]);
+    const errorId = logUnexpectedError("reinstateAccount", err);
+    return fail(
+      "REINSTATE_FAILED",
+      `We couldn't reinstate the account. Nothing was changed; please try again. Error ID ${errorId}.`,
+      errorId,
+    );
+  }
+}
+
+async function reinstateInTx(
+  tx: Tx,
+  admin: AdminSession,
+  request: ReinstatementRequest,
+): Promise<Reinstated> {
+  const account = await resolveAccount(
+    request.accountKind,
+    request.accountId,
+    tx,
+  );
+  if (!account) throw new Refused("ACCOUNT_NOT_FOUND");
+
+  if (followsMainParent(account)) {
+    // The first write: a Main Parent's suspension writes it too, so the two conflict (2c).
+    if (!(await lockFamilyForSuspension(tx, account.familyId))) {
+      throw new Error("the family has no Consent Record");
+    }
+  }
+  if (account.kind === "child") {
+    // The notices carry the child's ID: a deletion racing this one wins (§8.2.8).
+    if (!(await lockChildForWrite(tx, account.accountId))) {
+      throw new Refused("ACCOUNT_NOT_FOUND");
+    }
+    if (!(await lockConsentForWrite(tx, account.familyId))) {
+      throw new Refused("CONSENT_NOT_CONFIRMED");
+    }
+  }
+  if (
+    followsMainParent(account) &&
+    (await findOpenMainParentSuspension(account.familyId, tx))
+  ) {
+    throw new Refused("MAIN_PARENT_SUSPENDED");
+  }
+
+  const closing = {
+    state: "closed" as const,
+    reinstatedAt: now(),
+    reinstatedBy: admin.userId,
+    reinstatementReason: request.reason,
+  };
+  const ownId = new ObjectId(request.suspensionId);
+  const own = await suspensions().findOneAndUpdate(
+    {
+      _id: ownId,
+      accountKind: account.kind,
+      accountId: account.accountId,
+      scope: "own",
+      state: "open",
+      // 2b: a suspension whose escalation is open closes only once acknowledged.
+      ...(!request.escalationAcknowledged && {
+        escalationOpen: { $ne: true },
+      }),
+    },
+    { $set: closing },
+    { projection: { _id: 1 }, session: tx },
+  );
+  if (!own) throw new Refused(await whyNotClosed(tx, account, ownId));
+  const closedIds = [own._id];
+
+  let staySuspendedCount = 0;
+  if (account.kind === "parent" && account.parentRole === "main") {
+    // POST-5: every account suspended with this Main Parent is reinstated with it.
+    const withMain = await suspensions()
+      .find(
+        { mainParentSuspensionId: own._id, state: "open" },
+        { projection: { _id: 1, accountKind: 1, accountId: 1 }, session: tx },
+      )
+      .toArray();
+    if (withMain.length) {
+      await suspensions().updateMany(
+        { _id: { $in: withMain.map((row) => row._id) }, state: "open" },
+        { $set: closing },
+        { session: tx },
+      );
+      closedIds.push(...withMain.map((row) => row._id));
+      staySuspendedCount = await suspensions().countDocuments(
+        {
+          scope: "own",
+          state: "open",
+          $or: withMain.map((row) => ({
+            accountKind: row.accountKind,
+            accountId: row.accountId,
+          })),
+        },
+        { session: tx },
+      );
+    }
+  }
+
+  // Step 7: every parent of the family, the reinstated parent included (POST-3).
+  const notice: ParentNotice =
+    account.kind === "child"
+      ? {
+          kind: "account-reinstated",
+          reason: request.reason,
+          childId: account.accountId,
+        }
+      : {
+          kind: "account-reinstated",
+          reason: request.reason,
+          subjectParentId: account.accountId,
+          ...(staySuspendedCount > 0 && { othersStaySuspended: true as const }),
+        };
+  for (const parent of await listParentIdsForFamily(account.familyId, tx)) {
+    await createParentNoticeInTx(tx, parent.userId, notice);
+  }
+
+  for (const recordId of closedIds) {
+    await appendAudit(tx, {
+      event: "account.reinstated",
+      actorId: admin.userId,
+      actorRole: "admin",
+      recordId,
+    });
+  }
+  return { status: "active", staySuspendedCount };
+}
+
+/**
+ * Why the conditional close matched nothing, read in the same snapshot: no open own
+ * record is 2a, another one is a stale page, and the same one still open can only be an
+ * unacknowledged escalation (2b).
+ */
+async function whyNotClosed(
+  tx: Tx,
+  account: ResolvedAccount,
+  ownId: ObjectId,
+): Promise<keyof typeof refusals> {
+  const open = await suspensions().findOne(
+    {
+      accountKind: account.kind,
+      accountId: account.accountId,
+      scope: "own",
+      state: "open",
+    },
+    { projection: { _id: 1 }, session: tx },
+  );
+  if (!open) return "NOT_SUSPENDED";
+  if (!open._id.equals(ownId)) return "SUSPENSION_CHANGED";
+  return "ESCALATION_CONFIRMATION_REQUIRED";
 }

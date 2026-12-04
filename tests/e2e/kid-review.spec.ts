@@ -149,13 +149,19 @@ test("main: the child opens My recommendations from home, answers each book, see
   ]);
 
   await page.goto("/child/shelf");
-  await expect(page.getByRole("region", { name: "Reading Now" })).toContainText(
-    "Otter Cove",
+  await expect(
+    page
+      .getByRole("region", { name: "Reading Now" })
+      .getByRole("button", { name: "Otter Cove" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Maybe Later" })
+      .getByRole("button", { name: "Lantern Hill" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pebble Road" })).toHaveCount(
+    0,
   );
-  await expect(page.getByRole("region", { name: "Maybe Later" })).toContainText(
-    "Lantern Hill",
-  );
-  await expect(page.getByRole("main")).not.toContainText("Pebble Road");
 });
 
 test("2, empty: a batch the parent emptied shows the one empty message, the quiz button (the e2e server has the quiz available, as on the child home), and no count", async ({
@@ -307,8 +313,10 @@ test.describe("7a", () => {
     ]);
     await page.goto("/child/shelf");
     await expect(
-      page.getByRole("region", { name: "Reading Now" }),
-    ).toContainText("Maple Ridge");
+      page
+        .getByRole("region", { name: "Reading Now" })
+        .getByRole("button", { name: "Maple Ridge" }),
+    ).toBeVisible();
   });
 
   test("a rejected call that never reached the server: the page is refreshed, the card shows the may-have-saved message with its buttons enabled, and a retry succeeds", async ({

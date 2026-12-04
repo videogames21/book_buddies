@@ -277,10 +277,6 @@ classDiagram
         <<new, Scheduled Cleanup>>
         GET /api/cron/cleanup
     }
-    class ReportBookPage {
-        <<new, UC-PAR-report-book>>
-        /parent/children/[childId]/shelf/[bookId]/report
-    }
     class ReportForm {
         <<new, client component>>
         form, confirm, done
@@ -359,11 +355,6 @@ classDiagram
     suggestions --> batches
     suggestions --> catalogBooks
     bookReports --> suggestions
-    ReportBookPage --> sessions
-    ReportBookPage --> bookReports
-    ReportBookPage --> shelfEntries
-    ReportBookPage --> catalogBooks
-    ReportBookPage --> ReportForm
     ReportForm --> reportActions
     reportActions --> sessions
     reportActions --> bookReports
@@ -480,7 +471,7 @@ Added for `UC-PAR-onboarding` (all new unless marked reused):
 
 Added for `UC-PAR-report-book` (all new unless marked reused or contract):
 
-- `src/app/(parent)/parent/children/[childId]/shelf/[bookId]/report/page.tsx`: the shelf entry point, at the path [`shlf.md`](shlf.md) links "Report" to. A server component, dynamic. It calls `requireParent()` (no session: redirect to `/sign-in`; not a parent: `notFound()`), then, in this order, `getChildForFamily`, `isExcluded` (PRE-4), `isOnShelf` (PRE-3) and `getBooksForShelf([bookId])` for the title. Another family's child or an unknown or malformed child ID gives the same `404` as the shelf page. If `isExcluded` is true it shows "already reported" and no form, **before** the shelf check: a report deletes the shelf entry in the same transaction, so a parent who opens Report from a stale shelf page after the other parent reported the book has an exclusion and no entry, and must see 7c, not a `404`. A book not on this child's shelf and a book the Catalog does not return then give the `404`. Otherwise it renders `ReportForm` with the title, the child's nickname and the path back to the shelf (step 2). _Built at `/implement` (2026-11-25, second pull request): the reads and their order are in `view.ts` beside the page, `reportPageView(childId, bookId)`, which returns a redirect, a not-found or the screen's data, so they are tested by integration tests without rendering (the pattern of `check-email/view.ts`); the page only renders the result._
+- The shelf entry point is a pop-up on the parent's shelf (issue #172, [`shlf.md`](shlf.md#shelf-screens-issue-172)); it has no page of its own. The pop-up holds `ReportForm` with the title and the child's nickname from the shelf view already loaded (step 2). PRE-2 to PRE-4 are checked by `reportBook` when the report is sent, so a book reported or taken off the shelf since the shelf loaded is answered then (7c, PRE-3).
 - `.../report-book/report-form.tsx` (client component): three states in component state, with no request until the last: the form (reason, optional comment, "Continue"; step 3–4, 3a), the confirmation (the wording of step 5, "Confirm" and "Go back"; 5a returns to the form with the reason and comment kept, `ROB-no-data-loss`), and the result (step 8, with a link back to where the parent started). "Cancel" on the form is a link back (3b). The submit button is disabled while the action is pending. On `SAVE_FAILED` it stays on the confirmation with the error and keeps the input (7a); on `ALREADY_REPORTED` it shows that the book is already reported (7c). The comment box carries a hint not to include the child's name or other details, because the admin reads it (`BR-admin-limited-view`). _Built (2026-11-25): the screens and their moves are a pure module, `report-form-state.ts`, a reducer the component drives, so 3a, 5a and the answer handling are unit-tested without a component-test library. `OUTCOME_UNKNOWN` (see the key decision on errors) and the other refusals end on a message with a link back to where the parent started; `REASON_REQUIRED`, `INVALID_REASON` and `COMMENT_TOO_LONG` from the server return to the form with the input kept. _Changed with the batch entry page (2026-11-28): the form, its state module and their CSS moved to `report-book/`, beside the action both entry points share. `entry` (`"shelf"` or `"batch"`) picks the wording that names where the parent started (the step 5 removal line, the way back, the outcome-unknown message). _Changed in review of #160 (2026-11-30): step 8 says only that the book will no longer appear for the child, and the sent screen keeps nothing from the answer; a sentence naming what the report removed could describe a removal that did not happen in a race._
 - `src/app/(parent)/parent/children/[childId]/report-book/actions.ts` and `schema.ts`: `reportBook`, shared by both entry points, and its zod schema, shared by form and action (§8.2.5): `childId`, `bookId`, `reason` (one of the values in [`par-field-values.md`](par-field-values.md)), `comment` (trimmed once; blank is no comment; the limit in that file), and `confirmed`, which must be the literal `true`. Order (§8.2.3): `requireParent()`, validate, call `reportBook` in Accounts & Family. The family comes from the session, never the request. _Built (2026-11-25): a missing or non-string `childId` or `bookId` is refused as `CHILD_NOT_FOUND` or `BOOK_NOT_FOUND`, the answers for an unknown ID, as `suggestBook` does; a request that is not an object, or a comment that is not a string, is `INVALID_INPUT`, which no form sends. The comment limit counts code points, as the `bookReports` validator does._
 - `src/server/accounts-family/book-reports.ts` (server-only): owns `bookReports` and `childBookExclusions`. `reportBook(session, input)` checks the book with `findActiveBookIds`, then opens the transaction and, as its first reads, checks the child against the session's family with `getChildForFamily(familyId, childId, tx)` and locks the family's consent with `lockConsentForWrite(tx, familyId)` (`CONSENT_NOT_CONFIRMED` when nothing matches, that is, consent is not confirmed or is revoked); the rest follows the sequence below, and it returns `{ removedFromShelf }`. It enforces PRE-3 with the removal results themselves: if `removeShelfEntryInTx` deleted nothing and the batch step found nothing, it aborts the transaction and returns `NOT_ON_SHELF_OR_BATCH`. The batch step (7d) is wired in by `UC-REC-parent-review` (#135), so a book in a pending batch alone satisfies PRE-3. Errors map as follows (see the key decision on errors): a duplicate key (MongoDB code 11000) on the exclusions' unique index is `ALREADY_REPORTED`; every other thrown error is `SAVE_FAILED` with an error ID from `logUnexpectedError`. `isExcluded(childId, bookId)` serves the page. `listExcludedBookIds(childId)` is the one read Recommendation and manual search use to apply `KD-book-exclusion`; nothing calls it yet. No function deletes an exclusion or changes a report's status here. `UC-ADM-block-content` (#109) adds the status change. For `UC-PAR-delete-kid-account` (#105), this file adds its `deleteChildRecords(tx, childId)` when it is built: it deletes the child's exclusions and keeps each report, removing its `childId` and `comment`. Amended by the `UC-PAR-delete-kid-account` design (architecture §8.2.8): `reportBook` inserts records keyed by the child, so it calls `lockChildForWrite(tx, childId)` right after the `getChildForFamily` read and before `lockConsentForWrite`, and stops with `CHILD_NOT_FOUND` when it matches nothing; a report that races the child's deletion then fails instead of leaving an exclusion behind. Amended by the `UC-PAR-suggest-book` design: after the exclusion insert, `reportBook` calls `removeSuggestionInTx(tx, childId, bookId)`, so the child's pending suggestion of the book goes with the report; the call is added when `suggestions.ts` is built. _Built at `/implement` (2026-11-24, first pull request): the two collections' validators and indexes are in `book-report-schema.ts`, apart from this file, because the index setup script runs outside Next.js and this file loads session code through `families.ts` (as `consent-record-schema.ts` is apart from `families.ts`). The reason list and the comment limit are in `src/shared/accounts-family/book-report.ts`, which the form, the zod schema and the validator all read (§8.2.4). `lockChildForWrite` and the `children.writeVersion` field are added with this build, because `reportBook` needs them; `saveOnboardingProfile` still moves onto it with `UC-PAR-delete-kid-account`. Until the batch step joined (7d), only a shelf removal satisfied PRE-3, so a successful report always returned `removedFromShelf: true`._ _Changed on merging `main` (2026-11-26), for what #135 put there: `reportBook` calls `removeFromPendingBatchInTx` after `removeShelfEntryInTx`, and PRE-3 holds when either removed the book, so a report of a book only in a pending batch returns `removedFromShelf: false`._
@@ -874,7 +865,7 @@ Shown from the shelf. From a batch under review the page differs only in its PRE
 ```mermaid
 sequenceDiagram
     actor P as Parent (Main or Sub)
-    participant UI as Report page
+    participant UI as Report pop-up
     participant ACT as reportBook action
     participant IA as Identity & Access
     participant AF as Accounts & Family
@@ -884,23 +875,9 @@ sequenceDiagram
     participant CAT as Catalog
     participant DB as Database
     P->>UI: Tap "Report" on a book on the child's shelf (step 1)
-    UI->>IA: requireParent()
-    UI->>AF: getChildForFamily (PRE-2)
-    alt another family or unknown child
-        UI-->>P: 404
-    end
-    UI->>AF: isExcluded (PRE-4), before the shelf check
-    alt already reported (PRE-4, 7c)
-        UI-->>P: "Already reported", no form
-    end
-    UI->>SH: isOnShelf (PRE-3)
-    UI->>CAT: getBooksForShelf([bookId])
-    alt not on the shelf, or the Catalog does not return it
-        UI-->>P: 404
-    end
-    UI-->>P: Report screen: title and the child's nickname (step 2)
+    UI-->>P: Report pop-up: title and the child's nickname, from the shelf view (step 2)
     alt cancel (3b)
-        P->>UI: Back to the shelf, no request
+        P->>UI: Cancel closes the pop-up, no request
     end
     P->>UI: Choose a reason, maybe a comment (step 3), "Continue" (step 4)
     Note over UI: No reason: the form refuses to continue (3a)
@@ -1166,7 +1143,7 @@ _Pages change data through server actions (§8.2.3), and every result uses the `
 | Server action `requestPasswordReset` (supporting flow, `OI-44`) | Anyone | Email | `ok`, the same answer whether or not an account exists and whether or not an email was sent | `INVALID_EMAIL` for a malformed address only. A send failure is logged and still answers `ok`, so the answer reveals nothing. The lookup and the send run after the response. |
 | Page `/reset-password` (supporting flow, `OI-44`) | Anyone holding the link | The token, in the URL fragment | The new-password form | None at load: nothing changes until the form is submitted. |
 | Server action `resetPassword` (supporting flow, `OI-44`) | Anyone holding the token; no session needed | Token, new password | `ok`; the password is replaced, every session of that parent is ended, and the page redirects to `/sign-in` | `RESET_LINK_INVALID` for an unknown, used, replaced or expired token, with no hint which. `WEAK_PASSWORD` (the 4c rule), with the token still usable. `SAVE_FAILED` with an error ID, nothing changed. |
-| Page `/parent/children/[childId]/shelf/[bookId]/report` (UC-PAR-report-book steps 1–2, from `UC-SHLF-parent-view-shelf`) | A signed-in Main or Sub Parent of the child's family (`OI-25`) | The child and book IDs in the path | The report screen: the book's title, the child's nickname, the reason list, the comment box, and the step 5 wording; a link back to the shelf | No session: redirect to `/sign-in`. Another family's child, an unknown or malformed ID, a book not on this child's shelf, a book the Catalog does not return, a child or admin session: the same `404` as the shelf page. PRE-4: "already reported", no form, checked before the shelf, so it shows even though the report removed the entry. |
+| Report pop-up on `/parent/children/[childId]/shelf` (UC-PAR-report-book steps 1–2, from `UC-SHLF-parent-view-shelf`; no page of its own) | The signed-in parent viewing the shelf | None beyond the shelf view | The book's title, the child's nickname, the reason list, the comment box, and the step 5 wording; "Cancel" closes it | PRE-2 to PRE-4 are answered by `reportBook` when the report is sent |
 | Page `/parent/children/[childId]/recommendations/[batchId]/[bookId]/report` (UC-PAR-report-book from `UC-REC-parent-review` step 4; the path [`rec.md`](rec.md) chose) | As above | The child, batch and book IDs in the path | The same `ReportForm` (`entry="batch"`) and the same action; a link back to the batch page | As above, with "in this pending batch of the child" (`isInPendingBatch`) as the PRE-3 check: a batch released or past `handoffDeadline` is the same `404`. Built 2026-11-28. |
 | Server action `reportBook` (UC-PAR-report-book steps 6–8) | A signed-in Main or Sub Parent; the family comes from the session | `childId`, `bookId`, `reason`, `comment` (optional), `confirmed` | `ok` with `removedFromShelf` (true or false) and nothing else | 3a: `REASON_REQUIRED`, or `INVALID_REASON` for a value not on the list. `COMMENT_TOO_LONG`. `NOT_CONFIRMED` when `confirmed` is not `true`. A child outside the session's family, or unknown: `CHILD_NOT_FOUND`, the same answer for both. The family's consent not confirmed, or revoked: `CONSENT_NOT_CONFIRMED`, nothing stored. A book that is not an active catalog book: `BOOK_NOT_FOUND` (a book blocked mid-report may get this or `NOT_ON_SHELF_OR_BATCH`; see Key decisions). PRE-3, a book on neither the child's shelf nor a pending batch, which includes 7b until `OI-54` is answered: `NOT_ON_SHELF_OR_BATCH`, nothing stored. 7c: `ALREADY_REPORTED` (checked first, so a book already reported gets this, not the PRE-3 error). 7a: `SAVE_FAILED` with an error ID, nothing stored. The commit's outcome unknown after the driver's retries: `OUTCOME_UNKNOWN` with an error ID; the report may have been saved, so the page tells the parent to check the shelf before trying again (see Key decisions). A malformed request no form sends: `INVALID_INPUT`. 7d and 7e are not errors. Not signed in: `NOT_SIGNED_IN`; not a parent: `NOT_A_PARENT` (§8.1). |
 | Page `/parent/children/[childId]/delete` (UC-PAR-delete-kid-account) | A signed-in Main Parent of the child's family | The child ID in the path | The statement of step 2, the child's nickname and avatar, and the password and nickname fields of step 3 | 1a: a Sub Parent sees an explanation and no form. A child outside the family, or unknown: not found, with no hint which. No session: redirect to sign-in. |
@@ -1776,11 +1753,11 @@ _[One row per flow: the main success scenario and **every** extension of every u
 | UC-PAR-report-book POST-2 | integration | `listExcludedBookIds` returns the book for the reported child and not for a sibling |
 | UC-PAR-report-book POST-6 | integration | The child's rating and finish confirmation for the book remain; another child's shelf entry for the same book is untouched |
 | UC-PAR-report-book POST-7 | integration | No exported function deletes an exclusion or changes a report's status |
-| UC-PAR-report-book 2 | integration (`view.ts`) | The page shows the title and the nickname and no age, grade or reading level; another family's child, an unknown or malformed ID, a book not on the shelf, and a child or admin session all get the same `404` |
+| UC-PAR-report-book 2 | end-to-end | The pop-up shows the title and the nickname |
 | UC-PAR-report-book 3a | unit (schema and `report-form-state.ts`) | A missing reason is refused with `REASON_REQUIRED`, a value off the list with `INVALID_REASON`; the form does not continue without a reason |
 | UC-PAR-report-book comment | unit | A comment at the limit in `par-field-values.md` (250, provisional, `OI-55`) is accepted, one character more is refused with `COMMENT_TOO_LONG`; a blank comment is stored as no comment. The test reads the limit from the schema's constant, so a changed limit changes one value |
 | UC-PAR-report-book 3b | end-to-end | Cancelling returns to the shelf and writes nothing |
-| UC-PAR-report-book refusals | end-to-end | A book already reported shows "already reported" and no form, also when the other parent's report commits while the confirmation is open; a book not on the shelf gets the `404`; a book taken off the shelf after the page opened, and a family whose consent is revoked, see the refusal and nothing is saved |
+| UC-PAR-report-book refusals | end-to-end | A book already reported shows "already reported" and no form, also when the other parent's report commits while the confirmation is open; a book taken off the shelf after the pop-up opened, and a family whose consent is revoked, see the refusal and nothing is saved |
 | UC-PAR-report-book outcome unknown | integration and unit | An error labelled `UnknownTransactionCommitResult` returns `OUTCOME_UNKNOWN` with an error ID, not `SAVE_FAILED`, and its message does not say nothing was saved; the form ends on that message with a link to the shelf |
 | UC-PAR-report-book 5a | unit (`report-form-state.ts`) and end-to-end | Declining the confirmation returns to the form with the reason and comment kept; no transition but Confirm yields the action's input, and the browser sends no request |
 | UC-PAR-report-book 6, unconfirmed | unit | A request with `confirmed` missing or false is refused with `NOT_CONFIRMED` |
@@ -1797,7 +1774,7 @@ _[One row per flow: the main success scenario and **every** extension of every u
 | UC-PAR-report-book validator | integration | The `bookReports` validator accepts a report with no `childId` and no `comment` (the shape #105 leaves after a child is deleted); the `{ bookId, status }` index exists |
 | UC-PAR-report-book audit shapes | integration | The two audit entries hold exactly the fields under Data model and no comment, reason or nickname; the validator refuses an extra field |
 | UC-PAR-report-book 7c | integration | A second report of the same book for the same child, by either parent, returns `ALREADY_REPORTED` and writes nothing; two simultaneous reports leave exactly one report and one exclusion |
-| UC-PAR-report-book 7c, page | integration (`view.ts`) | With a report and exclusion for the book and **no shelf entry** (the state a committed report leaves), the page shows "already reported" and no form, not the `404` |
+| UC-PAR-report-book 7c, shelf | end-to-end | After the report is sent the book is gone from the shelf, so it cannot be reported again from there |
 | UC-PAR-report-book 7d | integration (built with `UC-REC-parent-review`) | Reported from a pending batch, the book leaves the batch, the batch stays pending, no notice is written, and the report is saved although the book was never on the shelf (PRE-3 met by the batch) |
 | UC-PAR-report-book 7e | integration | The notice has no expiry and stays unseen until the child-side code marks it seen |
 | UC-PAR-report-book authorization | integration | Another family's child gets `CHILD_NOT_FOUND` and nothing is written; a family ID in the request is ignored; child and admin sessions are refused |

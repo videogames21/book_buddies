@@ -70,13 +70,16 @@ password again and select **Download child data** to export the same records as 
 
 1. Open `/child/sign-in` and sign in as `demo_reader`. You land on the home screen,
    which is the child's dashboard. Tap **My Shelf**.
-2. The shelf shows two notices, a confirmed book in **Reading Now**, a book in
-   **Want to Read**, an empty **Maybe Later**, and two books in **Finished**, one
-   confirmed and one grayed while it awaits confirmation.
-3. Tap a book for its details and actions. **Move** changes its shelf category.
-   Moving an unconfirmed book to **Finished** asks the child to have a parent confirm.
+2. Two notices pop up, one at a time. Tap **OK** and one does not show again;
+   Escape or a tap outside only puts it away for this visit.
+3. The four shelves fit on one screen: a confirmed book in **Reading Now**, a full
+   **Want to Read** with arrows to scroll along, an empty **Maybe Later**, and two
+   books in **Finished**, one confirmed and one grayed while it awaits
+   confirmation. A letter stands in for each cover.
+4. Tap a book for its details and actions. **Move** asks "Move where?". A book can
+   also be dragged to another shelf (on a touch screen, press and hold it first).
+   Dragging the grayed book off **Finished** asks before it moves.
    **Home** goes back to the dashboard.
-4. Tap **OK** on a notice. It does not show again.
 5. For the parent's view, use a private window, sign in as
    `demo-shelf-parent@example.test` and open `/parent/shelf`.
 
@@ -234,7 +237,7 @@ The [review notes](docs/implementation/child-account.md) list settings and test 
 | `children`                  | Random UUID, family ID, nickname, provided avatar key, creation time                | Family-scoped parent summary; no identifying details               |
 | `childIdentities`           | Child UUID, age, grade, optional parent-entered reading scale/value, creation time  | Insert only in Child Identity Store                                |
 | `users` (child credentials) | Child UUID, username, salted scrypt hash, role, creation time                       | Identity & Access; plaintext password returned once                |
-| `parentNotes`               | Child UUID, trimmed note, screening state, save time, optional book ID and superseded time | Accounts & Family; family-scoped parent review and eligible exports; finish notes appear on the parent confirmation page and are excluded from the recommendation signal (`OI-76`) |
+| `parentNotes`               | Child UUID, trimmed note, screening state, save time, optional book ID and superseded time | Accounts & Family; family-scoped parent review and eligible exports; finish notes appear in the parent confirmation pop-up and are excluded from the recommendation signal (`OI-76`) |
 | `noteFlags`                 | Note/child IDs, categories, character offsets, detector method/version, state, time | Safety Flagging insert only; no duplicated note text               |
 | `auditLog`                  | Actor/record/child IDs, event/role, time                                            | Append only; no child details or note text                         |
 | `readingProfiles`           | Child UUID, reading interests (fixed list), favorite catalog book IDs, save time    | Recommendation only; parent-entered; never returned to child/admin |

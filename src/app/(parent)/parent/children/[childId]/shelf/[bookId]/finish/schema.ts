@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const MAX_FINISH_NOTE_LENGTH = 250;
 
-/** The same trimmed UTF-16 length used by the schema and the form's counter. */
+/** The form counts the same trimmed UTF-16 length as the schema. */
 export function finishNoteLength(note: string): number {
   return note.trim().length;
 }
@@ -23,7 +23,7 @@ export const confirmFinishSchema = z.object({
   note: z
     .string()
     .trim()
-    .refine((note) => finishNoteLength(note) <= MAX_FINISH_NOTE_LENGTH, {
+    .refine((note) => note.length <= MAX_FINISH_NOTE_LENGTH, {
       message: "The note must be 250 characters or fewer.",
     })
     .optional(),

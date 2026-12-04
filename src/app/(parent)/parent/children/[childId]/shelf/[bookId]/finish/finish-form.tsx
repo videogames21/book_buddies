@@ -2,10 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { confirmFinish } from "./actions";
+import { confirmFinish, type FinishActionResult } from "./actions";
 import { finishNoteLength, MAX_FINISH_NOTE_LENGTH } from "./schema";
 import type { FinishInput } from "@/server/shelf/finish";
 import styles from "./finish.module.css";
+
+type FinishSubmission = {
+  attemptId: FormDataEntryValue | null;
+  result: FinishActionResult;
+};
 
 export function FinishForm({
   fields,
@@ -13,14 +18,27 @@ export function FinishForm({
   fields: Omit<FinishInput, "note"> | null;
 }) {
   const router = useRouter();
-  const [result, save, isSaving] = useActionState(confirmFinish, null);
+  const [submission, save, isSaving] = useActionState<
+    FinishSubmission | null,
+    FormData
+  >(async (_previous, form) => {
+    const attemptId = form.get("attemptId");
+    const result = await confirmFinish(null, form);
+    return { attemptId, result };
+  }, null);
   const [isRefreshing, startRefresh] = useTransition();
   const [showNote, setShowNote] = useState(false);
   const [note, setNote] = useState("");
   const length = finishNoteLength(note);
   const tooLong = length > MAX_FINISH_NOTE_LENGTH;
 
-  const error = result && !result.ok ? result.error : null;
+  // Refresh can supply a fresh form while preserving the draft and action state.
+  const error =
+    submission &&
+    !submission.result.ok &&
+    (!fields || submission.attemptId === fields.attemptId)
+      ? submission.result.error
+      : null;
   const needsRefresh =
     error?.code === "OUTCOME_UNKNOWN" ||
     error?.code === "FINISH_ALREADY_DECIDED" ||
@@ -32,7 +50,7 @@ export function FinishForm({
     if (needsRefresh) router.refresh();
   }, [needsRefresh, router]);
 
-  if (result?.ok)
+  if (submission?.result.ok)
     return (
       <p role="status">
         Finished confirmed. Your child can now rate this book.

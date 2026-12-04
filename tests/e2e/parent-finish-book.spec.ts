@@ -126,6 +126,74 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
   }
 });
 
+test("a stale finish form refreshes to the new request and keeps the parent's note", async ({
+  browser,
+  context,
+  page,
+}) => {
+  const { familyId } = await signInParent(context, {
+    parentRole: "main",
+    consentConfirmed: true,
+  });
+  const childContext = await browser.newContext();
+  try {
+    const { childId } = await signInChild(childContext);
+    const db = await e2eDb();
+    await db
+      .collection<{ _id: string }>("children")
+      .updateOne({ _id: childId }, { $set: { familyId } });
+    const bookId = await addBook("Moon Garden");
+    await shelve(childId, bookId, "finished");
+    await page.goto(`/parent/children/${childId}/shelf/${bookId}/finish`);
+    await page
+      .getByRole("button", { name: "Confirm finished", exact: true })
+      .click();
+    const note = page.getByLabel("Note (optional)");
+    const draft = "More stories about the moon";
+    await note.fill(draft);
+    const attempt = page.locator('input[name="attemptId"]');
+    const staleAttempt = await attempt.inputValue();
+
+    const childPage = await childContext.newPage();
+    const moveUrl = `/child/shelf/${bookId}/move`;
+    await childPage.goto(moveUrl);
+    await childPage
+      .getByRole("button", { name: "Reading Now", exact: true })
+      .click();
+    await childPage
+      .getByRole("button", { name: "Retract completion", exact: true })
+      .click();
+    await childPage.waitForURL("**/child/shelf");
+    await childPage.goto(moveUrl);
+    await childPage
+      .getByRole("button", { name: "Finished", exact: true })
+      .click();
+    await childPage.waitForURL("**/child/shelf?move=awaiting-parent");
+
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await save.click();
+    await expect(attempt).not.toHaveValue(staleAttempt);
+    await expect(note).toHaveValue(draft);
+    await expect(note).toBeEditable();
+    await expect(save).toBeEnabled();
+    expect(
+      await db
+        .collection("finishConfirmations")
+        .countDocuments({ childId, bookId }),
+    ).toBe(0);
+
+    await save.click();
+    await expect(page.getByRole("status")).toHaveText(
+      "Finished confirmed. Your child can now rate this book.",
+    );
+    expect(
+      await db.collection("parentNotes").findOne({ childId, bookId }),
+    ).toMatchObject({ text: draft });
+  } finally {
+    await childContext.close();
+  }
+});
+
 test("a failed save stays retryable and a losing tab keeps its unsaved note", async ({
   context,
   page,

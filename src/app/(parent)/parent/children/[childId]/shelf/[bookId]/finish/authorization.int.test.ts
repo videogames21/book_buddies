@@ -11,8 +11,7 @@ import { insertConsentedMainParent } from "../../../../../../../../../tests/fixt
 import { insertShelfEntry } from "../../../../../../../../../tests/fixtures/shelf";
 import { insertUserWithRole } from "../../../../../../../../../tests/fixtures/users";
 import { resetDatabase } from "../../../../../../../../../tests/integration/db";
-import { confirmFinish as confirmFinishAction } from "./actions";
-import FinishPage from "./page";
+import { confirmFinish as confirmFinishAction, loadFinish } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
@@ -23,20 +22,7 @@ const mockedAuth = vi.mocked(
 const signInAs = (userId: string | null) =>
   mockedAuth.mockResolvedValue(userId ? { user: { id: userId } } : null);
 
-function digest(error: unknown): string {
-  return String((error as { digest?: string }).digest);
-}
-
-async function pageFailure(childId: string, bookId: string): Promise<unknown> {
-  try {
-    await FinishPage({ params: Promise.resolve({ childId, bookId }) });
-    throw new Error("Expected the finish page not to render");
-  } catch (error) {
-    return error;
-  }
-}
-
-describe("parent finish page and action authorization", () => {
+describe("parent finish action authorization", () => {
   let parent: Awaited<ReturnType<typeof insertConsentedMainParent>>;
   let foreignParent: Awaited<ReturnType<typeof insertConsentedMainParent>>;
   let childId: string;
@@ -54,7 +40,7 @@ describe("parent finish page and action authorization", () => {
     signInAs(parent.userId);
   });
 
-  it("the page returns the same 404 for another family and unknown or malformed IDs", async () => {
+  it("loading gives the same answer for another family and unknown or malformed IDs", async () => {
     for (const ids of [
       { childId: foreignChildId, bookId },
       { childId: randomUUID(), bookId },
@@ -62,31 +48,46 @@ describe("parent finish page and action authorization", () => {
       { childId, bookId: randomUUID() },
       { childId, bookId: "not/a/book" },
     ]) {
-      expect(digest(await pageFailure(ids.childId, ids.bookId))).toBe(
-        "NEXT_HTTP_ERROR_FALLBACK;404",
-      );
+      expect(await loadFinish(ids.childId, ids.bookId)).toMatchObject({
+        ok: false,
+        error: { code: "FINISH_NOT_FOUND" },
+      });
     }
   });
 
+  it("loading gives the awaiting state with a new attempt ID each time", async () => {
+    const first = await loadFinish(childId, bookId);
+    const second = await loadFinish(childId, bookId);
+
+    expect(first).toMatchObject({
+      ok: true,
+      data: { state: { kind: "awaiting" } },
+    });
+    if (!first.ok || !second.ok) throw new Error("Expected both reads");
+    expect(first.data.attemptId).toMatch(/^[0-9a-f]{24}$/);
+    expect(second.data.attemptId).not.toBe(first.data.attemptId);
+  });
+
   it.each(["child", "admin"] as const)(
-    "the page refuses a %s session",
+    "loading refuses a %s session",
     async (role) => {
       const user = await insertUserWithRole(role);
       signInAs(user.userId);
 
-      expect(digest(await pageFailure(childId, bookId))).toBe(
-        "NEXT_HTTP_ERROR_FALLBACK;404",
-      );
+      expect(await loadFinish(childId, bookId)).toMatchObject({
+        ok: false,
+        error: { code: "NOT_A_PARENT" },
+      });
     },
   );
 
-  it("the page redirects a request with no session to sign in", async () => {
+  it("loading refuses a request with no session", async () => {
     signInAs(null);
 
-    const error = await pageFailure(childId, bookId);
-
-    expect(digest(error)).toContain("NEXT_REDIRECT");
-    expect(digest(error)).toContain("/sign-in");
+    expect(await loadFinish(childId, bookId)).toMatchObject({
+      ok: false,
+      error: { code: "NOT_SIGNED_IN" },
+    });
   });
 
   it("the action refuses another family's child without writing", async () => {

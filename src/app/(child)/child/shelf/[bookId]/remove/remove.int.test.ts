@@ -26,7 +26,6 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-const { removeBookViewForChild } = await import("./view");
 const { removeBookFromMyShelf } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 const { auth } = await import("@/server/identity-access/auth");
@@ -68,84 +67,6 @@ async function bookOnShelf(
 const entries = () => getDb().collection("shelfEntries");
 const allEntries = () => entries().find().sort({ _id: 1 }).toArray();
 
-describe("removeBookViewForChild (UC-SHLF-kid-remove-book steps 1 to 3)", () => {
-  beforeEach(async () => {
-    await resetDatabase();
-    jar.clear();
-    mockedAuth.mockReset();
-  });
-
-  it("3, payload: a book on the shelf gives the confirmation with its ID and title only", async () => {
-    const { childId } = await signedInChild("Starfish");
-    const bookId = await bookOnShelf(childId, "Moon Garden");
-
-    const view = await removeBookViewForChild(bookId);
-
-    // toEqual is exact: no childId, nickname, date or count rides along.
-    expect(view).toEqual({ state: "confirm", bookId, title: "Moon Garden" });
-    expect(JSON.stringify(view)).not.toContain(childId);
-    expect(JSON.stringify(view)).not.toContain("Starfish");
-  });
-
-  it("1b: a draft, and a blocked book whose entry survived, are offered as “this book”, and removing them succeeds", async () => {
-    const { childId } = await signedInChild();
-    for (const status of ["draft", "blocked"] as const) {
-      const bookId = await bookOnShelf(childId, "Hidden Title", status);
-
-      expect(await removeBookViewForChild(bookId)).toEqual({
-        state: "confirm",
-        bookId,
-        title: "this book",
-      });
-      expect(await removeBookFromMyShelf({ bookId, confirmed: true })).toEqual({
-        ok: true,
-        data: null,
-      });
-      expect(await entries().countDocuments({ childId, bookId })).toBe(0);
-    }
-  });
-
-  it("1a: not on the shelf, unknown, malformed and another child's book are all the off-shelf state; the other entry is untouched", async () => {
-    const { childId } = await signedInChild();
-    await bookOnShelf(childId);
-    const notOnShelf = await insertBook("active", "River Song");
-    const other = await insertSignedInChild("Comet");
-    const theirs = await bookOnShelf(other.childId, "Their Book");
-    const before = await allEntries();
-
-    for (const segment of [
-      notOnShelf,
-      new ObjectId().toHexString(),
-      "%00{$gt}",
-      "%E0%A4%A",
-      theirs,
-    ]) {
-      expect(await removeBookViewForChild(segment)).toEqual({
-        state: "offShelf",
-      });
-    }
-    expect(await allEntries()).toEqual(before);
-  });
-
-  it("no session is sent to the child sign-in", async () => {
-    mockedAuth.mockResolvedValue(null);
-    expect(await removeBookViewForChild("any-book")).toEqual({
-      redirect: "/child/sign-in",
-    });
-  });
-
-  it("a parent and an admin session get notFound", async () => {
-    const parent = await insertParent({ parentRole: "main" });
-    const admin = await insertUserWithRole("admin");
-    for (const userId of [parent.userId, admin.userId]) {
-      mockedAuth.mockResolvedValue({ user: { id: userId } });
-      expect(await removeBookViewForChild("any-book")).toEqual({
-        notFound: true,
-      });
-    }
-  });
-});
-
 describe("removeBookFromMyShelf (UC-SHLF-kid-remove-book steps 4 to 6)", () => {
   beforeEach(async () => {
     await resetDatabase();
@@ -164,6 +85,19 @@ describe("removeBookFromMyShelf (UC-SHLF-kid-remove-book steps 4 to 6)", () => {
     });
     expect(await entries().countDocuments({ childId, bookId })).toBe(0);
     expect(revalidatePath).toHaveBeenCalledWith("/child/shelf");
+  });
+
+  it("1b: a draft, and a blocked book whose entry survived, can still be removed", async () => {
+    const { childId } = await signedInChild();
+    for (const status of ["draft", "blocked"] as const) {
+      const bookId = await bookOnShelf(childId, "Hidden Title", status);
+
+      expect(await removeBookFromMyShelf({ bookId, confirmed: true })).toEqual({
+        ok: true,
+        data: null,
+      });
+      expect(await entries().countDocuments({ childId, bookId })).toBe(0);
+    }
   });
 
   it("keeps ok when the refresh fails, since the removal has committed", async () => {

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { requireParent } from "@/server/identity-access/sessions";
-import { SignOutButton } from "@/app/sign-in/sign-out-button";
-import styles from "./parent-layout.module.css";
+import { ParentBar } from "./parent-bar";
 
 // Every parent page (OI-44): a signed-in parent can sign out from anywhere in the parent
 // area, including the child form a newly confirmed parent is sent to (8a). The button is
@@ -14,11 +13,7 @@ export default async function ParentLayout({
   const session = await requireParent();
   return (
     <>
-      {session.ok && (
-        <header className={styles.bar}>
-          <SignOutButton className={styles.signOut} />
-        </header>
-      )}
+      {session.ok && <ParentBar />}
       {children}
     </>
   );

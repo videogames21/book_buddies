@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { notFound, redirect } from "next/navigation";
+import { getChildDisplay } from "@/server/accounts-family/child-accounts";
 import { requireChild } from "@/server/identity-access/sessions";
 import { getShelfForChild } from "@/server/shelf/child-shelf";
 import { CHILD_SIGN_IN_PATH } from "../paths";
@@ -10,25 +12,27 @@ export const metadata = { title: "My Shelf · BookBuddies" };
 // once. It changes nothing. A failed read goes to the child area's retry screen (2b).
 export const dynamic = "force-dynamic";
 
-export default async function ChildShelfPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ move?: string | string[] }>;
-}) {
+export default async function ChildShelfPage() {
   const session = await requireChild();
   if (!session.ok) {
     if (session.error.code === "NOT_SIGNED_IN") redirect(CHILD_SIGN_IN_PATH);
     notFound();
   }
   // The child is the session's: no child ID is ever in the address or the request.
-  const view = await getShelfForChild(session.data.childId);
-  const { move } = await searchParams;
-  let moveMessage: string | undefined;
-  if (move === "awaiting-parent") {
-    moveMessage =
-      "Ask a parent to confirm that you finished reading this book.";
-  } else if (move === "unavailable") {
-    moveMessage = "This book isn’t on your shelf right now.";
-  }
-  return <ShelfBrowser view={view} moveMessage={moveMessage} />;
+  const [view, child] = await Promise.all([
+    getShelfForChild(session.data.childId),
+    getChildDisplay(session.data.childId),
+  ]);
+  if (!child) notFound();
+  // Each child of a shared browser keeps their own order. A digest, so no ID is sent.
+  const digest = createHash("sha256")
+    .update(session.data.childId)
+    .digest("hex");
+  return (
+    <ShelfBrowser
+      view={view}
+      nickname={child.nickname}
+      sortKey={`shelf-sort:${digest.slice(0, 16)}`}
+    />
+  );
 }

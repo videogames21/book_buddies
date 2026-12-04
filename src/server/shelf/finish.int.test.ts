@@ -14,6 +14,7 @@ import {
   listLatestNoteInterestKeys,
 } from "@/server/accounts-family/parent-notes";
 import { deleteChild } from "@/server/accounts-family/child-deletion";
+import { resetClock, setClock } from "@/server/lib/clock";
 import { getDb, withTransaction } from "@/server/lib/db";
 import {
   confirmFinish,
@@ -74,7 +75,10 @@ async function pending() {
 }
 
 beforeEach(resetDatabase);
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  resetClock();
+});
 
 async function storedFinish(childId: string, familyId: string) {
   const db = getDb();
@@ -722,4 +726,113 @@ describe("parent finish confirmation", () => {
       error: { code: "FINISH_ALREADY_DECIDED" },
     });
   });
+
+  it("2a: an untouched request stays listed and confirmable as time passes", async () => {
+    const { parent, childId, bookId, input } = await pending();
+    setClock(() => new Date("2027-06-01T12:00:00Z"));
+
+    expect(await listAwaitingFinishesForFamily(parent.familyId)).toEqual([
+      expect.objectContaining({ childId, bookId }),
+    ]);
+    expect(
+      await getFinishState(parent.familyId, childId, bookId),
+    ).toMatchObject({ kind: "awaiting" });
+    expect(await confirmFinish(parent, input, null)).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("8a, unknown commit: another confirmation is FINISH_ALREADY_DECIDED, none is OUTCOME_UNKNOWN", async () => {
+    const { parent, input } = await pending();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const unknownCommit = () =>
+      vi.mocked(withTransaction).mockImplementationOnce(() => {
+        const error = new MongoError("test commit result");
+        error.addErrorLabel("UnknownTransactionCommitResult");
+        return Promise.reject(error);
+      });
+
+    // The commit landed after the read-back, or never: no proof either way.
+    unknownCommit();
+    expect(await confirmFinish(parent, input, null)).toMatchObject({
+      ok: false,
+      error: { code: "OUTCOME_UNKNOWN" },
+    });
+
+    // Another tab's confirmation committed instead of this attempt's.
+    let clock = new Date("2026-12-03T18:00:00Z").getTime();
+    setClock(() => new Date((clock += 60_000)));
+    expect(
+      await confirmFinish(
+        parent,
+        { ...input, attemptId: new ObjectId().toHexString() },
+        null,
+      ),
+    ).toMatchObject({ ok: true });
+    unknownCommit();
+    expect(await confirmFinish(parent, input, null)).toMatchObject({
+      ok: false,
+      error: { code: "FINISH_ALREADY_DECIDED" },
+    });
+  });
+
+  it("1a, draft racing a decision: the return to draft first refuses the confirmation", async () => {
+    const { parent, childId, bookId, input } = await pending();
+    const books = getDb().collection<{ _id: string }>("books");
+    const gate = pauseShelfTransaction(childId);
+    const confirmation = confirmFinish(
+      parent,
+      { ...input, note: "Racing note" },
+      null,
+    );
+    try {
+      await gate.reading;
+      await books.updateOne(
+        { _id: bookId },
+        { $set: { status: "draft" }, $inc: { writeVersion: 1 } },
+      );
+    } finally {
+      gate.proceed();
+    }
+
+    await expect(confirmation).resolves.toMatchObject({
+      error: { code: "BOOK_NOT_AVAILABLE" },
+    });
+    expect(
+      await getDb()
+        .collection("finishConfirmations")
+        .countDocuments({ childId }),
+    ).toBe(0);
+    expect(
+      await getDb().collection("parentNotes").countDocuments({ childId }),
+    ).toBe(0);
+
+    // The other order: the confirmation commits and the return to draft follows.
+    await books.updateOne({ _id: bookId }, { $set: { status: "active" } });
+    expect(
+      await confirmFinish(
+        parent,
+        { ...(await freshFields(childId, bookId)) },
+        null,
+      ),
+    ).toMatchObject({ ok: true });
+    await books.updateOne({ _id: bookId }, { $set: { status: "draft" } });
+    expect(
+      await getDb()
+        .collection("finishConfirmations")
+        .countDocuments({ childId }),
+    ).toBe(1);
+  });
 });
+
+async function freshFields(childId: string, bookId: string) {
+  const entry = await shelves().findOne({ childId, bookId });
+  if (!entry) throw new Error("missing shelf entry");
+  return {
+    childId,
+    bookId,
+    expectedEntryId: entry._id.toHexString(),
+    expectedWriteVersion: entry.writeVersion ?? 0,
+    attemptId: new ObjectId().toHexString(),
+  };
+}

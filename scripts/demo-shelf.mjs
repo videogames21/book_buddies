@@ -8,10 +8,10 @@ export async function seedDemoShelf(db, { familyId, parentId, passwordHash }) {
   const picked = await books
     .find({ status: "active" })
     .sort({ title: 1 })
-    .limit(5)
+    .limit(25)
     .toArray();
   if (picked.length < 5) throw new Error("The demo shelf needs five books.");
-  const [rated, wanted, waiting, finished, removed] = picked;
+  const [rated, wanted, waiting, finished, removed, ...more] = picked;
   // The seed catalog fills no series name. A numbered title gives the demo one.
   const [seriesName, number] = rated.title.split(" #");
   if (number) {
@@ -40,13 +40,15 @@ export async function seedDemoShelf(db, { familyId, parentId, passwordHash }) {
     createdAt: now,
   });
 
-  // Newest move first within a category. Maybe Later stays empty (3a).
+  // Newest move last within a category. Maybe Later stays empty (3a).
   await db.collection("shelfEntries").insertMany(
     [
       [rated, "readingNow"],
       [wanted, "wantToRead"],
       [waiting, "finished"],
       [finished, "finished"],
+      // Enough more that Want to Read has to scroll.
+      ...more.map((book) => [book, "wantToRead"]),
     ].map(([book, category], index) => ({
       childId,
       bookId: book._id,
@@ -74,7 +76,12 @@ export async function seedDemoShelf(db, { familyId, parentId, passwordHash }) {
       bookId: removed._id,
       createdAt: minutesAgo(1),
     },
-    { childId, kind: "finish-declined", createdAt: now },
+    {
+      childId,
+      kind: "finish-declined",
+      declinedBookId: wanted._id,
+      createdAt: now,
+    },
   ]);
 
   const { insertedId: batchId } = await db

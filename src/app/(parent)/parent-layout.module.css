@@ -1,7 +1,20 @@
 .bar {
+  position: relative;
+  /* Above the shelf, so the sort menu opens over the books. */
+  z-index: 6;
   display: flex;
   justify-content: flex-end;
+  align-items: flex-start;
+  gap: 0.5rem;
   padding: 0.75rem 1.5rem 0;
+}
+/* On a shelf the bar takes no height of its own, so the title can sit beside it. */
+@media (min-width: 48rem) {
+  .overShelf {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
 }
 .signOut {
   display: flex;
@@ -9,6 +22,8 @@
   align-items: flex-end;
   gap: 0.25rem;
 }
+.back,
+.barButton,
 .signOut button {
   min-height: 2.4rem;
   padding: 0 1rem;
@@ -19,6 +34,33 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+}
+.back {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+}
+.bar .barMenu {
+  right: 1.5rem;
+}
+/* A phone held upright: the three buttons still share one line. */
+@media (max-width: 30rem) {
+  .bar {
+    gap: 0.25rem;
+    padding: 0.5rem 0.5rem 0;
+    /* Shrinks on the narrowest phones, where a wide system font would not fit. */
+    font-size: min(0.85rem, 3.8vw);
+  }
+  .back,
+  .barButton,
+  .signOut button {
+    padding: 0 0.5rem;
+  }
+  .bar .barMenu {
+    right: 0.5rem;
+    width: min(21rem, calc(100% - 1rem));
+  }
 }
 .signOut button:disabled {
   opacity: 0.65;

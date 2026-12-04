@@ -40,7 +40,7 @@ describe("getShelfForParent (UC-SHLF-parent-view-shelf)", () => {
     vi.restoreAllMocks();
   });
 
-  it("main: four categories in fixed order, newest move first, with title and author", async () => {
+  it("main: four categories in fixed order, newest move last, with title and author", async () => {
     const { familyId, childId } = await family();
     const older = await insertBook("active", "Older Book");
     const newer = await insertBook("active", "Newer Book");
@@ -70,12 +70,12 @@ describe("getShelfForParent (UC-SHLF-parent-view-shelf)", () => {
     ]);
     expect(entriesOf(view)).toEqual({
       readingNow: ["Reading Book"],
-      wantToRead: ["Newer Book", "Older Book"],
+      wantToRead: ["Older Book", "Newer Book"],
       maybeLater: [],
       finished: [],
     });
     expect(view?.categories[1]?.entries[0]).toMatchObject({
-      title: "Newer Book",
+      title: "Older Book",
       author: "A. Writer",
     });
   });
@@ -131,7 +131,7 @@ describe("getShelfForParent (UC-SHLF-parent-view-shelf)", () => {
     expect(await snapshot()).toBe(before);
   });
 
-  it("no metrics: each entry holds only the book, its title and author, whether it is confirmed, and a rating", async () => {
+  it("no metrics: each entry holds only the book's catalog fields, whether it is confirmed, and a rating", async () => {
     const { familyId, childId } = await family();
     const book = await insertBook("active");
     await insertShelfEntry(childId, book, "finished");
@@ -142,7 +142,21 @@ describe("getShelfForParent (UC-SHLF-parent-view-shelf)", () => {
 
     const entry = view?.categories[3]?.entries[0];
     expect(Object.keys(entry ?? {}).sort()).toEqual(
-      ["author", "bookId", "confirmed", "rating", "title"].sort(),
+      [
+        "ageMax",
+        "ageMin",
+        "author",
+        "bookId",
+        "confirmed",
+        "format",
+        "genres",
+        "length",
+        "moods",
+        "rating",
+        "readingChallenge",
+        "title",
+        "year",
+      ].sort(),
     );
     expect(Object.keys(view ?? {}).sort()).toEqual(["categories", "child"]);
     expect(Object.keys(view?.child ?? {})).toEqual(["nickname"]);

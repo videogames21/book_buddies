@@ -17,7 +17,7 @@ const OTHER_BOOK = "book-other-note";
 
 async function family() {
   const parent = await insertParent({ parentRole: "main" });
-  await insertConsentRecord({ ...parent, parentRole: "main" }, true);
+  await insertConsentRecord(parent, true);
   const childId = await insertChild(parent.familyId);
   return { familyId: parent.familyId, childId };
 }

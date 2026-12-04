@@ -107,18 +107,16 @@ export async function createFinishDeclinedNoticeInTx(
   bookId: string,
   noticeId: ObjectId,
 ): Promise<void> {
-  await getDb()
-    .collection<ChildNoticeDocument>(CHILD_NOTICES)
-    .insertOne(
-      {
-        _id: noticeId,
-        childId,
-        kind: "finish-declined",
-        declinedBookId: bookId,
-        createdAt: now(),
-      },
-      { session: tx },
-    );
+  await getDb().collection<ChildNoticeDocument>(CHILD_NOTICES).insertOne(
+    {
+      _id: noticeId,
+      childId,
+      kind: "finish-declined",
+      declinedBookId: bookId,
+      createdAt: now(),
+    },
+    { session: tx },
+  );
 }
 
 /**

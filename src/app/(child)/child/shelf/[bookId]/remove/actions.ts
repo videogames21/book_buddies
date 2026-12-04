@@ -8,6 +8,7 @@ import {
 import { fail, type ActionResult } from "@/server/lib/action-result";
 import { logUnexpectedError } from "@/server/lib/log";
 import {
+  LOOK_AT_YOUR_SHELF,
   removeBookForChild,
   type ChildRemovalErrorCode,
 } from "@/server/shelf/child-removal";
@@ -27,9 +28,6 @@ const INPUT_MESSAGES: Record<RemoveFromMyShelfInputErrorCode, string> = {
   INVALID_INPUT: "Something went wrong. Please ask a grown-up.",
   NOT_CONFIRMED: "Tap “Remove from my shelf” to take the book off.",
 };
-
-const OUTCOME_UNKNOWN_MESSAGE =
-  "We’re not sure that worked. Look at your shelf to check.";
 
 /** Step 6: the shelf the child returns to no longer lists the book. A failure is only logged. */
 function revalidateShelf(): void {
@@ -63,10 +61,11 @@ export async function removeBookFromMyShelf(
     if (result.ok) revalidateShelf();
     return result;
   } catch (err) {
-    // Until 5a is built, an unexpected error never claims the book is still on the shelf.
+    // Never claims the book is still on the shelf (developer, 2026-12-01): only
+    // removeBookForChild knows that its transaction did not commit.
     return fail(
       "OUTCOME_UNKNOWN",
-      OUTCOME_UNKNOWN_MESSAGE,
+      LOOK_AT_YOUR_SHELF,
       logUnexpectedError("removeBookFromMyShelf", err),
     );
   }

@@ -265,3 +265,63 @@ test("a failed save stays retryable and a losing tab keeps its unsaved note", as
     otherTab.getByRole("button", { name: "Save", exact: true }),
   ).toHaveCount(0);
 });
+
+test("Not finished yet moves the book back and the child sees the notice until OK", async ({
+  browser,
+  context,
+  page,
+}) => {
+  const { familyId } = await signInParent(context, {
+    parentRole: "main",
+    consentConfirmed: true,
+  });
+  const childContext = await browser.newContext();
+  try {
+    const { childId } = await signInChild(childContext);
+    const db = await e2eDb();
+    await db
+      .collection<{ _id: string }>("children")
+      .updateOne({ _id: childId }, { $set: { familyId } });
+    const bookId = await addBook("Moon Garden");
+    await shelve(childId, bookId, "wantToRead");
+    const childPage = await childContext.newPage();
+    await childPage.goto(`/child/shelf/${bookId}/move`);
+    await childPage
+      .getByRole("button", { name: "Finished", exact: true })
+      .click();
+    await childPage.waitForURL("**/child/shelf?move=awaiting-parent");
+
+    await page.goto("/parent");
+    await page.getByRole("link", { name: "Starfish: Moon Garden" }).click();
+    await page
+      .getByRole("button", { name: "Not finished yet", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toHaveText(
+      "Saved. The book went back on your child's shelf, and they'll see a note about it.",
+    );
+    await expect(page.getByLabel("Note (optional)")).toHaveCount(0);
+    expect(
+      await db.collection("shelfEntries").findOne({ childId, bookId }),
+    ).toMatchObject({ category: "wantToRead" });
+    expect(
+      await db.collection("finishConfirmations").countDocuments({ childId }),
+    ).toBe(0);
+    await page.goto("/parent");
+    await expect(
+      page.getByRole("link", { name: "Starfish: Moon Garden" }),
+    ).toHaveCount(0);
+
+    const notice =
+      "Whoops! Looks like you didn’t finish your book. It went back to where it was.";
+    await childPage.goto("/child/shelf");
+    await expect(childPage.getByText(notice)).toBeVisible();
+    await childPage.reload();
+    await expect(childPage.getByText(notice)).toBeVisible();
+    await childPage.getByRole("button", { name: "OK", exact: true }).click();
+    await expect(childPage.getByText(notice)).toHaveCount(0);
+    await childPage.reload();
+    await expect(childPage.getByText(notice)).toHaveCount(0);
+  } finally {
+    await childContext.close();
+  }
+});

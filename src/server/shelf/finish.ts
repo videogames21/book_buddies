@@ -27,6 +27,10 @@ import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { now } from "@/server/lib/clock";
 import { getDb, withTransaction } from "@/server/lib/db";
 import { logUnexpectedError } from "@/server/lib/log";
+import {
+  createFinishDeclinedNoticeInTx,
+  findDeclineReceipt,
+} from "@/server/notification/child-notices";
 import { insertNoteFlag } from "@/server/safety-flagging/note-flags";
 import type { ScreenResult } from "@/server/safety-flagging/screen-note";
 import {
@@ -173,6 +177,9 @@ const MESSAGES = {
   FINISH_ALREADY_DECIDED: "This book's finish was already confirmed.",
   SAVE_FAILED: "We couldn't save that. Nothing was saved.",
   OUTCOME_UNKNOWN: "We couldn't confirm whether that was saved.",
+  // A decline replaying another book's attempt ID (design/shlf.md, step 4 of
+  // declineFinish). The page makes a new ID for every render.
+  INVALID_INPUT: "Reload the page before deciding on this book.",
 };
 
 export type FinishErrorCode = keyof typeof MESSAGES;
@@ -274,10 +281,12 @@ export async function confirmFinish(
       return fail("FINISH_ALREADY_DECIDED", MESSAGES.FINISH_ALREADY_DECIDED);
     }
     const id = logUnexpectedError("confirmFinish", err);
-    if (!(
-      err instanceof MongoError &&
-      err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
-    )) {
+    if (
+      !(
+        err instanceof MongoError &&
+        err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
+      )
+    ) {
       return fail("SAVE_FAILED", MESSAGES.SAVE_FAILED, id);
     }
     try {
@@ -301,3 +310,117 @@ export async function confirmFinish(
 }
 
 class AlreadyConfirmed extends Error {}
+
+/**
+ * The awaiting entry exactly as the page loaded it: its `_id`, still in Finished and
+ * with the `writeVersion` the page saw (0 also matches an entry no write has versioned
+ * yet). A move out and back, or a removal and re-add, never matches (1a).
+ */
+function awaitingEntryFilter(input: Omit<FinishInput, "note">) {
+  const { childId, bookId, expectedEntryId, expectedWriteVersion } = input;
+  return {
+    _id: new ObjectId(expectedEntryId),
+    childId,
+    bookId,
+    category: "finished" as const,
+    ...(expectedWriteVersion === 0
+      ? {
+          $or: [
+            { writeVersion: 0 },
+            { writeVersion: { $exists: false } },
+            { writeVersion: { $type: "null" as const } },
+          ],
+        }
+      : { writeVersion: expectedWriteVersion }),
+  };
+}
+
+type DeclineResult = ActionResult<{ state: "declined" }, FinishErrorCode>;
+
+/**
+ * UC-SHLF-par-finish-book 4b, "Not finished yet", in one transaction (design/shlf.md,
+ * Components): the family scope and the child and consent locks; this attempt's own
+ * notice (a retry of a committed decline is `ok`, another book's is `INVALID_INPUT`);
+ * any confirmation is `FINISH_ALREADY_DECIDED`; the book lock; the entry back to its
+ * previous category, or Reading Now; and the child's notice, whose `_id` is the attempt.
+ */
+export async function declineFinish(
+  parent: ParentSession,
+  input: Omit<FinishInput, "note">,
+): Promise<DeclineResult> {
+  const { childId, bookId, attemptId } = input;
+  const noticeId = new ObjectId(attemptId);
+  const declined = () => ok({ state: "declined" as const });
+  try {
+    return await withTransaction(async (tx) => {
+      if (!(await getChildForFamily(parent.familyId, childId, tx)))
+        throw new Refusal("CHILD_NOT_FOUND");
+      if (!(await lockChildForWrite(tx, childId)))
+        throw new Refusal("CHILD_NOT_FOUND");
+      if (!(await lockConsentForWrite(tx, parent.familyId)))
+        throw new Refusal("CONSENT_NOT_CONFIRMED");
+
+      const receipt = await findDeclineReceipt(childId, noticeId, {
+        session: tx,
+      });
+      // Abort the lock writes when this decline already committed.
+      if (receipt?.declinedBookId === bookId) throw new AlreadyDeclined();
+      if (receipt) throw new Refusal("INVALID_INPUT");
+      if (
+        await confirmations().findOne(
+          { childId, bookId },
+          { session: tx, projection: { _id: 1 } },
+        )
+      )
+        throw new Refusal("FINISH_ALREADY_DECIDED");
+      if (!(await lockActiveBookForWrite(tx, bookId)))
+        throw new Refusal("BOOK_NOT_AVAILABLE");
+
+      const updated = await entries().updateOne(
+        awaitingEntryFilter(input),
+        [
+          {
+            $set: {
+              category: { $ifNull: ["$previousCategory", "readingNow"] },
+              movedAt: now(),
+              writeVersion: { $add: [{ $ifNull: ["$writeVersion", 0] }, 1] },
+            },
+          },
+          { $unset: "previousCategory" },
+        ],
+        { session: tx },
+      );
+      if (updated.matchedCount !== 1) throw new Refusal("FINISH_NOT_WAITING");
+      // A duplicate _id here is a record outside this child: an ordinary SAVE_FAILED.
+      await createFinishDeclinedNoticeInTx(tx, childId, bookId, noticeId);
+      return declined();
+    });
+  } catch (err) {
+    if (err instanceof AlreadyDeclined) return declined();
+    if (err instanceof Refusal) return fail(err.code, MESSAGES[err.code]);
+    const id = logUnexpectedError("declineFinish", err);
+    if (
+      !(
+        err instanceof MongoError &&
+        err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
+      )
+    ) {
+      return fail("SAVE_FAILED", MESSAGES.SAVE_FAILED, id);
+    }
+    // Only this attempt's own notice for this book proves the decline applied; the
+    // entry's state or a confirmation may belong to a later request (8a).
+    try {
+      if (await getChildForFamily(parent.familyId, childId)) {
+        const receipt = await findDeclineReceipt(childId, noticeId, {
+          readConcern: { level: "majority" },
+        });
+        if (receipt?.declinedBookId === bookId) return declined();
+      }
+    } catch (readbackError) {
+      logUnexpectedError("declineFinish receipt", readbackError);
+    }
+    return fail("OUTCOME_UNKNOWN", MESSAGES.OUTCOME_UNKNOWN, id);
+  }
+}
+
+class AlreadyDeclined extends Error {}

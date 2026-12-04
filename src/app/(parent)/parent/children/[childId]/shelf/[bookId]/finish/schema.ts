@@ -28,3 +28,6 @@ export const confirmFinishSchema = z.object({
     })
     .optional(),
 });
+
+/** "Not finished yet" (4b) sends the same page fields and no note. */
+export const declineFinishSchema = confirmFinishSchema.omit({ note: true });

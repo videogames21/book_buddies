@@ -75,7 +75,7 @@ classDiagram
         +closeOpenReports(bookId, decision)
     }
     class Shelf {
-        +removeEntriesForBook(bookId)
+        +removeShelfEntriesForBookInTx(tx, bookId)
     }
     class Recommendation {
         +removeFromCurrentLists(bookId)
@@ -638,7 +638,7 @@ What this design had to assume, and where each answer belongs.
 - **Team approvals (`OI-92`).** Folding 7a into 6a, the notice texts, the lookup's matching rules, and the two suspension reason lists.
 - **Escalation (2b) under `OI-18` (client).** V1 reports nothing outside the system, so "escalation still open" only means the content's classification stands. Kept as a check on a flag that only flag-review sets. If the client drops escalation, 2b goes with it.
 - **No functional requirement covers suspension or reinstatement (`OI-87`).** `SEC-session-revocation` covers only ending sessions.
-- **A suspended family's COPPA rights (`OI-86`, from #178).** While the Main Parent is suspended no parent can sign in, so no one can review, export or delete the children's data. Reinstatement is the way back; nothing here changes it.
+- **A suspended family's COPPA rights (`OI-86`).** While the Main Parent is suspended no parent can sign in, so no one can review, export or delete the children's data. Reinstatement is the way back; nothing here changes it.
 - **Asking for reinstatement (client).** Whether a parent can ask in the app, and whether the admin must speak with the parent first, is still open in the use case. Nothing is built for either.
 - **TEMPORARY: admin sign-in (`OI-61`).** These pages rely on the same rig as `UC-ADM-add-content`.
 - **Accepted risk: name search scans `users`.** The exact name match uses no index. Accepted for the family counts of V1; revisit if the user count grows large.

@@ -34,6 +34,18 @@ test("main: the parent creates a child, sees the credentials, acknowledges and c
   });
   await page.goto(PATH);
 
+  const pickerAvatar = page.getByRole("img", { name: "Avatar 2", exact: true });
+  await expect(pickerAvatar).toHaveAttribute("src", /kenney-redux-1/);
+  await pickerAvatar.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      pickerAvatar.evaluate(
+        (img: HTMLImageElement) =>
+          img.naturalWidth > 0 && img.naturalWidth === img.naturalHeight,
+      ),
+    )
+    .toBe(true);
+
   await fillRequired(page, "E2E_Reader_Main");
   await page.getByLabel("Scale").selectOption("lexile");
   await page.getByLabel(/^Level/).fill("650L");
@@ -57,6 +69,17 @@ test("main: the parent creates a child, sees the credentials, acknowledges and c
   await expect(page).toHaveURL(
     new RegExp(`/parent/children/${String(created!._id)}/reading-profile$`),
   );
+  const profileAvatar = page.locator("main header img");
+  await expect(profileAvatar).toHaveAttribute("src", /kenney-redux-1/);
+  await profileAvatar.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      profileAvatar.evaluate(
+        (img: HTMLImageElement) =>
+          img.naturalWidth > 0 && img.naturalWidth === img.naturalHeight,
+      ),
+    )
+    .toBe(true);
 });
 
 test("1a: leaving the form without submitting writes nothing", async ({

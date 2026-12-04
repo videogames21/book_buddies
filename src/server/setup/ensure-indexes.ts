@@ -22,6 +22,7 @@ import { ensureShelfIndexes } from "@/server/shelf/shelf-collections";
 import { ensureChildNoticeIndexes } from "@/server/notification/child-notices";
 
 import { ensureParentWarningIndexes } from "@/server/notification/parent-warnings";
+import { ensureAccountSuspensionIndexes } from "@/server/administration/account-suspension-schema";
 
 // Idempotent index setup (design/par.md, Data model): run before the first deploy
 // and by the integration-test setup. Each component creates its own indexes.
@@ -46,4 +47,5 @@ export async function ensureIndexes(db: Db): Promise<void> {
   await ensureChildNoticeIndexes(db);
   await ensureParentWarningIndexes(db);
   await ensureParentSuggestionIndexes(db);
+  await ensureAccountSuspensionIndexes(db);
 }

@@ -340,6 +340,8 @@ describe("deleteChild (UC-PAR-delete-kid-account)", () => {
       passwordResets: "parents' reset links only",
       parentWarnings:
         "indexed by recipient parent; holds no child or report references",
+      accountSuspensions:
+        "no code writes or deletes a child's record yet (UC-ADM-reinstate-account trunk)",
     };
     const before = await dumpDatabase();
     for (const [name, rows] of Object.entries(before)) {

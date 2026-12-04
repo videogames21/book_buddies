@@ -62,7 +62,7 @@ _[These are slugs, like every other identifier in your project, so an inserted d
 | 0.28 | 2026-12-02 | Team 05 (with Claude) | Section 8.1, Child sign-in: a child is suspended by the suspension of their Main Parent, not of any parent (`OI-47` resolved, use cases v0.31). |
 | 0.29 | 2026-12-01 | Team 05 (with Claude) | From the `UC-PAR-revoke-consent` design in `design/par.md`: §8.1 Child sign-in says a revocation ends the family's children's sessions in its own transaction and sign-in takes the consent lock; §8.2.8 lists the revocation as one transaction and adds the rule that every write that collects or adds a child's data for the service, child sign-in included, writes the family's Consent Record through `lockConsentForWrite`, and names the writes that take no lock (a child's deletion, safety removals, cleanup purges, `markNoticeSeen`). Revocation is per family (`OI-45`, team proposal). |
 | 0.30 | 2026-12-01 | Team 05 (with Claude) | `design/adm.md` extended for `UC-ADM-reinstate-account`: §8.2.8 adds the reinstatement transaction, the rule of one open suspension record of each scope, own and with the Main Parent (the `accountSuspensions` record the suspend designs will write; revised for the resolved `OI-47` in the review of #188), and `lockFamilyForSuspension`, the family lock that orders a reinstatement against a Main Parent suspension; §8.2.9 audits reinstatements; the Notification row stores reinstatement notices. Numbered v0.30; v0.29 is #178's. |
-| 0.33 | 2026-12-03 | Team 05 (with Claude) | Issue #171 (v0.31 and v0.32 are claimed by open #200 and #199): §8.1 Child sign-in moves to the Kid side of one shared sign-in page, which replaces the separate child sign-in, parent sign-in and sign-up pages (`design/shlf.md`, `design/par.md`). New §8.2.12 Page layout: one shell per audience, the back link, the action row and sign out in fixed places, shared layout components and design tokens. Both are team proposals until the Stage A pull request is approved. |
+| 0.33 | 2026-12-03 | Team 05 (with Claude) | Issue #171 (v0.31 and v0.32 are claimed by open #200 and #199): §8.1 Child sign-in moves to the Kid side of one shared sign-in page, which replaces the separate child sign-in, parent sign-in and sign-up pages (`design/shlf.md`, `design/par.md`). New §8.2.12 Page layout: one shell per audience, the back link, the action row, pop-ups and sign out in fixed places, shared layout components and design tokens. Both are team proposals until the Stage A pull request is approved. |
 
 ---
 
@@ -355,22 +355,26 @@ _One short subsection each: the rule in one sentence, why, and the file that sho
 **8.2.12 Page layout.** Every page renders inside one shell for its audience (child, parent, admin, or public for pages with no session). Every page has the same parts in the same places:
 
 - A **header bar** on every signed-in page: the app name on the left and **Sign out** on the right, for every role. A child's header also shows the child's nickname and avatar, as 8.2.11 allows.
-- One **back link**, top-left above the page's heading, worded "← Back to <page>" with the page named in the glossary's terms. It appears only on a page that has a page to return to, so home pages have none, and it is the only back control on the page: an outcome screen shows its message under the same back link, never a second back button.
+- One **back link**, top-left above the page's heading, worded "← Back to <page>" with the page named in the glossary's terms. It appears only on a page that has a page to return to, so home pages have none, and it is the only back control on the page: an outcome screen shows its message under the same back link, never a second back button. A pop-up has no back link (below).
 - One **action row** at the end of the page's content: the main action on the right, and Cancel or another secondary action on the left. Removing or deleting is a main action styled as destructive, in the same place.
 - The **privacy notice link** where `BR-coppa-notice` requires it (`COPPA-online-notice`): on the child shell; on every side of the shared sign-in page, because `/` opens that page, so it is the home screen; and beside the consent notice on Create account.
+- A **pop-up** opens over its page for an action on one item, as every shelf action has been since issue #172. It has no back link. Its title is its heading, and its action row is at its bottom, in the same order as a page's. Escape, a tap outside and the row's Cancel all close it, and all three count as Cancel. An outcome screen inside a pop-up shows its message and one control in the main slot, such as "Back to my shelf", which closes the pop-up; that control is the pop-up's only back control.
 
-The shells, the back link and the action row are shared components under `src/app/_components/`, and colors, spacing and button styles are CSS variables in `globals.css`, so no page sets its own. A shell only displays; each page and action still checks the session itself (8.1). The signed-out pages are one shared sign-in page with a Kid / Grown-up toggle, and on the Grown-up side a Sign in / Create account toggle. The toggles keep the side in the URL (`?as=child`, `?as=parent&mode=sign-up`), so a redirect or refresh lands on the right side. The page opens on Grown-up sign-in. A use case's design names the shared components each new screen uses, and a screen that needs a pattern this section lacks adds it here first. The project skill `.claude/skills/bookbuddies-ui/` applies this section in `/design` and `/implement`.
+The shells, the back link, the action row and the pop-up are shared components under `src/app/_components/` (the pop-up, built for issue #172 at `src/app/_shelf/popup.tsx`, moves there in Stage B), and colors, spacing and button styles are CSS variables in `globals.css`, so no page sets its own. A shell only displays; each page and action still checks the session itself (8.1). The signed-out pages are one shared sign-in page with a Kid / Grown-up toggle, and on the Grown-up side a Sign in / Create account toggle. The toggles keep the side in the URL (`?as=child`, `?as=parent&mode=sign-up`), so a redirect or refresh lands on the right side. The page opens on Grown-up sign-in. A use case's design names the shared components each new screen uses, and a screen that needs a pattern this section lacks adds it here first. The project skill `.claude/skills/bookbuddies-ui/` applies this section in `/design` and `/implement`.
+
+A page, and a pop-up over a page:
 
 ```text
-+-------------------------------------+
-| BookBuddies    (avatar)  [Sign out] |
-+-------------------------------------+
-| <- Back to My Shelf                 |
-| # Rate this book                    |
-| ...content...                       |
-|                                     |
-| [Cancel]                     [Save] |
-+-------------------------------------+
++-------------------------------------+    +-------------------------------------+
+| BookBuddies    (avatar)  [Sign out] |    | BookBuddies    (avatar)  [Sign out] |
++-------------------------------------+    +-------------------------------------+
+| <- Back to <page>                   |    | # My Shelf  +---------------------+ |
+| # <Page heading>                    |    |             | # Rate this book    | |
+| ...content...                       |    |             | ...choices...       | |
+|                                     |    |             |                     | |
+| [Cancel]                     [Save] |    |             | [Cancel]     [Save] | |
++-------------------------------------+    |             +---------------------+ |
+                                           +-------------------------------------+
 ```
 
 Why: after the first demo, back, confirm and sign-out controls sat in a different place on each page (issue #171); children aged 6–11 learn a screen by where things are. Team proposal, 2026-12-03, for the team to approve in the Stage A pull request. Shown in: not yet.

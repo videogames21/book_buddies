@@ -607,15 +607,22 @@ export async function listConfirmedBatchesForChild(
     )
     .sort({ releasedAt: -1, _id: -1 })
     .toArray();
-  // One batch at a time: a transaction's session takes one operation at a time.
-  const result: ConfirmedBatch[] = [];
-  for (const batch of confirmed) {
-    result.push({
-      batchId: batch._id.toHexString(),
-      books: await remainingBooks(childId, batch.bookIds, { age, tx }),
-    });
-  }
-  return result;
+  if (confirmed.length === 0) return [];
+  // One read of the exclusions and the Catalog for all batches: the history only grows.
+  const bookIds = [...new Set(confirmed.flatMap((batch) => batch.bookIds))];
+  const remaining = new Map(
+    (await remainingBooks(childId, bookIds, { age, tx })).map((book) => [
+      book.id,
+      book,
+    ]),
+  );
+  return confirmed.map((batch) => ({
+    batchId: batch._id.toHexString(),
+    books: batch.bookIds.flatMap((id) => {
+      const book = remaining.get(id);
+      return book ? [book] : [];
+    }),
+  }));
 }
 
 /**

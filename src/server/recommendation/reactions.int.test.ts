@@ -46,6 +46,8 @@ const { insertChildIdentity } =
 const { getDb, getMongoClient, withTransaction } =
   await import("@/server/lib/db");
 const { resetClock, setClock } = await import("@/server/lib/clock");
+const catalogBooks = await import("@/server/catalog/books");
+const bookReports = await import("@/server/accounts-family/book-reports");
 const { releaseExpiredBatchInTx } = await import("./batches");
 
 // Invented data only. Every batch here is released before AT.
@@ -883,6 +885,25 @@ describe("listApprovedPicksForChild (UC-SHLF-kid-dashboard step 4)", () => {
       throw new Error("invented read failure");
     });
     await expect(listApprovedPicksForChild(child.childId)).rejects.toThrow();
+  });
+
+  it("reads the exclusions and the Catalog once however many batches are confirmed, and keeps their order", async () => {
+    const { child } = await family();
+    const shared = await insertBook("active", "Shared");
+    const older = await insertBook("active", "Older");
+    const newer = await insertBook("active", "Newer");
+    await confirmed(child.childId, [older, shared], EARLIER);
+    await confirmed(child.childId, [newer, shared], LATER);
+    const books = vi.spyOn(catalogBooks, "getBooksForReview");
+    const exclusions = vi.spyOn(bookReports, "listExcludedBookIds");
+
+    const picks = await listApprovedPicksForChild(child.childId);
+
+    expect(picks.map((pick) => pick.bookId)).toEqual([newer, shared, older]);
+    expect(books).toHaveBeenCalledTimes(1);
+    expect(exclusions).toHaveBeenCalledTimes(1);
+    books.mockRestore();
+    exclusions.mockRestore();
   });
 });
 

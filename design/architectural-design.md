@@ -3,7 +3,7 @@
 **Project:** BookBuddies
 **Team:** Team 05
 **Client:** Dr. Yang Yang, Research Scientist, IBR/Knight D Research
-**Version:** 0.30
+**Version:** 0.34
 
 ---
 
@@ -62,6 +62,7 @@ _[These are slugs, like every other identifier in your project, so an inserted d
 | 0.28 | 2026-12-02 | Team 05 (with Claude) | Section 8.1, Child sign-in: a child is suspended by the suspension of their Main Parent, not of any parent (`OI-47` resolved, use cases v0.31). |
 | 0.29 | 2026-12-01 | Team 05 (with Claude) | From the `UC-PAR-revoke-consent` design in `design/par.md`: §8.1 Child sign-in says a revocation ends the family's children's sessions in its own transaction and sign-in takes the consent lock; §8.2.8 lists the revocation as one transaction and adds the rule that every write that collects or adds a child's data for the service, child sign-in included, writes the family's Consent Record through `lockConsentForWrite`, and names the writes that take no lock (a child's deletion, safety removals, cleanup purges, `markNoticeSeen`). Revocation is per family (`OI-45`, team proposal). |
 | 0.30 | 2026-12-01 | Team 05 (with Claude) | `design/adm.md` extended for `UC-ADM-reinstate-account`: §8.2.8 adds the reinstatement transaction, the rule of one open suspension record of each scope, own and with the Main Parent (the `accountSuspensions` record the suspend designs will write; revised for the resolved `OI-47` in the review of #188), and `lockFamilyForSuspension`, the family lock that orders a reinstatement against a Main Parent suspension; §8.2.9 audits reinstatements; the Notification row stores reinstatement notices. Numbered v0.30; v0.29 is #178's. |
+| 0.34 | 2026-12-04 | Jayapradeep Jayaraman Srinivas (with Codex) | From `UC-PAR-review-child-data`: §5.2 assigns the short-lived `childDataExportConfirmations` store to Identity & Access, and §8.2.7 bars logging its confirmation tokens. |
 
 ---
 

@@ -30,17 +30,20 @@ vi.mock("@/server/notification/child-notices", async (importOriginal) => {
 
 vi.mock("@/server/catalog/books", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/server/catalog/books")>();
-  return { ...real, getBooksForShelf: vi.fn(real.getBooksForShelf) };
+  return {
+    ...real,
+    getBookDetailsForShelf: vi.fn(real.getBookDetailsForShelf),
+  };
 });
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const { default: ChildShelfPage } = await import("./page");
-const renderShelf = () => ChildShelfPage({ searchParams: Promise.resolve({}) });
-const { dismissChildNotice } = await import("./actions");
+const renderShelf = () => ChildShelfPage();
+const { dismissChildNotice, loadChildShelf } = await import("./actions");
 const { createRemovalNoticeInTx, markNoticeSeen } =
   await import("@/server/notification/child-notices");
-const { getBooksForShelf } = await import("@/server/catalog/books");
+const { getBookDetailsForShelf } = await import("@/server/catalog/books");
 const { revalidatePath } = await import("next/cache");
 const { auth } = await import("@/server/identity-access/auth");
 const { sessionCookie } =
@@ -123,7 +126,7 @@ describe("/child/shelf", () => {
 
   it("2b: a failed read reaches the retry screen, not an empty shelf", async () => {
     await signedInChild();
-    vi.mocked(getBooksForShelf).mockRejectedValueOnce(
+    vi.mocked(getBookDetailsForShelf).mockRejectedValueOnce(
       new Error("invented failure"),
     );
     await expect(renderShelf()).rejects.toThrow("invented failure");
@@ -229,6 +232,48 @@ describe("dismissChildNotice", () => {
         message: "That didn’t work. Try again or ask a grown-up.",
         errorId: expect.any(String) as string,
       },
+    });
+  });
+});
+
+describe("loadChildShelf", () => {
+  it("reads the session child's shelf without counting as the child's activity", async () => {
+    const other = await insertSignedInChild("Otter");
+    await insertShelfEntry(
+      other.childId,
+      await insertBook("active", "Theirs"),
+      "readingNow",
+    );
+    const { childId } = await signedInChild();
+    await insertShelfEntry(
+      childId,
+      await insertBook("active", "Mine"),
+      "readingNow",
+    );
+    const at = fiveMinutesOn();
+
+    const result = await loadChildShelf();
+
+    expect(result.ok).toBe(true);
+    const shown = JSON.stringify(result);
+    expect(shown).toContain("Mine");
+    expect(shown).not.toContain("Theirs");
+    expect(shown).not.toContain(childId);
+    expect(await activeAt(at)).toBe(0);
+  });
+
+  it("refuses a parent and a request with no session", async () => {
+    mockedAuth.mockResolvedValue(null);
+    expect(await loadChildShelf()).toMatchObject({
+      ok: false,
+      error: { code: "NOT_SIGNED_IN" },
+    });
+
+    const parent = await insertParent({ parentRole: "main" });
+    mockedAuth.mockResolvedValue({ user: { id: parent.userId } });
+    expect(await loadChildShelf()).toMatchObject({
+      ok: false,
+      error: { code: "NOT_A_CHILD" },
     });
   });
 });

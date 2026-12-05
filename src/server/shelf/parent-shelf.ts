@@ -1,16 +1,17 @@
 import "server-only";
 import { getChildForFamily } from "@/server/accounts-family/child-accounts";
-import { getBooksForShelf } from "@/server/catalog/books";
+import {
+  getBookDetailsForShelf,
+  type ShelfBookDetails,
+} from "@/server/catalog/books";
 import type { RatingValue, ShelfCategory } from "./shelf-collections";
 import { groupByCategory, listEntries } from "./shelf-entries";
 
 // UC-SHLF-parent-view-shelf (design/shlf.md). Read-only: nothing here writes (POST-2).
 
 /** One shelf entry as the parent sees it. No dates, counts or IDs of any parent (BR-kid-no-metrics). */
-export type ShelfBookView = {
+export type ShelfBookView = Omit<ShelfBookDetails, "id"> & {
   bookId: string;
-  title: string;
-  author: string;
   /** A confirmation record exists for this child and book, in any category (UC-SHLF-par-finish-book POST-1). */
   confirmed: boolean;
   /** Shown only for a confirmed book that the child rated. */
@@ -19,7 +20,7 @@ export type ShelfBookView = {
 
 export type ParentShelfView = {
   child: { nickname: string };
-  /** All four categories, always in the fixed order, each newest move first. */
+  /** All four categories, always in the fixed order, each newest move last. */
   categories: { category: ShelfCategory; entries: ShelfBookView[] }[];
 };
 
@@ -37,7 +38,9 @@ export async function getShelfForParent(
   if (!child) return null;
 
   const entries = await listEntries(childId);
-  const books = await getBooksForShelf(entries.map((entry) => entry.bookId));
+  const books = await getBookDetailsForShelf(
+    entries.map((entry) => entry.bookId),
+  );
   const bookById = new Map(books.map((book) => [book.id, book]));
 
   return {
@@ -46,10 +49,10 @@ export async function getShelfForParent(
       entries.flatMap(({ bookId, category, confirmed, rating }) => {
         const book = bookById.get(bookId);
         if (!book) return [];
-        const { title, author } = book;
+        const { id, ...details } = book;
         return {
           category,
-          view: { bookId, title, author, confirmed, rating },
+          view: { bookId: id, ...details, confirmed, rating },
         };
       }),
     ),

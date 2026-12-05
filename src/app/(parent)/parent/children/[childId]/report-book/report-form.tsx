@@ -57,24 +57,43 @@ export function ReportForm({
   nickname,
   backPath,
   entry,
+  onClose,
+  onBusyChange,
 }: {
   childId: string;
   bookId: string;
   title: string;
   nickname: string;
-  backPath: string;
+  backPath?: string;
   entry: ReportEntry;
+  /** Given by a pop-up: Cancel and Back close it instead of going to `backPath`. */
+  onClose?: () => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const wording = ENTRY_WORDING[entry];
   const [state, dispatch] = useReducer(reportFormReducer, INITIAL_REPORT_FORM);
   const inFlight = useRef(false);
   const [sending, setSending] = useState(false);
+  const leave = (label: string) =>
+    onClose ? (
+      <button
+        type="button"
+        className={styles.secondary}
+        disabled={sending}
+        onClick={onClose}
+      >
+        {label}
+      </button>
+    ) : (
+      <Link href={backPath ?? ""}>{label}</Link>
+    );
 
   async function confirm() {
     const input = confirmedInput(state, childId, bookId);
     if (!input || inFlight.current) return;
     inFlight.current = true;
     setSending(true);
+    onBusyChange?.(true);
     try {
       const result = await reportBook(input);
       dispatch({
@@ -95,6 +114,7 @@ export function ReportForm({
     } finally {
       inFlight.current = false;
       setSending(false);
+      onBusyChange?.(false);
     }
   }
 
@@ -105,7 +125,7 @@ export function ReportForm({
         <p>
           Thank you. {title} will no longer appear for {nickname}.
         </p>
-        <Link href={backPath}>{wording.back(nickname)}</Link>
+        {leave(wording.back(nickname))}
       </section>
     );
   }
@@ -121,7 +141,7 @@ export function ReportForm({
               : "The report was not sent"}
         </h1>
         <ErrorLine error={state.error} />
-        <Link href={backPath}>{wording.back(nickname)}</Link>
+        {leave(wording.back(nickname))}
       </section>
     );
   }
@@ -214,7 +234,7 @@ export function ReportForm({
       <ErrorLine error={state.error} />
       <div className={styles.actions}>
         <button type="submit">Continue</button>
-        <Link href={backPath}>Cancel</Link>
+        {leave("Cancel")}
       </div>
     </form>
   );

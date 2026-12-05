@@ -43,7 +43,12 @@ async function openShelf(page: Page) {
 const book = (page: Page, title: string) =>
   page.getByRole("button", { name: title });
 const panel = (page: Page) =>
-  page.getByRole("complementary", { name: "Selected book" });
+  page.getByRole("dialog", { name: "Selected book" });
+const notice = (page: Page) => page.getByRole("dialog", { name: "Notice" });
+const close = async (page: Page) => {
+  await panel(page).getByRole("button", { name: "Close" }).click();
+  await expect(panel(page)).toHaveCount(0);
+};
 
 test("shows the four categories in order, and a tapped book's details without a request", async ({
   page,
@@ -74,13 +79,28 @@ test("shows the four categories in order, and a tapped book's details without a 
   const url = page.url();
   await book(page, "Moon Garden").click();
   await expect(panel(page)).toContainText("A. Writer");
-  await expect(panel(page)).toContainText("Series: Night Tales");
+  await expect(panel(page)).toContainText("Night Tales");
+  await expect(panel(page)).toContainText("Picture Book");
   await expect(panel(page)).toContainText("My rating: Loved it");
   await expect(panel(page)).not.toContainText("650L");
   // Confirmed but in Reading Now: no Rate (UC-SHLF-kid-rate-book PRE-2, OI-75).
-  await expect(panel(page).getByRole("link")).toHaveText(["Move", "Remove"]);
+  await expect(panel(page).getByRole("button")).toHaveText([
+    "Move",
+    "Close",
+    "Remove",
+  ]);
+  // Remove stands apart from the buttons beside it.
+  await expect(panel(page).getByRole("button", { name: "Remove" })).toHaveCSS(
+    "color",
+    "rgb(157, 49, 41)",
+  );
   expect(page.url()).toBe(url);
   expect(requests).toEqual([]);
+
+  await close(page);
+  // The shelf shows a letter in place of a cover; the title is in the details.
+  await expect(book(page, "Moon Garden")).toHaveText("M★");
+  await expect(book(page, "River Song")).toHaveText("R");
 
   // 3c and 5a: awaiting confirmation has no icon and no Rate.
   await expect(
@@ -94,7 +114,11 @@ test("shows the four categories in order, and a tapped book's details without a 
     await expect(book(page, title)).not.toHaveCSS("background-color", GRAY);
   }
   await book(page, "River Song").click();
-  await expect(panel(page).getByRole("link")).toHaveText(["Move", "Remove"]);
+  await expect(panel(page).getByRole("button")).toHaveText([
+    "Move",
+    "Close",
+    "Remove",
+  ]);
   await expect(panel(page)).not.toContainText("Series");
   // The way into the rating page is tested in kid-rate-book.spec.ts.
 });
@@ -113,16 +137,22 @@ test("the dashboard placeholder leads back to the shelf", async ({
   await expect(page).toHaveURL(/\/child\/shelf$/);
 });
 
-test("an empty shelf says to find a book, and each notice stays until OK", async ({
+test("an empty shelf says to find a book, and each notice pops up until OK", async ({
   page,
   context,
 }) => {
   const { childId } = await signInChild(context);
   const removed = await addBook("Gone Book");
+  const declined = await addBook("Sent Back");
   const db = await e2eDb();
   await db.collection("childNotices").insertMany([
     { childId, kind: "book-removed", bookId: removed, createdAt: new Date(1) },
-    { childId, kind: "finish-declined", createdAt: new Date(2) },
+    {
+      childId,
+      kind: "finish-declined",
+      declinedBookId: declined,
+      createdAt: new Date(2),
+    },
     // The Catalog returns no such book, so this notice has no title.
     {
       childId,
@@ -131,25 +161,41 @@ test("an empty shelf says to find a book, and each notice stays until OK", async
       createdAt: new Date(3),
     },
   ]);
+  const unseen = () =>
+    db
+      .collection("childNotices")
+      .countDocuments({ childId, seenAt: { $exists: false } });
+  const all = [
+    "Gone Book was taken off your shelf.",
+    "Whoops! Looks like you didn’t finish Sent Back. It went back to where it was.",
+    "A book was taken off your shelf.",
+  ];
   await openShelf(page);
   await expect(page.getByText("Find a book you like")).toBeVisible();
-  const removal = page.getByText("Gone Book was taken off your shelf.");
-  await expect(removal).toBeVisible();
-  await expect(page.getByText(FINISH_NOTICE)).toBeVisible();
-  await expect(
-    page.getByText("A book was taken off your shelf."),
-  ).toBeVisible();
 
-  // Loading again uses nothing up.
-  await openShelf(page);
-  await expect(removal).toBeVisible();
-  await page.getByRole("button", { name: "OK" }).first().click();
-  await expect(removal).toHaveCount(0);
-  await expect(page.getByText(FINISH_NOTICE)).toBeVisible();
+  // Escape and a tap outside only put a notice away for this visit.
+  const shown: string[] = [];
+  for (let i = 0; i < all.length; i += 1) {
+    await expect(notice(page)).toHaveCount(1);
+    const words = await notice(page).locator("p").innerText();
+    shown.push(words);
+    if (i === 1) await page.mouse.click(2, 2);
+    else await page.keyboard.press("Escape");
+    await expect(page.getByText(words)).toHaveCount(0);
+  }
+  expect(shown.sort()).toEqual([...all].sort());
+  await expect(notice(page)).toHaveCount(0);
+  expect(await unseen()).toBe(3);
 
+  // Loading again uses nothing up; only OK does.
   await openShelf(page);
-  await expect(removal).toHaveCount(0);
-  await expect(page.getByText(FINISH_NOTICE)).toBeVisible();
+  const first = await notice(page).locator("p").innerText();
+  await notice(page).getByRole("button", { name: "OK" }).click();
+  await expect(page.getByText(first)).toHaveCount(0);
+  await expect.poll(unseen).toBe(2);
+  await openShelf(page);
+  await expect(notice(page)).toHaveCount(1);
+  await expect(page.getByText(first)).toHaveCount(0);
 });
 
 test("after OK, Back does not bring the notice back", async ({
@@ -197,17 +243,28 @@ test("each rating shows in its own words", async ({ page, context }) => {
   for (const [, words] of ratings) {
     await book(page, `Book ${words}`).click();
     await expect(panel(page)).toContainText(`My rating: ${words}`);
+    await close(page);
   }
 });
 
-test("Close shuts the book and goes back to it", async ({ page, context }) => {
+test("Close, Escape and a tap outside shut the book and go back to it", async ({
+  page,
+  context,
+}) => {
   await childWithBooks(context);
   await openShelf(page);
-  await book(page, "River Song").click();
-  await expect(panel(page)).toBeFocused();
-  await panel(page).getByRole("button", { name: "Close" }).click();
-  await expect(panel(page)).toHaveCount(0);
-  await expect(book(page, "River Song")).toBeFocused();
+  const ways = [
+    () => panel(page).getByRole("button", { name: "Close" }).click(),
+    () => page.keyboard.press("Escape"),
+    () => page.mouse.click(2, 2),
+  ];
+  for (const shut of ways) {
+    await book(page, "River Song").click();
+    await expect(panel(page)).toBeVisible();
+    await shut();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(book(page, "River Song")).toBeFocused();
+  }
 });
 
 test("an OK that cannot be sent keeps the notice and can be tried again", async ({

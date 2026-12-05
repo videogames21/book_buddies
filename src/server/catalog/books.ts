@@ -188,6 +188,57 @@ export async function getBooksForShelf(ids: string[]): Promise<ShelfBook[]> {
   }));
 }
 
+export type ShelfBookDetails = ShelfBook & {
+  year: number;
+  genres: string[];
+  subjects?: string[];
+  moods: string[];
+  format: string;
+  length: string;
+  ageMin: number;
+  ageMax: number;
+  readingChallenge: string;
+  readingLevel?: string;
+  customTags?: string[];
+  isbn?: string;
+};
+
+/**
+ * As `getBooksForShelf`, with what a shelf's book pop-up can show. Each view picks the
+ * fields its use case lists, so nothing else leaves the server.
+ */
+export async function getBookDetailsForShelf(
+  ids: string[],
+): Promise<ShelfBookDetails[]> {
+  if (ids.length === 0) return [];
+  const books = await getDb()
+    .collection<{ _id: string } & Omit<ShelfBookDetails, "id">>(BOOKS)
+    .find(
+      { _id: { $in: ids }, status: "active" },
+      {
+        projection: {
+          title: 1,
+          author: 1,
+          seriesName: 1,
+          year: 1,
+          genres: 1,
+          subjects: 1,
+          moods: 1,
+          format: 1,
+          length: 1,
+          ageMin: 1,
+          ageMax: 1,
+          readingChallenge: 1,
+          readingLevel: 1,
+          customTags: 1,
+          isbn: 1,
+        },
+      },
+    )
+    .toArray();
+  return books.map(({ _id, ...book }) => ({ id: _id, ...book }));
+}
+
 export type ReviewBook = {
   id: string;
   title: string;

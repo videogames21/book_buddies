@@ -1,0 +1,20 @@
+.child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.form,
+.note {
+  display: grid;
+  gap: clamp(0.35rem, 1.5dvh, 0.75rem);
+  text-align: left;
+}
+
+.form textarea,
+.note textarea {
+  min-height: clamp(3rem, 14dvh, 6rem);
+  width: 100%;
+  font: inherit;
+}

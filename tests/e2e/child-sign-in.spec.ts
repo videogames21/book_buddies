@@ -494,8 +494,9 @@ test("a parent creates a child, who signs in, opens My Shelf and signs out", asy
   await openShelf(page);
   await page.getByRole("button", { name: "First Book" }).click();
   await expect(
-    page.getByRole("complementary", { name: "Selected book" }),
+    page.getByRole("dialog", { name: "Selected book" }),
   ).toContainText("A. Writer");
+  await page.getByRole("button", { name: "Close" }).click();
   await backHome(page);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(SIGN_IN);

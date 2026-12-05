@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { getOnboardingStep } from "@/server/accounts-family/families";
 import { requireAdmin, requireParent } from "@/server/identity-access/sessions";
 import { listPendingBatchesForFamily } from "@/server/recommendation/batches";
+import { listAwaitingFinishesForFamily } from "@/server/shelf/finish";
+import { AwaitingFinishes } from "./awaiting-finishes";
 import {
   CHECK_EMAIL_PATH,
   NEW_CHILD_PATH,
@@ -33,11 +35,16 @@ export default async function ParentHomePage() {
     if (step === "needs-first-child") redirect(NEW_CHILD_PATH);
   }
 
-  const pending = await listPendingBatchesForFamily(session.data.familyId);
+  const { familyId } = session.data;
+  const [pending, awaiting] = await Promise.all([
+    listPendingBatchesForFamily(familyId),
+    listAwaitingFinishesForFamily(familyId),
+  ]);
   return (
     <main className={styles.page}>
       <h1>Welcome to BookBuddies</h1>
       <PendingBatches batches={pending} />
+      <AwaitingFinishes books={awaiting} />
       <p>
         <Link href="/parent/settings">Account settings</Link>
       </p>

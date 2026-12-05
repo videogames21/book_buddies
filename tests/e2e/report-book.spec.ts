@@ -94,6 +94,20 @@ async function consentedFamilyWithBook(
 const reportsFor = async (bookId: string) =>
   (await e2eDb()).collection("bookReports").countDocuments({ bookId });
 
+const reportDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Report a book" });
+
+async function openReport(page: Page, childId: string, title: string) {
+  await page.goto(`/parent/children/${childId}/shelf`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: title }).click();
+  await page
+    .getByRole("dialog", { name: "Selected book" })
+    .getByRole("button", { name: "Report", exact: true })
+    .click();
+  await expect(reportDialog(page)).toBeVisible();
+}
+
 async function fillForm(page: Page) {
   await page.getByRole("radio", { name: "Inappropriate content" }).check();
   await page.getByRole("textbox", { name: /Comment/ }).fill("Too scary");
@@ -107,19 +121,14 @@ test("main: from the shelf, report a book through the warning; it leaves the she
     context,
     "Shadow Lake Report E2E",
   );
-  await page.goto(`/parent/children/${childId}/shelf`);
-  await page.getByRole("button", { name: /Shadow Lake Report E2E/ }).click();
-  await page
-    .getByRole("complementary", { name: "Selected book" })
-    .getByRole("link", { name: "Report" })
-    .click();
+  await openReport(page, childId, "Shadow Lake Report E2E");
 
   // Step 2: the title and the child's nickname.
   await expect(
     page.getByRole("heading", { name: "Report a book" }),
   ).toBeVisible();
-  await expect(page.getByText("Shadow Lake Report E2E")).toBeVisible();
-  await expect(page.getByText("Starfish")).toBeVisible();
+  await expect(reportDialog(page)).toContainText("Shadow Lake Report E2E");
+  await expect(reportDialog(page)).toContainText("Starfish");
 
   // 3a: no reason, no confirmation.
   await page.getByRole("button", { name: "Continue" }).click();
@@ -161,7 +170,7 @@ test("main: from the shelf, report a book through the warning; it leaves the she
   ).toBeVisible();
   expect(await reportsFor(bookId)).toBe(1);
 
-  await page.getByRole("link", { name: "Back to Starfish’s shelf" }).click();
+  await page.getByRole("button", { name: "Back to Starfish’s shelf" }).click();
   await expect(
     page.getByRole("heading", { name: "Starfish’s shelf" }),
   ).toBeVisible();
@@ -178,19 +187,19 @@ test("3b: Cancel returns to the shelf and writes nothing", async ({
     context,
     "Cancel Report E2E",
   );
-  await page.goto(`/parent/children/${childId}/shelf/${bookId}/report`);
+  await openReport(page, childId, "Cancel Report E2E");
   await fillForm(page);
 
-  await page.getByRole("link", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
-  await expect(page).toHaveURL(`/parent/children/${childId}/shelf`);
+  await expect(reportDialog(page)).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: /Cancel Report E2E/ }),
   ).toBeVisible();
   expect(await reportsFor(bookId)).toBe(0);
 });
 
-test("7c: a book already reported shows that, with no form", async ({
+test("7c: once reported, the book is off the shelf and cannot be reported again", async ({
   page,
   context,
 }) => {
@@ -198,7 +207,7 @@ test("7c: a book already reported shows that, with no form", async ({
     context,
     "Already Reported E2E",
   );
-  await page.goto(`/parent/children/${childId}/shelf/${bookId}/report`);
+  await openReport(page, childId, "Already Reported E2E");
   await fillForm(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
@@ -206,13 +215,11 @@ test("7c: a book already reported shows that, with no form", async ({
     page.getByRole("heading", { name: "Report sent" }),
   ).toBeVisible();
 
-  // Opened again, as from a stale shelf page: the report removed the shelf entry.
-  await page.goto(`/parent/children/${childId}/shelf/${bookId}/report`);
-
+  // The report removed the shelf entry, so the book is gone from the shelf.
+  await page.getByRole("button", { name: "Back to Starfish’s shelf" }).click();
   await expect(
-    page.getByRole("heading", { name: "Already reported" }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
+    page.getByRole("button", { name: /Already Reported E2E/ }),
+  ).toHaveCount(0);
   expect(await reportsFor(bookId)).toBe(1);
 });
 
@@ -224,7 +231,7 @@ test("7c: a report the other parent sent while this page was open gets 'already 
     context,
     "Second Parent E2E",
   );
-  await page.goto(`/parent/children/${childId}/shelf/${bookId}/report`);
+  await openReport(page, childId, "Second Parent E2E");
   await fillForm(page);
   await page.getByRole("button", { name: "Continue" }).click();
   // The other parent's report commits first (its records, as the action writes them).
@@ -248,26 +255,6 @@ test("7c: a report the other parent sent while this page was open gets 'already 
   expect(await reportsFor(bookId)).toBe(0);
 });
 
-test("PRE-3: a book not on the child's shelf gets the 404", async ({
-  page,
-  context,
-}) => {
-  const { childId, bookId } = await consentedFamilyWithBook(
-    context,
-    "Not Shelved E2E",
-  );
-  await (await e2eDb()).collection("shelfEntries").deleteMany({ bookId });
-
-  const response = await page.goto(
-    `/parent/children/${childId}/shelf/${bookId}/report`,
-  );
-
-  expect(response?.status()).toBe(404);
-  await expect(
-    page.getByRole("heading", { name: "Report a book" }),
-  ).toHaveCount(0);
-});
-
 test("PRE-3: a book the child took off the shelf after the page opened is refused, and nothing is saved", async ({
   page,
   context,
@@ -276,7 +263,7 @@ test("PRE-3: a book the child took off the shelf after the page opened is refuse
     context,
     "Taken Off E2E",
   );
-  await page.goto(`/parent/children/${childId}/shelf/${bookId}/report`);
+  await openReport(page, childId, "Taken Off E2E");
   await fillForm(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await (await e2eDb()).collection("shelfEntries").deleteMany({ bookId });
@@ -303,7 +290,7 @@ test("consent not confirmed: a revoked family's report is refused, and the book 
   )
     .collection("consentRecords")
     .updateOne({ familyId }, { $set: { revokedAt: new Date() } });
-  await page.goto(`/parent/children/${childId}/shelf/${bookId}/report`);
+  await openReport(page, childId, "Revoked Consent E2E");
   await fillForm(page);
   await page.getByRole("button", { name: "Continue" }).click();
 

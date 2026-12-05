@@ -7,7 +7,7 @@
 > **Realizes:** `UC-ADM-add-content`, `UC-ADM-block-content`, `UC-ADM-edit-content`, `UC-ADM-reinstate-account`, `UC-ADM-suspend-parent-account`, `FR-ADM-report-review`, `FR-ADM-catalog`, `FEAT-book-tagging`, `FEAT-admin-catalog`, `FEAT-flag-review`
 > **Depends on:** `DI-book-id`, `DI-book-tags`, `DI-catalog-status`, `DI-field-tables`, `SAF-child-content`, `SEC-role-authorization`, `SEC-pii-boundary`, `AS-seed-catalog-size`, `KD-catalog-import-offline`, `KD-auth-sessions`, `BR-admin-limited-view`, `BR-reading-level-proxy`, `BR-kid-no-metrics`, `BR-parent-report-book`, `UC-PAR-report-book`, Notification (architecture §5.2), `SEC-session-revocation`, `DI-child-credentials`, `UC-ADM-suspend-account`, `UC-ADM-suspend-parent-account`, `UC-ADM-flag-review`, `UC-PAR-revoke-consent`, `UC-ADM-view-usage-stats`, `BR-kid-data-stored`, `OI-47` (resolved 2026-12-02), `BR-parent-account-structure`, `UC-PAR-create-kid-account`, `UC-PAR-create-sub-parent-account`
 > **See:** [use cases, ADM area](../docs/requirements/use-cases.md#uc-adm-add-content-add-a-book-to-the-seed-catalog), [specification](../docs/requirements/software-requirements-specification.md), [business rules](../docs/requirements/business-rules.md), [glossary](../docs/requirements/project-glossary.md), [architecture-of-record](architectural-design.md), [PAR design](par.md), [field values](adm-field-values.md)
-> **Designed against:** `d8beec6` for add-content and `f9b6fa2` for block-content and `8b885bf` for reinstate-account, revised against `097fb7c` (resolved `OI-47`) for the review of #188, and aligned with #191 in its second round; suspend-parent-account designed against `332c84f`, through #188's `6ff342b`. Edit-content was designed against `097fb7c`.
+> **Designed against:** `d8beec6` for add-content and `f9b6fa2` for block-content and `8b885bf` for reinstate-account, revised against `097fb7c` (resolved `OI-47`) for the review of #188, and aligned with #191 in its second round; suspend-parent-account designed against `332c84f`, through #188's `6ff342b`. Edit-content was revised against `731c6f4` on `main`, including the page-layout rules in §8.2.12 (#197).
 
 ---
 
@@ -17,7 +17,7 @@ The Administration area owns the admin's work on the catalog and the system ([co
 
 `UC-ADM-block-content` adds the reported-books queue and the catalog block control. Administration coordinates the decision. Catalog owns the book status, Accounts & Family owns reports and per-child exclusions, Shelf owns shelf entries, Recommendation owns list entries, and Notification delivers the false-report warning. The design builds on the Catalog contract in this file, Catalog's existing `findActiveBookIds` read, the report contract in #110, and the separate shelf, rating and finish records in [shlf.md](shlf.md).
 
-`UC-ADM-edit-content` adds the admin editor and explicit publishing on the existing Catalog book. One transaction records the revision and its audit without replacing existing book references. Incomplete draft and blocked Saves are a team proposal in `OI-94`.
+`UC-ADM-edit-content` adds the admin editor and explicit publishing on the existing Catalog book. One transaction records the revision and its audit without replacing existing book references. Draft and blocked books can be saved with missing required tags as long as the base fields and supplied tags are valid (`OI-94`). Publishing and ordinary active Saves require complete tags. Saving does not unblock a book.
 
 `UC-ADM-reinstate-account` ends the suspension of a child or parent account. Nothing can suspend an account yet: `UC-ADM-suspend-account`, `UC-ADM-suspend-parent-account` and `UC-ADM-flag-review` are not designed, and the data model has no suspended state. Reinstatement cannot be designed without one, so this pass also defines the **suspension record** those three designs write and this one closes: Administration's `accountSuspensions` collection, shaped to the resolved `OI-47` ([Team_Decisions.md](../docs/Team_Decisions.md), 2026-12-02). An account has one record for each suspension it carries: its **own** (`UC-ADM-suspend-account`, `UC-ADM-flag-review`, or `UC-ADM-suspend-parent-account` for that parent), and, while its Main Parent is suspended, one **with its Main Parent** (`UC-ADM-suspend-parent-account` POST-3). Access is decided by `isSuspended`, which is derived: the account's own open record or, for a child or Sub Parent, its Main Parent's open own record. The records are the history POST-3 and POST-5 require and what the admin's page shows. This pass designs no suspend action, no session deletion and no change to sign-in; the suspend designs own those, and write these records rather than a store of their own. It also designs the account lookup of step 1. A child account is shown to the admin by its internal child ID only, and never beside its parents (`BR-admin-limited-view`, `UC-ADM-view-usage-stats` 8b), and reinstatement reads nothing from the Child Identity Store.
 
@@ -465,8 +465,9 @@ Each suspension document goes from `open` to `closed`; an account is suspended w
 `/admin/catalog/[bookId]` uses the admin `Shell` and `AppHeader` with **Sign out**. Its
 `BackLink` always says **← Back to Catalog** and opens `/admin/catalog`, including
 when the admin arrived from a duplicate result. The heading is **Edit a catalog book**.
-Show the book's current status above the existing Add Book fields. Only admins see
-this editor. The child-facing display rules and child-data privacy notice placement
+Show the book's current status above the existing Add Book fields. Load the existing custom tags with
+`listCustomTags(session)`, prefill the book's tags, and start **This book has no ISBN**
+checked only when the stored book has no ISBN. Only admins see this editor. The child-facing display rules and child-data privacy notice placement
 do not apply to this screen (§8.2.11 and §8.2.12).
 
 The form ends with one shared `ActionRow`. **Cancel** is on the left and returns to
@@ -476,6 +477,18 @@ uses Save. Publishing requires activating **Publish**. For active and blocked bo
 **Save** is the sole right-hand action. The row follows §8.2.12 at widths below
 360 px, with the main slot first and its buttons wrapping when needed. A
 `PUBLISH_INCOMPLETE` result names all missing tags and leaves the form open.
+
+For a stale edit (5a), show a **This book changed** notice above the form. Show the
+current status and values separately from the admin's attempted values. Preserve the
+attempted fields, but do not resubmit them against the newer revision until the admin
+explicitly reviews the current values and chooses **Continue editing**. That choice
+uses the returned revision and status and applies the corresponding button rules. It
+does not save anything or carry over an earlier return-to-draft confirmation.
+
+For a duplicate (4b), show a **This book already exists** message above the form and
+keep the attempted values. If the existing book summary is available, show its title
+and author with **Open it** linking to its editor. For `BOOK_ALREADY_EXISTS` without
+a summary, show the same message without a link.
 
 ```text
 +------------------------------------------------------+
@@ -494,8 +507,16 @@ An active Save that returns `confirm-draft` opens the shared `Popup` over the ed
 that the book disappears from recommendations and search until published again. In
 the pop-up's `ActionRow`, **Cancel** is on the left and **Return to draft** on the
 right submits the explicit Confirm intent. Before submission, Escape, tapping outside
-and Cancel close only the pop-up, preserve the form and return focus to Save without a write. The
-editor's BackLink stays on the page. The pop-up has none.
+and Cancel close only the pop-up, preserve the form and return focus to Save without a write.
+Activating **Return to draft** closes the pop-up and submits once. While pending,
+the editor shows and announces **Returning to draft…** near Save and disables Save
+and Publish to prevent duplicate submissions. A confirmed save shows the updated
+Draft status. A stale result moves focus to the comparison notice (5a). Invalid input
+moves focus to the first invalid field, or to the error message for a form-level error.
+A duplicate moves focus to the duplicate message (4b). Preserve attempted values on
+these refusals and clear the old warning. A new confirmation requires a new Save.
+If the commit outcome is unknown, follow the reload instruction instead of retrying.
+The editor's BackLink stays on the page. The pop-up has none.
 
 ```text
 +------------------------------------------------------+
@@ -520,7 +541,7 @@ editor's BackLink stays on the page. The pop-up has none.
 | `discardBookReports` (4a) | Admin | Book ID and confirmation | Closes still-open reports as discarded and returns to the queue. An empty repeat is a no-op. | `BOOK_NOT_FOUND`, `CONFIRMATION_REQUIRED`, `REPORT_DECISION_FAILED`. |
 | `warnReportingParent` (3a) | Admin | Book ID, report ID and confirmation | Discards that open report and saves one in-app warning for its reporter. | `REPORT_NOT_OPEN` for stale or mismatched report, `REPORTER_UNAVAILABLE` if the recipient is gone, `CONFIRMATION_REQUIRED`, or `REPORT_DECISION_FAILED`. |
 | Page `/admin/catalog/[bookId]` (edit 1–2) | Admin | Book ID | Current admin Book view and revision | Existing admin access guard or 404. |
-| `editCatalogBook` (edit 3–6) | Admin; actor comes from session | Book ID, revision, editable fields, Save, Publish or Confirm return to draft | Typed outcomes in Key decisions | `INVALID_INPUT`, existing field codes, `PUBLISH_INCOMPLETE` naming all missing tags, `INVALID_INTENT`, `BOOK_NOT_FOUND`, `BOOK_ALREADY_EXISTS` when the duplicate summary is unavailable, `SAVE_FAILED` or `SAVE_OUTCOME_UNKNOWN`; §8.2.1 code/message shape. |
+| `editCatalogBook` (edit 3–6) | Admin; actor comes from session | Book ID, revision, editable fields, Save, Publish or Confirm return to draft | Typed outcomes in Key decisions | `NOT_SIGNED_IN`, `NOT_AN_ADMIN`, `INVALID_INPUT`, existing field codes, `PUBLISH_INCOMPLETE` naming all missing tags, `INVALID_INTENT`, `BOOK_NOT_FOUND`, `BOOK_ALREADY_EXISTS` when the duplicate summary is unavailable, `SAVE_FAILED` or `SAVE_OUTCOME_UNKNOWN`; §8.2.1 code/message shape. |
 | Page `/admin/accounts` (reinstate-account 1) | Admin | `q`, trimmed, 1 to 254 characters | Parent matches with name, email, username, Main or Sub, status and the number of child accounts; an account reference match with that account's kind and status only, never its parents | Signed out or non-admin refused (§8.1). No match: "No account matches" (1a). Read failure: retry message with an error ID |
 | Page `/admin/accounts/[kind]/[accountId]` (2) | Admin | `kind` (`child` or `parent`) and the account ID | Status and each open suspension: its own (ID, reason, `suspendedAt`, `escalationOpen`) and with the Main Parent (reason, `suspendedAt`; for a Sub Parent also the Main Parent's account reference, for a child no parent field). For a Main Parent, the counts of accounts suspended with it and of those also suspended on their own. Never a nickname, age or grade | Unknown kind or account: not found (1a). Active: no **Reinstate account** (2a). Main Parent suspended: the 2c message and no button |
 | `reinstateAccount` (4 to 8) | Admin; the admin comes from the session | `accountKind`, `accountId`, `suspensionId` (the own suspension the page showed), `reason` (`suspension-in-error`, `resolved-with-parent` or `other`), `confirmed`, `escalationAcknowledged` | `ok` with the account's new status: `active`, or for a Main Parent `active` with the number of accounts that stay suspended on their own | `NOT_SIGNED_IN`, `NOT_AN_ADMIN`. `ACCOUNT_NOT_FOUND` (1a, including a child deleted meanwhile). `MAIN_PARENT_SUSPENDED` (2c, checked inside the transaction). `CONSENT_NOT_CONFIRMED` (PRE-2: a child whose family's consent is revoked, checked inside the transaction). `NOT_SUSPENDED` with the current status (2a, including another admin reinstating first). `SUSPENSION_CHANGED` when the open own suspension is not `suspensionId`. `ESCALATION_CONFIRMATION_REQUIRED` (2b). `REASON_REQUIRED` (5b). `CONFIRMATION_REQUIRED`. `REINSTATE_FAILED` with an error ID in the message (6a) |
@@ -591,9 +612,9 @@ Adding a book reaches no parent or child screen. A block changes what they see o
 
   | Stored status | Save | Publish | Confirm return to draft |
   |---|---|---|---|
-  | `draft` | Save as `draft`. `OI-94` governs missing tags. | Activate if complete. Otherwise return `PUBLISH_INCOMPLETE` with all missing tags (4d). | `INVALID_INTENT` |
+  | `draft` | Save as `draft` if the base fields and any supplied tags are valid. Required tags may be missing (`OI-94`). | Activate if complete. Otherwise return `PUBLISH_INCOMPLETE` with all missing tags (4d). | `INVALID_INTENT` |
   | `active` | Save as `active` if complete. If only required tags are missing, return the no-write `confirm-draft` warning (4c). | `INVALID_INTENT` | Demote to `draft` under the 4c confirmation rules below. |
-  | `blocked` | Save as `blocked`, keeping the block reason, actor and time. `OI-94` governs missing tags. | `INVALID_INTENT` | `INVALID_INTENT` |
+  | `blocked` | Save as `blocked` if the base fields and any supplied tags are valid. Required tags may be missing (`OI-94`). Keep the block reason, actor and time. | `INVALID_INTENT` | `INVALID_INTENT` |
 
   For 4c, the editor keeps the fields and revision that produced the warning. Changing a field clears the warning and requires another Save. The Confirm button submits the edit once with the explicit Confirm intent. The server checks the admin session and current revision, validates the submitted fields again, and permits demotion only for a still-active book with missing required tags. An otherwise valid Confirm with complete tags returns `INVALID_INTENT` without a write. A changed revision returns the current Book under 5a. Rejected: comparing a second copy of the warning fields supplied by the browser, which establishes neither authority nor freshness.
 - **Use typed save and no-write outcomes.** Return `{kind: "saved", book}` only after commit. Return `{kind: "duplicate", existing}` (4b), `{kind: "confirm-draft", missingTags, revision}` (4c), or `{kind: "stale", current}` (5a) under `ok: true`; this keeps the §8.2.1 failure shape fixed. Show current fields and attempted values separately after a stale edit. Require explicit review before resubmitting against a newer revision. A wider shared error type was rejected because it would change the §8.2.1 error shape for other actions.
@@ -829,13 +850,14 @@ Suspend-parent-account follows the same rules: `requireAdmin()` on the page and 
 | Use case step | Level | Asserts |
 |---|---|---|
 | 1–3, 6 and 3a | End-to-end | Admin opens a draft, cancels without a write, then edits and publishes. The resulting values and status are visible. Unauthorized page and action callers are refused. |
-| 4a and POST-2 | Unit and integration | Missing base fields and invalid supplied tags are refused. Incomplete drafts and blocked books may Save under the OI-94 proposal if accepted. Active books remain complete unless explicitly demoted. |
+| 4a and POST-2 | Unit and integration | Missing base fields and invalid supplied tags are refused. Save an incomplete draft and an incomplete blocked book with valid base fields and supplied tags. Keep their statuses and the blocked book's metadata. Active books remain complete unless explicitly demoted. |
 | 4b and Add Book 5a | Integration and browser | Unchanged identifiers on the same Book do not collide. Another Book's ISBN or match key returns its linked duplicate view with no save or audit. Known duplicate with no readable summary returns a message without a link. |
 | 4c | Integration and browser | Missing tags prompt a no-write warning for active Save. A later invalid field still refuses. Cancel, Escape and tapping outside close the pop-up, preserve the form and return focus to Save without a write. Changing a field clears the warning. Confirm revalidates the submitted values and conditionally demotes the same active revision only if it still lacks required tags. Save without confirmation does not demote. |
+| Editor and 4c response states | Browser | The editor loads existing custom tags and checks No ISBN only for a book without a stored ISBN. Confirm closes the pop-up, announces progress in the editor and cannot be submitted twice. Saved shows Draft. Stale, invalid and duplicate leave the pop-up closed, preserve attempted values, and focus the comparison notice, invalid field or form error, and duplicate message respectively. A known duplicate without a summary has no link. |
 | 4d | Unit and integration | Incomplete Publish lists all missing tags and leaves the record and audit unchanged. |
 | Intent and POST-2 | Integration and browser | Only drafts offer Publish. A direct Publish on a blocked or active book returns `INVALID_INTENT` with no revision or audit change. Save on a complete blocked book updates the edited fields and leaves its status and block metadata intact. Confirm on a draft or blocked book returns `INVALID_INTENT`. Confirm with complete tags on an active book returns `INVALID_INTENT`. A non-Confirm Save with missing tags returns the 4c warning for an active book. A Confirm with a stale revision returns current values under 5a. No denied or stale intent adds an audit entry. |
 | 5–6, POST-1, POST-3 and POST-4 | Integration | A committed action produces one Catalog revision and one audit. The edit and audit use their respective clock reads and the same admin ID. ID, creation time, imported fields and child references survive. Clearing ISBN frees the unique key. Demoted works disappear from active-only views and eligible surviving entries can reappear after Publish. |
-| 5a | Integration | A competing Save or block stales the form and returns current values. An ordinary child book lock does not. A legacy book with no revision can Save. |
+| 5a | Integration and browser | A competing Save or block stales the form and returns current values. Compare them with the attempted values and require Continue editing before resubmission. The latest status controls the available actions. An ordinary child book lock does not stale the form. A legacy book with no revision can Save. |
 | Block an incomplete draft | Integration | Blocking a demoted incomplete book preserves its missing tags, increments revision, and commits its audit. Admin reads display absent tags without undefined values. |
 | 5b | Integration | A forced audit failure rolls back the edit. A demotion racing an active-only write has one serial outcome. |
 | 5, unconfirmed commit | Integration | Commit before surfacing the driver's final unknown result. Reload shows current values. Reusing the old revision cannot duplicate the edit or audit. |
@@ -954,8 +976,6 @@ What this design had to assume, and where each answer belongs.
 - **Year, ISBN and the importer.** The catalog import must call the same `src/shared/catalog/` functions and use the same unique keys, or an import and an admin add could create two copies of one book. That is the import design's to keep.
 - **Accepted risk: two unique keys can disagree.** One book's ISBN may match one existing book and its title and author another. Only the first is reported (the ISBN's, when both are named); the admin may need a second attempt to see the other. Accepted, because it needs a duplicate in the catalog already.
 - **Accepted risk: punctuation folding merges some real titles.** "Spider-Man" and "Spiderman" match. Accepted, because a false duplicate is caught by the admin and a missed one puts two copies in front of a child.
-
-- **Incomplete draft and blocked Saves (`OI-94`).** The team must decide whether an editor may save valid changes while leaving required tags unset. The proposed case is recorded in the use case's Open Issues.
 
 ### Block-content questions
 

@@ -1,0 +1,93 @@
+/*
+ * The shared report form, tightened to fit a pop-up on a short screen. "div.report"
+ * outranks the page's own styles whichever stylesheet loads last.
+ */
+div.report {
+  text-align: left;
+}
+div.report > * {
+  gap: clamp(0.25rem, 1dvh, 0.6rem);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+div.report section > button {
+  align-self: center;
+  min-height: 2.5rem;
+  padding: 0.4rem 1.2rem;
+  border: 1px solid #225e54;
+  border-radius: 4px;
+  background: transparent;
+  color: #225e54;
+  font-weight: 600;
+}
+div.report h1 {
+  margin: 0;
+  font-size: clamp(1.1rem, 4dvh, 1.5rem);
+}
+div.report p,
+div.report ul {
+  margin: 0;
+}
+div.report fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0 0.5rem;
+  margin: 0;
+  padding: 0.25rem 0 0;
+}
+div.report legend {
+  font-size: 1rem;
+}
+div.report label {
+  margin: 0;
+  gap: 0.25rem;
+}
+div.report fieldset label {
+  padding: 0.15rem 0;
+  line-height: 1.2;
+}
+div.report textarea {
+  height: clamp(2.25rem, 8dvh, 6rem);
+  min-height: 0;
+  padding: 0.25rem;
+  resize: none;
+}
+div.report form > div:last-child {
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+  border: 0;
+}
+div.report form > div:last-child button {
+  padding: 0.5rem 1.2rem;
+}
+@media (max-height: 40rem) {
+  div.report {
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+  div.report span {
+    font-size: 0.75rem;
+  }
+}
+/* A short, wide screen, such as a phone on its side: the form in two columns. */
+@media (orientation: landscape) and (max-height: 34rem) {
+  :global(dialog):has(.report) {
+    width: min(44rem, calc(100vw - 1rem));
+  }
+  div.report form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 0.75rem;
+  }
+  div.report form > * {
+    grid-column: 1 / -1;
+  }
+  div.report form > fieldset {
+    grid-column: 1;
+    align-content: start;
+  }
+  div.report form > label {
+    grid-column: 2;
+  }
+}

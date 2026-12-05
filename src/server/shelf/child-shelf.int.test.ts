@@ -11,11 +11,14 @@ import { resetDatabase } from "../../../tests/integration/db";
 
 vi.mock("@/server/catalog/books", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/server/catalog/books")>();
-  return { ...real, getBooksForShelf: vi.fn(real.getBooksForShelf) };
+  return {
+    ...real,
+    getBookDetailsForShelf: vi.fn(real.getBookDetailsForShelf),
+  };
 });
 
 const { getShelfForChild } = await import("./child-shelf");
-const { getBooksForShelf } = await import("@/server/catalog/books");
+const { getBookDetailsForShelf } = await import("@/server/catalog/books");
 const { createRemovalNoticeInTx, markNoticeSeen } =
   await import("@/server/notification/child-notices");
 const { getDb, withTransaction } = await import("@/server/lib/db");
@@ -56,7 +59,7 @@ beforeEach(async () => {
   resetClock();
 });
 describe("getShelfForChild", () => {
-  it("main: only this child's books, under four categories in order, newest move first", async () => {
+  it("main: only this child's books, under four categories in order, newest move last", async () => {
     const older = await insertBook("active", "Older");
     const newer = await insertBook("active", "Newer");
     const done = await insertBook("active", "Done");
@@ -73,7 +76,7 @@ describe("getShelfForChild", () => {
         group.entries.map((entry) => entry.title),
       ]),
     ).toEqual([
-      ["readingNow", ["Newer", "Older"]],
+      ["readingNow", ["Older", "Newer"]],
       ["wantToRead", []],
       ["maybeLater", []],
       ["finished", ["Done"]],
@@ -82,7 +85,7 @@ describe("getShelfForChild", () => {
     expect(view.showFindBookMessage).toBe(false);
   });
 
-  it("details and no metrics: title, author, series, rating and actions, and nothing else", async () => {
+  it("details and no metrics: the book fields the child sees, rating and actions, and nothing else", async () => {
     const book = await insertBook("active", "Moon Garden", {
       seriesName: "Night Tales",
       readingLevel: "650L",
@@ -104,6 +107,11 @@ describe("getShelfForChild", () => {
               title: "Moon Garden",
               author: "A. Writer",
               seriesName: "Night Tales",
+              year: 2001,
+              genres: ["fantasy"],
+              moods: ["calm"],
+              format: "picture book",
+              length: "quick read",
               confirmed: true,
               rating: "lovedIt",
               actions: ["move", "remove", "rate"],
@@ -139,16 +147,16 @@ describe("getShelfForChild", () => {
         actions: ["move", "remove"],
       },
       {
-        title: "Waiting",
-        confirmed: false,
-        rating: null,
-        actions: ["move", "remove"],
-      },
-      {
         title: "Done",
         confirmed: true,
         rating: null,
         actions: ["move", "remove", "rate"],
+      },
+      {
+        title: "Waiting",
+        confirmed: false,
+        rating: null,
+        actions: ["move", "remove"],
       },
     ]);
   });
@@ -187,9 +195,25 @@ describe("getShelfForChild", () => {
     expect(await allEntries()).toEqual([]);
   });
 
-  it("3d: a declined finish shows its kind and names no book or parent", async () => {
-    await finishNotice();
+  it("3d: a declined finish has the book's title when the Catalog returns it, and names no parent", async () => {
+    const declined = await insertBook("active", "Sent Back");
+    const blocked = await insertBook("blocked", "Hidden");
+    await getDb()
+      .collection("childNotices")
+      .insertMany(
+        [declined, blocked].map((declinedBookId, index) => ({
+          childId: CHILD,
+          kind: "finish-declined",
+          declinedBookId,
+          createdAt: on(index + 1),
+        })),
+      );
     expect((await shelf()).notices).toEqual([
+      {
+        id: expect.any(String) as string,
+        kind: "finish-declined",
+        title: "Sent Back",
+      },
       { id: expect.any(String) as string, kind: "finish-declined" },
     ]);
   });
@@ -225,7 +249,7 @@ describe("getShelfForChild", () => {
   it("2b: a failed read throws, and the notice is still unseen", async () => {
     await insertShelfEntry(CHILD, await insertBook("active"), "readingNow");
     await finishNotice();
-    vi.mocked(getBooksForShelf).mockRejectedValueOnce(
+    vi.mocked(getBookDetailsForShelf).mockRejectedValueOnce(
       new Error("invented failure"),
     );
     await expect(shelf()).rejects.toThrow("invented failure");

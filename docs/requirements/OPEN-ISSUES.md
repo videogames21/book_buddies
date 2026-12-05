@@ -10,6 +10,7 @@
 _OI-1, OI-3, OI-4, OI-5, OI-6, OI-7, OI-8, OI-10, OI-12, OI-13, OI-16, OI-17, OI-23, OI-24, OI-28, OI-29, OI-31, OI-36, OI-47, OI-58 and OI-82 are not missing — they were answered (or replaced) and moved to the Resolved table below. Numbers are never reused._
 _#158 filed OI-80 and OI-81 (merged to `main` at `d90aaa8`, with use cases v0.29), so `UC-SHLF-kid-remove-book` (use cases v0.28) files `OI-82` to `OI-84`._
 _OI-87 is claimed by open #188, so `UC-PAR-revoke-consent` files `OI-85`, `OI-86` and `OI-88`._
+_OI-93 and OI-94 are claimed by open #186, so issue #171 (Unified Page Layout) files `OI-95`._
 
 _OI-60 is not missing either: it was never filed, because #112 renumbered its `OI-59` and `OI-60` to `OI-63` and `OI-64` before merging. `UC-REC-parent-review`'s questions are OI-69 and OI-66: #117 used OI-61 and OI-62, #111 used OI-65, and #120 files OI-67 and OI-68._
 
@@ -88,6 +89,7 @@ _OI-24 to OI-27 were raised in the architecture-of-record v0.4 (2026-10-15) unde
 | OI-92 | Does the team approve the choices `design/adm.md` made for `UC-ADM-reinstate-account`: folding extension 7a into 6a (the reinstatement and its notices are saved together, with no retry), the notice texts, the lookup's exact-match rules, and checking each suspension's reason against the list of the use case that wrote it, given that `UC-ADM-suspend-account` and `UC-ADM-suspend-parent-account` give different lists? | `docs/Team_Decisions.md`, then the use case and `design/adm.md`. | Team | 2026-12-02 |
 | OI-93 | Can offline catalog re-import overwrite admin edits in `UC-ADM-edit-content`? | `KD-catalog-import-offline` proposes upserts. Decide how to preserve or reconcile edited fields before implementing import updates. | Team | 2026-12-03 |
 | OI-94 | May an admin save an incomplete draft or blocked book in `UC-ADM-edit-content`? | Proposed: validate base fields and every supplied tag on ordinary draft and blocked Saves and allow missing tags. Publish and active books require completeness. | Team | 2026-12-03 |
+| OI-95 | May a child's sign-in be one tap from a parent's Create account form? The shared sign-in page of issue #171 (architecture §8.1, §8.2.12) has a Kid / Grown-up toggle; on the Kid side it would link to the Grown-up side and its Create account mode. Before it, the child's sign-in page had no link to any parent page (`OI-46`, `design/shlf.md`). Nothing about a child is collected until a parent's consent is confirmed by email (`BR-coppa-parental-consent`), so the team proposes this is acceptable. | Whether the Kid side may have the toggle. Until answered, the Kid side has no link to any parent page, as before, and the toggle is on the Grown-up side only; Stage C of #171 builds no toggle on the Kid side. | Client | 2026-12-04 |
 
 ## Resolved
 

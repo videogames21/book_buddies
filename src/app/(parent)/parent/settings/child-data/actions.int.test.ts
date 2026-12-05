@@ -1,6 +1,6 @@
 import type { ChildDataSnapshot } from "@/shared/accounts-family/child-data";
 import { ObjectId } from "mongodb";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { insertChild } from "../../../../../../tests/fixtures/children";
 import { insertConsentedMainParent } from "../../../../../../tests/fixtures/family";
 import { insertBook } from "../../../../../../tests/fixtures/catalog";
@@ -12,6 +12,9 @@ import {
 import { insertReaction } from "../../../../../../tests/fixtures/reactions";
 import { insertRating } from "../../../../../../tests/fixtures/shelf";
 import { resetDatabase } from "../../../../../../tests/integration/db";
+import * as childAccounts from "@/server/accounts-family/child-accounts";
+import { deleteChild } from "@/server/accounts-family/child-deletion";
+import * as audit from "@/server/audit/audit-log";
 import { insertParentNote } from "@/server/accounts-family/parent-notes";
 import { insertChildIdentity } from "@/server/child-identity/child-identity";
 import { hashPassword } from "@/server/identity-access/passwords";
@@ -20,6 +23,7 @@ import {
   requireParent,
 } from "@/server/identity-access/sessions";
 import { fail, ok } from "@/server/lib/action-result";
+import { setClock, resetClock } from "@/server/lib/clock";
 import { getDb, withTransaction } from "@/server/lib/db";
 import {
   endChildDataReview,
@@ -35,10 +39,20 @@ vi.mock("@/server/identity-access/sessions", async (importOriginal) => ({
   requireParent: vi.fn(),
 }));
 
+const cookieValue = vi.hoisted(() => vi.fn<() => string | undefined>());
+vi.mock("next/headers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/headers")>()),
+  cookies: () => Promise.resolve({ get: () => ({ value: cookieValue() }) }),
+}));
+
 const password = "invented parent password";
 beforeEach(async () => {
   vi.clearAllMocks();
   await resetDatabase();
+});
+afterEach(() => {
+  resetClock();
+  vi.restoreAllMocks();
 });
 
 async function fixture() {
@@ -253,6 +267,11 @@ it("reviews a flagged finish note with bookId and supersededAt but returns no fi
   });
   await expect(
     getDb()
+      .collection("childDataExportConfirmations")
+      .countDocuments({ childId }),
+  ).resolves.toBe(1);
+  await expect(
+    getDb()
       .collection("auditLog")
       .countDocuments({ event: "child-data-exported" }),
   ).resolves.toBe(0);
@@ -283,6 +302,16 @@ it("scopes a confirmation to its live session and consumes it exactly once", asy
     error: { code: "REVIEW_REQUIRED" },
   });
   vi.mocked(findCurrentParentSessionId).mockResolvedValue(sessionId);
+  const siblingId = await insertChild(parent.familyId);
+  await expect(
+    exportChildData({ childId: siblingId, token }),
+  ).resolves.toMatchObject({
+    error: { code: "REVIEW_REQUIRED" },
+  });
+  const children = db.collection<{ _id: string; writeVersion?: number }>(
+    "children",
+  );
+  const before = await children.findOne({ _id: childId });
   const outcomes = await Promise.all([
     exportChildData({ childId, token }),
     exportChildData({ childId, token }),
@@ -294,6 +323,9 @@ it("scopes a confirmation to its live session and consumes it exactly once", asy
   await expect(
     db.collection("sessions").findOne({ _id: sessionId }),
   ).resolves.toMatchObject({ childDataExportWriteVersion: 1 });
+  await expect(children.findOne({ _id: childId })).resolves.toMatchObject({
+    writeVersion: (before?.writeVersion ?? 0) + 1,
+  });
 });
 
 it("refuses expired and explicitly revoked confirmations even while the child still exists", async () => {
@@ -317,4 +349,135 @@ it("refuses expired and explicitly revoked confirmations even while the child st
   await expect(exportChildData(input)).resolves.toMatchObject({
     error: { code: "REVIEW_REQUIRED" },
   });
+});
+
+it("keeps a confirmation when an export audit fails, then allows retry", async () => {
+  const { childId } = await fixture();
+  const review = await reviewChildData({ childId, password });
+  if (!review.ok) throw new Error("Expected review to succeed");
+  const input = { childId, token: review.data.confirmation.token };
+  vi.spyOn(audit, "appendAudit").mockRejectedValueOnce(
+    new Error("Test write failure"),
+  );
+  await expect(exportChildData(input)).resolves.toMatchObject({
+    error: { code: "EXPORT_FAILED" },
+  });
+  await expect(
+    getDb()
+      .collection("auditLog")
+      .countDocuments({ event: "child-data-exported" }),
+  ).resolves.toBe(0);
+  await expect(exportChildData(input)).resolves.toMatchObject({ ok: true });
+});
+
+it("refuses a session that expires between session lookup and the export transaction", async () => {
+  const { childId, sessionId } = await fixture();
+  const review = await reviewChildData({ childId, password });
+  if (!review.ok) throw new Error("Expected review to succeed");
+  const expiredAt = new Date();
+  vi.mocked(findCurrentParentSessionId).mockImplementationOnce(async () => {
+    await getDb()
+      .collection("sessions")
+      .updateOne({ _id: sessionId }, { $set: { expires: expiredAt } });
+    setClock(() => expiredAt);
+    return sessionId;
+  });
+  await expect(
+    exportChildData({ childId, token: review.data.confirmation.token }),
+  ).resolves.toMatchObject({
+    error: { code: "REVIEW_REQUIRED" },
+  });
+  await expect(
+    getDb()
+      .collection("childDataExportConfirmations")
+      .countDocuments({ childId }),
+  ).resolves.toBe(1);
+});
+
+it("looks up the live parent session from the cookie and rejects it at expiry", async () => {
+  const { parent, sessionId } = await fixture();
+  const real = await vi.importActual<
+    typeof import("@/server/identity-access/sessions")
+  >("@/server/identity-access/sessions");
+  const sessionToken = "invented-session-cookie";
+  const current = new Date();
+  const expires = new Date(current.getTime() + 60_000);
+  await getDb()
+    .collection("sessions")
+    .updateOne({ _id: sessionId }, { $set: { sessionToken, expires } });
+  cookieValue.mockReturnValue(sessionToken);
+  const scope = { ...parent, parentRole: "main" as const };
+  setClock(() => current);
+  await expect(real.findCurrentParentSessionId(scope)).resolves.toEqual(
+    sessionId,
+  );
+  setClock(() => expires);
+  await expect(real.findCurrentParentSessionId(scope)).resolves.toBeNull();
+});
+
+it("issues a thirty-minute confirmation and refuses it at its deadline", async () => {
+  const { childId, sessionId } = await fixture();
+  const issuedAt = new Date();
+  const deadline = new Date(issuedAt.getTime() + 30 * 60_000);
+  setClock(() => issuedAt);
+  await getDb()
+    .collection("sessions")
+    .updateOne(
+      { _id: sessionId },
+      { $set: { expires: new Date(deadline.getTime() + 60_000) } },
+    );
+  const review = await reviewChildData({ childId, password });
+  if (!review.ok) throw new Error("Expected review to succeed");
+  expect(review.data.confirmation.expiresAt).toBe(deadline.toISOString());
+  await expect(
+    getDb().collection("childDataExportConfirmations").findOne({ childId }),
+  ).resolves.toMatchObject({ expiresAt: deadline });
+  setClock(() => deadline);
+  await expect(
+    exportChildData({ childId, token: review.data.confirmation.token }),
+  ).resolves.toMatchObject({
+    error: { code: "REVIEW_REQUIRED" },
+  });
+});
+
+it("refuses an export when deletion wins after the first snapshot read", async () => {
+  const { childId, parent } = await fixture();
+  const review = await reviewChildData({ childId, password });
+  if (!review.ok) throw new Error("Expected review to succeed");
+  const sawChild = Promise.withResolvers<undefined>();
+  const resumeExport = Promise.withResolvers<undefined>();
+  const read = childAccounts.readChildAccountForParent;
+  vi.spyOn(childAccounts, "readChildAccountForParent").mockImplementationOnce(
+    async (...args) => {
+      const child = await read(...args);
+      sawChild.resolve(undefined);
+      await resumeExport.promise;
+      return child;
+    },
+  );
+  const exportResult = exportChildData({
+    childId,
+    token: review.data.confirmation.token,
+  });
+  try {
+    await Promise.race([
+      sawChild.promise,
+      exportResult.then(() => {
+        throw new Error("Export finished before deletion");
+      }),
+    ]);
+    await expect(
+      deleteChild({ ...parent, parentRole: "main" }, childId),
+    ).resolves.toEqual(ok(null));
+  } finally {
+    resumeExport.resolve(undefined);
+  }
+  await expect(exportResult).resolves.toMatchObject({
+    error: { code: "CHILD_NOT_FOUND" },
+  });
+  await expect(
+    getDb()
+      .collection("auditLog")
+      .countDocuments({ event: "child-data-exported" }),
+  ).resolves.toBe(0);
 });

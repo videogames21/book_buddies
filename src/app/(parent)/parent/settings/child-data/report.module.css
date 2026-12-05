@@ -4,15 +4,26 @@
   line-height: 1.45;
 }
 
-.toolbar {
-  display: grid;
-  gap: 0.5rem;
+.record {
+  margin-block: 0.6rem;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.record summary {
+  cursor: pointer;
+  padding-block: 0.35rem;
+  font-weight: 600;
+}
+
+.record dl {
+  margin-block: 0.25rem 0.9rem;
+}
+
+.record dt {
+  font-weight: 600;
+}
+
+.record dd {
+  margin: 0 0 0.5rem;
 }
 
 .category {

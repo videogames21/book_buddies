@@ -14,6 +14,7 @@ type ChildDataRecord = Record<string, unknown>;
 type RecordValue = ChildDataRecord[string];
 
 const FIELD_LABELS: Record<string, string> = {
+  acknowledgedAt: "Privacy notice acknowledged at",
   at: "Signed in at",
   avatar: "Profile character",
   bookId: "Book",
@@ -259,6 +260,8 @@ function recordHeading(
 }
 
 const FIELD_PURPOSES: Record<string, string> = {
+  acknowledgedAt:
+    "When a parent acknowledged the privacy notice, recorded to show when the consent process began.",
   age: "The age you entered to help recommend suitable books.",
   at: "When the child signed in, recorded to manage account activity.",
   avatar: "A character the child can use instead of a photo.",
@@ -330,6 +333,47 @@ function fieldPurpose(categoryKey: string, key: string) {
 export function buildChildDataReport(snapshot: ChildDataSnapshot) {
   return snapshot.categories.map((category) => {
     let batchNumber = 0;
+    const fields = new Map<string, { label: string; explanation: string }>();
+    const records = category.records.map((record) => {
+      const heading =
+        category.key === "recommendations" && "bookIds" in record
+          ? `Recommendation batch ${String(++batchNumber)}`
+          : recordHeading(category.key, record, snapshot.bookTitles);
+      const summary =
+        typeof record.bookId === "string"
+          ? bookTitle(record.bookId, snapshot.bookTitles)
+          : category.key === "recommendations"
+            ? heading
+            : null;
+      const values =
+        category.key === "identity" && "nickname" in record
+          ? { ...record, childId: snapshot.childId }
+          : record;
+      const rows = Object.entries(values).map(([key, value]) => {
+        const label = formatFieldLabel(category.key, key);
+        if (!fields.has(key)) {
+          fields.set(key, {
+            label,
+            explanation: fieldPurpose(category.key, key),
+          });
+        }
+        return {
+          key,
+          label,
+          value: formatRecordValue(
+            category.key,
+            key,
+            value,
+            snapshot.bookTitles,
+          ),
+          avatar:
+            key === "avatar" && typeof value === "string" && isAvatarKey(value)
+              ? avatarSrc(value)
+              : null,
+        };
+      });
+      return { heading, summary, rows };
+    });
     return {
       key: category.key,
       label: category.label,
@@ -337,36 +381,8 @@ export function buildChildDataReport(snapshot: ChildDataSnapshot) {
       empty: category.notCollected
         ? "BookBuddies does not collect this information yet, so there are no records to show."
         : "No records.",
-      records: category.records.map((record) => {
-        const heading =
-          category.key === "recommendations" && "bookIds" in record
-            ? `Recommendation batch ${String(++batchNumber)}`
-            : recordHeading(category.key, record, snapshot.bookTitles);
-        const values =
-          category.key === "identity" && "nickname" in record
-            ? { ...record, childId: snapshot.childId }
-            : record;
-        return {
-          heading,
-          rows: Object.entries(values).map(([key, value]) => ({
-            key,
-            label: formatFieldLabel(category.key, key),
-            explanation: fieldPurpose(category.key, key),
-            value: formatRecordValue(
-              category.key,
-              key,
-              value,
-              snapshot.bookTitles,
-            ),
-            avatar:
-              key === "avatar" &&
-              typeof value === "string" &&
-              isAvatarKey(value)
-                ? avatarSrc(value)
-                : null,
-          })),
-        };
-      }),
+      fields: [...fields.values()],
+      records,
     };
   });
 }

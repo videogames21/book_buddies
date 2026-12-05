@@ -19,9 +19,18 @@ export function renderChildDataReportHtml(
   embeddedAvatars: ReadonlyMap<string, string>,
 ) {
   const sections = report
-    .map(({ label, purpose, empty, records }) => {
+    .map(({ label, purpose, empty, fields, records }) => {
+      const definitions = fields
+        .map(
+          ({ label, explanation }) =>
+            `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(explanation)}</dd></div>`,
+        )
+        .join("");
+      const glossary = definitions
+        ? `<details><summary>What these fields mean</summary><dl>${definitions}</dl></details>`
+        : "";
       const tables = records
-        .map(({ heading, rows }) => {
+        .map(({ heading, summary, rows }) => {
           const body = rows
             .map((row) => {
               const image = row.avatar
@@ -33,13 +42,16 @@ export function renderChildDataReportHtml(
               const value = image
                 ? `<img src="${escapeHtml(image)}" alt="Child's selected character" width="72" height="72">`
                 : escapeHtml(row.value);
-              return `<tr><th scope="row">${escapeHtml(row.label)}</th><td>${value}</td><td>${escapeHtml(row.explanation)}</td></tr>`;
+              return `<tr><th scope="row">${escapeHtml(row.label)}</th><td>${value}</td></tr>`;
             })
             .join("");
-          return `<table><caption>${escapeHtml(heading)}</caption><thead><tr><th scope="col">Field</th><th scope="col">Value</th><th scope="col">Why we keep it</th></tr></thead><tbody>${body}</tbody></table>`;
+          const table = `<table><caption>${escapeHtml(heading)}</caption><thead><tr><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>${body}</tbody></table>`;
+          return summary
+            ? `<details><summary>${escapeHtml(summary)}</summary>${table}</details>`
+            : table;
         })
         .join("");
-      return `<section><h2>${escapeHtml(label)}</h2><p>${escapeHtml(purpose)}</p>${tables || `<p>${escapeHtml(empty)}</p>`}</section>`;
+      return `<section aria-label="${escapeHtml(label)}"><h2>${escapeHtml(label)}</h2><p>${escapeHtml(purpose)}</p>${glossary}${tables || `<p>${escapeHtml(empty)}</p>`}</section>`;
     })
     .join("");
 
@@ -50,7 +62,10 @@ export function renderChildDataReportHtml(
 body{max-width:56rem;margin:auto;padding:1rem;font:1rem/1.5 system-ui,sans-serif;color:#1a2e29}
 section{margin-block:1.5rem}table{width:100%;border-collapse:collapse;margin-block:1rem;table-layout:fixed}
 caption{text-align:left;font-weight:700;margin-bottom:.25rem}th,td{padding:.4rem;border:1px solid #aab6ae;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}
-thead{background:#eef3ed}img{max-width:100%;height:auto} @media print{tr{break-inside:avoid}}
+thead{background:#eef3ed}img{max-width:100%;height:auto}
+details{margin-block:.6rem}summary{cursor:pointer;padding-block:.35rem;font-weight:600}
+dt{font-weight:600}dd{margin:0 0 .5rem}
+@media print{tr{break-inside:avoid}details::details-content{content-visibility:visible}}
 </style></head><body><main><h1>Stored information</h1>${sections}</main></body></html>`;
 }
 

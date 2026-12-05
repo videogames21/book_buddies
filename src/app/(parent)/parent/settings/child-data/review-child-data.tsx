@@ -11,6 +11,7 @@ import {
   type SubmitEvent,
 } from "react";
 import { Popup } from "@/app/_shelf/popup";
+import popupStyles from "@/app/_shelf/popup.module.css";
 import type { ChildDataSnapshot } from "@/shared/accounts-family/child-data";
 import {
   endChildDataReview,
@@ -27,43 +28,72 @@ type ActiveConfirmation = {
   expiresAt: string;
 };
 
+function ReportRecord({
+  record,
+}: {
+  record: ChildDataReport[number]["records"][number];
+}) {
+  const table = (
+    <table className={styles.table}>
+      <caption>{record.heading}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Field</th>
+          <th scope="col">Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {record.rows.map((row) => (
+          <tr key={row.key}>
+            <th scope="row">{row.label}</th>
+            <td>
+              {row.avatar ? (
+                <Image
+                  src={row.avatar}
+                  alt="Child's selected character"
+                  width={72}
+                  height={72}
+                />
+              ) : (
+                row.value
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return record.summary ? (
+    <details className={styles.record}>
+      <summary>{record.summary}</summary>
+      {table}
+    </details>
+  ) : (
+    table
+  );
+}
+
 function ReportTables({ report }: { report: ChildDataReport }) {
-  return report.map(({ key, label, purpose, empty, records }) => (
-    <section className={styles.category} key={key}>
+  return report.map(({ key, label, purpose, empty, fields, records }) => (
+    <section className={styles.category} key={key} aria-label={label}>
       <h3>{label}</h3>
       <p>{purpose}</p>
-      {records.length === 0 && <p>{empty}</p>}
-      {records.map(({ heading, rows }, index) => (
-        <table key={index} className={styles.table}>
-          <caption>{heading}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Field</th>
-              <th scope="col">Value</th>
-              <th scope="col">Why we keep it</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.key}>
-                <th scope="row">{row.label}</th>
-                <td>
-                  {row.avatar ? (
-                    <Image
-                      src={row.avatar}
-                      alt="Child's selected character"
-                      width={72}
-                      height={72}
-                    />
-                  ) : (
-                    row.value
-                  )}
-                </td>
-                <td>{row.explanation}</td>
-              </tr>
+      {fields.length > 0 && (
+        <details className={styles.record}>
+          <summary>What these fields mean</summary>
+          <dl>
+            {fields.map(({ label, explanation }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{explanation}</dd>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </dl>
+        </details>
+      )}
+      {records.length === 0 && <p>{empty}</p>}
+      {records.map((record, index) => (
+        <ReportRecord key={index} record={record} />
       ))}
     </section>
   ));
@@ -320,14 +350,20 @@ export function ReviewChildData({
       {report && (
         <Popup label="Stored information" onClose={closeDialog} wide>
           <div className={styles.report} ref={reportBody}>
-            <header className={styles.toolbar}>
-              <h2>Stored information</h2>
-              <div className={styles.actions}>
-                <button type="button" onClick={closeDialog}>
+            <h2>Stored information</h2>
+            <ReportTables report={report} />
+            <footer>
+              <div className={popupStyles.buttons}>
+                <button
+                  className={popupStyles.secondary}
+                  type="button"
+                  onClick={closeDialog}
+                >
                   Close report
                 </button>
                 <button
                   type="button"
+                  className={popupStyles.primary}
                   disabled={busy || !canDownload}
                   onClick={() => void download()}
                 >
@@ -336,8 +372,7 @@ export function ReviewChildData({
               </div>
               {busy && <p role="status">Preparing your download…</p>}
               {feedback && <p role="status">{feedback}</p>}
-            </header>
-            <ReportTables report={report} />
+            </footer>
           </div>
         </Popup>
       )}

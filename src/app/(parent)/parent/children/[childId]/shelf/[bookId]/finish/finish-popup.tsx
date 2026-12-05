@@ -8,6 +8,7 @@ import popup from "@/app/_shelf/popup.module.css";
 import { avatarSrc } from "@/server/accounts-family/avatars";
 import { loadFinish, type FinishDetails } from "./actions";
 import { FinishForm, type CloseLabel } from "./finish-form";
+import { FinishNoteForm } from "./note-form";
 import styles from "./finish.module.css";
 
 const LOAD_FAILED = "We couldn't open that book. Try again.";
@@ -99,7 +100,13 @@ export function FinishPopup({
           {state.kind === "confirmed" && (
             <>
               <p>This book's finish is confirmed.</p>
-              {state.note && <p>{state.note}</p>}
+              <FinishNoteForm
+                childId={childId}
+                bookId={bookId}
+                note={state.note}
+                onRefresh={load}
+                onBusyChange={setBusy}
+              />
             </>
           )}
         </>

@@ -26,7 +26,10 @@ import type {
   DeclineReason,
   Reaction,
 } from "@/shared/recommendation/reactions";
-import { listReleasedBatchesForChild } from "./batches";
+import {
+  listConfirmedBatchesForChild,
+  listReleasedBatchesForChild,
+} from "./batches";
 import { RECOMMENDATION_REACTIONS } from "./recommendation-reaction-schema";
 
 // UC-REC-kid-review (design/rec.md, Components): the only code that touches
@@ -46,6 +49,41 @@ export type ReactionDocument = {
 
 function reactions() {
   return getDb().collection<ReactionDocument>(RECOMMENDATION_REACTIONS);
+}
+
+/** One book of the child dashboard's Recommended for You: book data only (§8.2.11). */
+export type ApprovedPick = { bookId: string; title: string; author: string };
+
+/**
+ * UC-SHLF-kid-dashboard step 4 (design/shlf.md): the books of batches a parent
+ * confirmed, newest batch first and in ranked order, once each. A book the child
+ * already reacted to in that batch is left out, by the rule of
+ * `getRecommendationListForChild`; exclusions, blocked and draft books and books outside
+ * the child's age band are left out by `listConfirmedBatchesForChild` (4b). Parent
+ * suggestions are not included (OI-81). Called once the child session is checked. Reads
+ * only; a failed read throws (2a).
+ */
+export async function listApprovedPicksForChild(
+  childId: string,
+  tx?: Tx,
+): Promise<ApprovedPick[]> {
+  const batches = await listConfirmedBatchesForChild(childId, tx);
+  const answered = await listAnswered(
+    childId,
+    batches.map((batch) => batch.batchId),
+    tx,
+  );
+  const seen = new Set<string>();
+  const picks: ApprovedPick[] = [];
+  for (const batch of batches) {
+    for (const { id, title, author } of batch.books) {
+      if (seen.has(id)) continue;
+      if (answered.has(answeredKey(batch.batchId, id))) continue;
+      seen.add(id);
+      picks.push({ bookId: id, title, author });
+    }
+  }
+  return picks;
 }
 
 /** One book in the child's recommendation list: book data, and for a suggestion its note and label (§8.2.11). */
@@ -263,11 +301,11 @@ export type ReactionSignal = Pick<
  * The quiz's reaction reader (UC-REC-recommend-quiz-rules; design/rec-field-values.md):
  * the latest reaction per book, by `reactedAt` descending then reaction ID ascending,
  * for the 20 most recent distinct books, newest first, then book ID ascending. Only the
- * given child's, on the quiz's transaction. A failed read throws.
+ * given child's, on the caller's transaction when given. A failed read throws.
  */
 export async function listReactionsForSignals(
   childId: string,
-  tx: Tx,
+  tx?: Tx,
 ): Promise<ReactionSignal[]> {
   return reactions()
     .aggregate<ReactionSignal>(

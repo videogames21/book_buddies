@@ -8,6 +8,10 @@ import {
 import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { logUnexpectedError } from "@/server/lib/log";
 import { markNoticeSeen } from "@/server/notification/child-notices";
+import {
+  getShelfForChild,
+  type ChildShelfView,
+} from "@/server/shelf/child-shelf";
 import { CHILD_SHELF_PATH } from "../paths";
 import { noticeIdSchema } from "./schema";
 
@@ -15,6 +19,29 @@ export type DismissNoticeCode =
   ChildSessionErrorCode | "INVALID_NOTICE" | "DISMISS_FAILED";
 
 const TRY_AGAIN = "That didn’t work. Try again or ask a grown-up.";
+
+export type LoadChildShelfResult = ActionResult<
+  ChildShelfView,
+  ChildSessionErrorCode | "LOAD_FAILED"
+>;
+
+/**
+ * The shelf again, for an open page to pick up a parent's changes. The page asks on a
+ * timer, so asking is not something the child did and does not hold off the idle time.
+ */
+export async function loadChildShelf(): Promise<LoadChildShelfResult> {
+  try {
+    const session = await requireChild({ countsAsActivity: false });
+    if (!session.ok) return session;
+    return ok(await getShelfForChild(session.data.childId));
+  } catch (err) {
+    return fail(
+      "LOAD_FAILED",
+      TRY_AGAIN,
+      logUnexpectedError("loadChildShelf", err),
+    );
+  }
+}
 
 /**
  * Drops the browser's kept copy of the shelf, so Back cannot show the notice again. It

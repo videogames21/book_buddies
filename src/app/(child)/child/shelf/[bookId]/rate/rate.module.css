@@ -1,14 +1,30 @@
-/* The four rating choices: the shelf's large book buttons, with an icon first. */
 .choices {
-  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .choice {
-  justify-content: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: clamp(2.75rem, 9dvh, 4rem);
+  border: 2px solid #2f4f45;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
-.choice:disabled {
-  opacity: 0.65;
-  cursor: default;
+.choice[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px #2f4f45;
+  background: #dfe9d8;
 }
 .icon {
-  font-size: 1.8rem;
+  font-size: 1.4rem;
 }

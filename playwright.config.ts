@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// End-to-end tests (architecture §8.2.10) against the dev server and an in-memory
+// End-to-end tests (architecture §8.2.10) against the production server and an in-memory
 // replica set started by tests/e2e/start-server.mjs.
 const port = 3100;
 

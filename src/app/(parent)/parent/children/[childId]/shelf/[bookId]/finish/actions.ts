@@ -1,12 +1,13 @@
 "use server";
 
+import { ObjectId } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { getChildForFamily } from "@/server/accounts-family/child-accounts";
 import {
   requireParent,
   type SessionErrorCode,
 } from "@/server/identity-access/sessions";
-import { fail, type ActionResult } from "@/server/lib/action-result";
+import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { logUnexpectedError } from "@/server/lib/log";
 import {
   screenNote,
@@ -14,14 +15,53 @@ import {
 } from "@/server/safety-flagging/screen-note";
 import {
   confirmFinish as saveConfirmation,
+  getFinishState,
   type FinishErrorCode,
+  type FinishState,
 } from "@/server/shelf/finish";
-import { confirmFinishSchema } from "./schema";
+import { confirmFinishSchema, finishRecordId } from "./schema";
 
 export type FinishActionResult = ActionResult<
   { state: "confirmed" },
   FinishErrorCode | SessionErrorCode | "INVALID_INPUT"
 >;
+
+export type FinishDetails = { state: FinishState; attemptId: string };
+
+export type LoadFinishResult = ActionResult<
+  FinishDetails,
+  SessionErrorCode | "FINISH_NOT_FOUND" | "LOAD_FAILED"
+>;
+
+const NOT_FOUND = "We couldn't find that book.";
+
+/** UC-SHLF-par-finish-book step 3: what the finish pop-up shows, read when it opens. */
+export async function loadFinish(
+  childId: string,
+  bookId: string,
+): Promise<LoadFinishResult> {
+  try {
+    const session = await requireParent();
+    if (!session.ok) return session;
+    const child = finishRecordId.safeParse(childId);
+    const book = finishRecordId.safeParse(bookId);
+    if (!child.success || !book.success)
+      return fail("FINISH_NOT_FOUND", NOT_FOUND);
+    const state = await getFinishState(
+      session.data.familyId,
+      child.data,
+      book.data,
+    );
+    if (!state) return fail("FINISH_NOT_FOUND", NOT_FOUND);
+    return ok({ state, attemptId: new ObjectId().toHexString() });
+  } catch (error) {
+    return fail(
+      "LOAD_FAILED",
+      "We couldn't open that book. Try again.",
+      logUnexpectedError("loadFinish action", error),
+    );
+  }
+}
 
 export async function confirmFinish(
   _previous: FinishActionResult | null,

@@ -127,10 +127,25 @@ test("a parent confirms their password to review and download the selected child
   await expect(
     page.getByRole("img", { name: "Child's selected character" }),
   ).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Stored information" });
+  const recommendations = dialog.getByRole("region", {
+    name: "Recommendations and reactions",
+  });
+  const reaction = recommendations
+    .locator("summary")
+    .filter({ hasText: /^The Otter Who Waited$/ });
+  await expect(reaction).toBeVisible();
   await expect(
-    page.getByText("The Otter Who Waited", { exact: true }).first(),
+    recommendations.getByText("Not for me", { exact: true }),
+  ).toBeHidden();
+  await reaction.click();
+  await expect(
+    recommendations.getByText("Not for me", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Not for me", { exact: true })).toBeVisible();
+  await recommendations
+    .locator("summary")
+    .filter({ hasText: /^Recommendation batch 1$/ })
+    .click();
   await expect(
     page.getByText("Too hard / too long", { exact: true }),
   ).toBeVisible();
@@ -144,23 +159,134 @@ test("a parent confirms their password to review and download the selected child
   await expect(page.getByText("notForMe", { exact: true })).toHaveCount(0);
   await expect(page.getByText("tooHard", { exact: true })).toHaveCount(0);
   await expect(page.getByText("1-1", { exact: true })).toHaveCount(0);
-  await page.getByLabel("Confirm your password").fill(password);
+  await expect(dialog.getByRole("table").first()).toBeVisible();
+  await expect(dialog.getByText(childId, { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(dialog).toBeVisible();
+  await expect
+    .poll(() => dialog.evaluate((node) => node.scrollWidth <= node.clientWidth))
+    .toBe(true);
+  const pending = db.collection("childDataExportConfirmations");
+  await expect.poll(() => pending.countDocuments({ childId })).toBe(1);
+  await dialog.getByRole("button", { name: "Close report" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => pending.countDocuments({ childId })).toBe(0);
+  await page.getByLabel("Your password").fill(password);
+  await page.getByRole("button", { name: "Review data" }).click();
+  await expect(dialog).toBeVisible();
+
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download child data" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe("bookbuddies-child-data.json");
-  const json = await readFile(await file.path(), "utf8");
-  expect(JSON.parse(json)).toMatchObject({
-    childId,
-    schemaVersion: 1,
-    bookTitles: { [bookId]: "The Otter Who Waited" },
+  expect(file.suggestedFilename()).toBe("bookbuddies-child-data-report.html");
+  const html = await readFile(await file.path(), "utf8");
+  expect(html).toContain("data:image/png;base64,");
+  expect(html).toContain(childId);
+  expect(html).toContain("The Otter Who Waited");
+  expect(html).toContain("12 January 2030 at 18:00 UTC");
+  expect(html).toContain("&lt;b&gt;Likes stories about the ocean&lt;/b&gt;");
+  expect(html).not.toContain(bookId);
+  expect(html).not.toContain("Private sibling note");
+  const offlineReport = await context.newPage();
+  const requests: string[] = [];
+  offlineReport.on("request", (request) => requests.push(request.url()));
+  await context.setOffline(true);
+  await offlineReport.setContent(html);
+  const offlineAvatar = offlineReport.getByRole("img", {
+    name: "Child's selected character",
   });
-  expect(json).toContain("Likes stories about the ocean");
-  expect(json).toContain(handoffDeadline.toISOString());
-  expect(json).not.toContain("Private sibling note");
+  await expect(offlineAvatar).toBeVisible();
+  await expect
+    .poll(() =>
+      offlineAvatar.evaluate((node) => (node as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
   await expect(
-    page.getByRole("heading", { name: "Stored information" }),
+    offlineReport.locator('meta[http-equiv="Content-Security-Policy"]'),
+  ).toHaveAttribute(
+    "content",
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'",
+  );
+  const consent = offlineReport.getByRole("region", { name: "Family consent" });
+  await consent
+    .locator("summary")
+    .filter({ hasText: /^What these fields mean$/ })
+    .click();
+  await expect(
+    consent.getByText(
+      "When a parent acknowledged the privacy notice, recorded to show when the consent process began.",
+    ),
   ).toBeVisible();
+  const offlineRecommendations = offlineReport.getByRole("region", {
+    name: "Recommendations and reactions",
+  });
+  await offlineRecommendations
+    .locator("summary")
+    .filter({ hasText: /^What these fields mean$/ })
+    .click();
+  await expect(
+    offlineRecommendations.getByText(
+      "The child's response, used to improve later recommendations.",
+    ),
+  ).toHaveCount(1);
+  const offlineReaction = offlineRecommendations
+    .locator("summary")
+    .filter({ hasText: /^The Otter Who Waited$/ });
+  await expect(
+    offlineRecommendations.getByText("Not for me", { exact: true }),
+  ).toBeHidden();
+  await offlineReaction.click();
+  await expect(
+    offlineRecommendations.getByText("Not for me", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    offlineReport.getByText("<b>Likes stories about the ocean</b>", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(requests).toEqual([]);
+  await context.setOffline(false);
+  await offlineReport.close();
+  await expect(
+    dialog.getByRole("button", { name: "Download child data" }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review data" })).toBeFocused();
+  await expect(page.getByText(/Likes stories/)).toHaveCount(0);
+
+  await page.getByLabel("Your password").fill(password);
+  await page.getByRole("button", { name: "Review data" }).click();
+  await expect(dialog).toBeVisible();
+  const responseReady = Promise.withResolvers<void>();
+  const releaseResponse = Promise.withResolvers<void>();
+  await page.route(
+    "**/parent/settings/child-data",
+    async (route) => {
+      const response = await route.fetch();
+      responseReady.resolve();
+      await releaseResponse.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  let lateDownload: Promise<boolean> | undefined;
+  try {
+    await dialog.getByRole("button", { name: "Download child data" }).click();
+    await responseReady.promise;
+    await dialog.getByRole("button", { name: "Close report" }).click();
+    await expect(dialog).toHaveCount(0);
+    lateDownload = page.waitForEvent("download", { timeout: 3_000 }).then(
+      () => true,
+      () => false,
+    );
+  } finally {
+    releaseResponse.resolve();
+  }
+  await expect(page.getByRole("button", { name: "Review data" })).toBeEnabled();
+  expect(await lateDownload).toBe(false);
+  await expect(dialog).toHaveCount(0);
   await page.getByLabel("Child", { exact: true }).selectOption(siblingId);
   await expect(
     page.getByRole("heading", { name: "Stored information" }),

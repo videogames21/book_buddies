@@ -211,14 +211,44 @@ export async function requireChild({
 }
 
 /** The session document this request's own cookie names, if it is that user's. */
-async function findCurrentSessionId(userId: string): Promise<ObjectId | null> {
+async function findCurrentSessionId(
+  userId: string,
+  mustBeUnexpired = false,
+): Promise<ObjectId | null> {
   const sessionToken = (await cookies()).get(sessionCookie().name)?.value;
   if (!sessionToken) return null;
   const found = await getDb()
     .collection(SESSIONS)
     .findOne(
-      { sessionToken, userId: new ObjectId(userId) },
+      {
+        sessionToken,
+        userId: new ObjectId(userId),
+        ...(mustBeUnexpired && { expires: { $gt: now() } }),
+      },
       { projection: { _id: 1 } },
     );
   return found?._id ?? null;
+}
+
+export async function findCurrentParentSessionId(parent: ParentSession) {
+  return findCurrentSessionId(parent.userId, true);
+}
+
+export async function lockParentSessionForChildData(
+  tx: Tx,
+  parent: ParentSession,
+  sessionId: ObjectId,
+) {
+  const result = await getDb()
+    .collection<{ childDataExportWriteVersion?: number }>(SESSIONS)
+    .updateOne(
+      {
+        _id: sessionId,
+        userId: new ObjectId(parent.userId),
+        expires: { $gt: now() },
+      },
+      { $inc: { childDataExportWriteVersion: 1 } },
+      { session: tx },
+    );
+  return result.matchedCount === 1;
 }

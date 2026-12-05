@@ -2103,10 +2103,11 @@ Open items and accepted risks for `UC-PAR-suggest-book`:
 - **Integration review.** Shelf/Notification/usage-data (#106), book reporting (#110), parent onboarding (#114) and the child-deletion design (#119) are on `main`. The review reads in a transaction and checks family membership and child existence before returning data or auditing access. The merged rules quiz design (#115) defines the batch fields in the inventory above. It adds a data reader when storage is built.
 - **Notice and Sub Parent scope.** Category/purpose copy must match the supplied privacy notice. The development placeholder is not approval. Both parent roles follow `OI-25`; Sub Parent credential verification stays in scope even though the onboarding sign-in design covers Main Parents only.
 
-### Implementation handoff for the current build
+### Child-data review implementation (#179)
 
-- Replace the shipped JSON serializer/download and its filename with the HTML report builder. Remove the download password field and export-action password input. Keep the review password and the existing projections, family checks, view/export audits and OI-27 gate.
-- In the implementation PR, update the README demo walkthrough to show one password prompt and an HTML download. Add `childDataExportConfirmations` to the README data inventory with its digest-only scope fields, 30-minute TTL and deletion lifecycle.
+- The parent page opens the report in a dialog. The screen and HTML download use the same report model. Each category explains its fields once, and book records open from their titles. Both views show the authorized internal child ID, catalog book titles and empty states.
+- The review password issues the one-use confirmation in Identity & Access. The export action takes the confirmation, and the session write, confirmation consumption, child lock and audits run in one transaction. Closing or leaving the report discards its local state.
+- The existing data readers and OI-27 flagged-note restriction still apply. The shelf-request reader waits on #68, as documented in the source inventory.
 
 ### UC-PAR-revoke-consent risks and changes to other owners' code
 

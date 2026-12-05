@@ -12,7 +12,7 @@ import { getDb, type Tx } from "@/server/lib/db";
 
 export const CHILD_NOTICES = "childNotices";
 
-/** `finish-declined` is written by UC-SHLF-par-finish-book, which is not built yet. */
+/** `finish-declined` is written by UC-SHLF-par-finish-book 4b ("Not finished yet"). */
 export const CHILD_NOTICE_KINDS = ["book-removed", "finish-declined"] as const;
 
 export async function ensureChildNoticeIndexes(db: Db): Promise<void> {
@@ -26,13 +26,13 @@ export async function ensureChildNoticeIndexes(db: Db): Promise<void> {
       kind: { enum: [...CHILD_NOTICE_KINDS] },
       // The catalog's book IDs are UUID strings.
       bookId: { bsonType: "string", minLength: 1 },
-      // The declined book of a `finish-declined` notice (design/shlf.md).
-      declinedBookId: { bsonType: "string", minLength: 1 },
+      // Internal receipt of a decline (design/shlf.md, "A decline's receipt names its
+      // book"). The child's shelf reads it for the book's title; no export does.
+      declinedBookId: { bsonType: "string", minLength: 1, maxLength: 100 },
       createdAt: { bsonType: "date" },
       seenAt: { bsonType: "date" },
     },
-    // Each kind names its book in its own field. `declinedBookId` is not yet required:
-    // UC-SHLF-par-finish-book, which writes it, is not built.
+    // A removal names its book in `bookId`, a declined finish in `declinedBookId`.
     oneOf: [
       {
         properties: { kind: { enum: ["book-removed"] } },
@@ -41,6 +41,7 @@ export async function ensureChildNoticeIndexes(db: Db): Promise<void> {
       },
       {
         properties: { kind: { enum: ["finish-declined"] } },
+        required: ["declinedBookId"],
         not: { required: ["bookId"] },
       },
     ],
@@ -58,7 +59,7 @@ type ChildNoticeDocument = {
   kind: ChildNoticeKind;
   /** For `book-removed` only. */
   bookId?: string;
-  /** For `finish-declined` only. */
+  /** For `finish-declined` only: the declined book, which is the decline's receipt. */
   declinedBookId?: string;
   createdAt: Date;
   seenAt?: Date;
@@ -90,6 +91,53 @@ export async function createRemovalNoticeInTx(
       { childId, kind: "book-removed", bookId, createdAt: now() },
       { session: tx },
     );
+}
+
+/**
+ * UC-SHLF-par-finish-book 4b: the child's notice that a parent said "not finished yet",
+ * written inside the decline's transaction. Its `_id` is the decline's attempt ID and
+ * `declinedBookId` is the book, so a retry or a read-back can find this decline's own
+ * notice (design/shlf.md, "A decline's receipt names its book"). It has no `bookId`
+ * and no parent: the child sees the fixed wording with the book's title (§8.2.11).
+ */
+export async function createFinishDeclinedNoticeInTx(
+  tx: Tx,
+  childId: string,
+  bookId: string,
+  noticeId: ObjectId,
+): Promise<void> {
+  await getDb().collection<ChildNoticeDocument>(CHILD_NOTICES).insertOne(
+    {
+      _id: noticeId,
+      childId,
+      kind: "finish-declined",
+      declinedBookId: bookId,
+      createdAt: now(),
+    },
+    { session: tx },
+  );
+}
+
+/**
+ * The declined book of this child's `finish-declined` notice with that ID, or `null`.
+ * The query always carries the caller's authorized child and the kind (§8.1), so a
+ * record outside them reads as absent. Pass the transaction for the retry check, or a
+ * majority read concern for the read-back after an unknown commit.
+ */
+export async function findDeclineReceipt(
+  childId: string,
+  noticeId: ObjectId,
+  options: { session: Tx } | { readConcern: { level: "majority" } },
+): Promise<{ declinedBookId: string } | null> {
+  const notice = await getDb()
+    .collection<ChildNoticeDocument>(CHILD_NOTICES)
+    .findOne(
+      { _id: noticeId, childId, kind: "finish-declined" },
+      { ...options, projection: { _id: 0, declinedBookId: 1 } },
+    );
+  return notice?.declinedBookId
+    ? { declinedBookId: notice.declinedBookId }
+    : null;
 }
 
 /** The child's notices they have not tapped OK on, oldest first. Reading marks nothing. */

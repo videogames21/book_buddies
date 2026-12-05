@@ -15,11 +15,16 @@ import {
 } from "@/server/safety-flagging/screen-note";
 import {
   confirmFinish as saveConfirmation,
+  declineFinish as saveDecline,
   getFinishState,
   type FinishErrorCode,
   type FinishState,
 } from "@/server/shelf/finish";
-import { confirmFinishSchema, finishRecordId } from "./schema";
+import {
+  confirmFinishSchema,
+  declineFinishSchema,
+  finishRecordId,
+} from "./schema";
 
 export type FinishActionResult = ActionResult<
   { state: "confirmed" },
@@ -111,6 +116,52 @@ export async function confirmFinish(
       "SAVE_FAILED",
       "We couldn't save that. Nothing was saved.",
       logUnexpectedError("confirmFinish action", error),
+    );
+  }
+}
+
+export type DeclineActionResult = ActionResult<
+  { state: "declined" },
+  FinishErrorCode | SessionErrorCode | "INVALID_INPUT"
+>;
+
+/** UC-SHLF-par-finish-book 4b: session, then zod, then the family, then Shelf. */
+export async function declineFinish(
+  _previous: DeclineActionResult | null,
+  form: FormData,
+): Promise<DeclineActionResult> {
+  try {
+    const session = await requireParent();
+    if (!session.ok) return session;
+    const parsed = declineFinishSchema.safeParse({
+      childId: form.get("childId"),
+      bookId: form.get("bookId"),
+      expectedEntryId: form.get("expectedEntryId"),
+      expectedWriteVersion: form.get("expectedWriteVersion"),
+      attemptId: form.get("attemptId"),
+    });
+    if (!parsed.success)
+      return fail("INVALID_INPUT", "Reload the page before deciding again.");
+    const input = parsed.data;
+    if (!(await getChildForFamily(session.data.familyId, input.childId))) {
+      return fail("CHILD_NOT_FOUND", "We couldn't find that child.");
+    }
+    const result = await saveDecline(session.data, input);
+    if (result.ok) {
+      try {
+        revalidatePath("/parent");
+        revalidatePath(`/parent/children/${input.childId}/shelf`);
+        revalidatePath("/child/shelf");
+      } catch (error) {
+        logUnexpectedError("finish decline refresh", error);
+      }
+    }
+    return result;
+  } catch (error) {
+    return fail(
+      "SAVE_FAILED",
+      "We couldn't save that. Nothing was saved.",
+      logUnexpectedError("declineFinish action", error),
     );
   }
 }

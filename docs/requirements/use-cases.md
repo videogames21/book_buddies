@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.33
+**Version:** 0.40
 
 ---
 
@@ -52,7 +52,13 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-11-29]_ | 0.29    | `UC-SHLF-kid-dashboard`, from its design (`design/shlf.md`) and review of #158: step 7 opens the child's recommendation list instead of a per-book page, and 7a says a book that is no longer available is simply absent from that list, with no message. Both are team proposals for the use case's owner to confirm. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-01]_ | 0.30    | Followed the `BR-kid-no-metrics` change (business rules v0.10): the child dashboard question under `OI-31` is answered, statements that the rule bars all counts are corrected, and the parent recap no longer cites the child rule. `OI-31` is resolved: `BR-recap-qualitative-only` changed, so step 3 and the recap text rule of `UC-PAR-view-growth-report` follow it. `OI-82` is decided, so the Description of `UC-SHLF-kid-remove-book` no longer waits for the client. | Team 05 (with Claude) |
 | _[2026-12-02]_ | 0.31    | `OI-47` resolved (team decision 2026-12-02): in `UC-ADM-suspend-parent-account`, suspending the Main Parent also suspends the family's child accounts and its Sub Parent, and suspending a Sub Parent suspends only that Sub Parent, so the Secondary Actors, Description, POST-3, POST-4, steps 4 and 6, extension 4a, the Assumptions and the Open Issues change; an account can carry both its own suspension and the one with its Main Parent and is active only when both are lifted, so in `UC-ADM-reinstate-account` reinstating the Main Parent reinstates the accounts suspended with it unless they also carry their own, and no account in the family can be reinstated while the Main Parent is suspended (Description, step 6, new POST-5, new extension 2c); `UC-ADM-suspend-account` PRE-2 and 2a, `UC-ADM-suspend-parent-account` PRE-2 and 2a, and `UC-ADM-flag-review` 5a let an account suspended only with its Main Parent also be suspended on its own. | _Cabdifataax Maxamuud_, _Claude_ |
+| _[2026-12-01]_ | 0.32    | `UC-SHLF-kid-dashboard`, from its build (#76): the interests on the dashboard are the catalog's genres and subjects, the keys the recommender's signals score, not the onboarding options (developer decision 2026-12-01). | _Tam Nguyen_, _Claude_ |
 | _[2026-12-01]_ | 0.33    | `UC-PAR-revoke-consent`, from its design (`design/par.md`): consent is revoked for the whole family, not one child at a time (`OI-45`, team proposal for the client to confirm), so the Description, Secondary Actors, PRE-2, POST-1, POST-2, steps 1, 2 and 5, the Consent status row and the Assumptions say so; step 5 no longer sets a child account to consent revoked; 5a is removed, because the child sessions end in the same save, so a failure there is 5b; new 5c says calmly that consent was already withdrawn; 2a revokes and then offers each child's deletion; new open issues cite `OI-85` (how long a revoked family's data is kept), `OI-86` (a suspended family has no parent who can exercise these rights) and `OI-88` (whether the admin may still review a revoked family's flagged note); PRE-1 requires a signed-in Main Parent, since the email link carries no token and 1b asks for sign-in; POST-3 names `OI-88` as a pending exception. `UC-PAR-delete-kid-account` 7a does not offer a new child to a family whose consent is revoked. Other owners' use cases: `UC-ADM-flag-review` gains an open issue citing `OI-88`; `UC-REC-parent-review` gains 4b and 5b (a revoked family's removal and confirmation are refused) and 2a says a revoked family's past-deadline batch still reads as released, but no child sees it and it cannot be confirmed or changed; `UC-REC-kid-onboarding` gains PRE-4 (consent confirmed and not revoked) and 5b (the save is refused after revocation). | _McKenzie Mitchell-Richardson_, _Claude_ |
+| _[2026-12-03]_ | 0.34    | The child dashboard is the child's home screen (team decision, review of the `UC-SHLF-kid-dashboard` build). `UC-SHLF-kid-dashboard`: the trigger and steps 1, 3 and 8 start and end at the home screen; 2a keeps the navigation and "Sign out" and replaces only the three sections with a retry message; 4a points at the home screen's "Get recommendations". `UC-SHLF-kid-view-shelf` 3e returns home in place of "My Dashboard".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | _Claude_                                 |
+| _[2026-12-02]_ | 0.35    | Shelf GUI redesign (issue #172): `UC-SHLF-kid-view-shelf` and `UC-SHLF-parent-view-shelf` show four shelves without page scrolling, first-letter placeholders for covers and pop-ups for details and notices, and the parent view has a back button; `UC-SHLF-kid-move-book` gains drag-and-drop (1a) and a "Move where?" pop-up; `UC-SHLF-kid-remove-book` 1b follows | _Grayson Whittingham_, _Claude_ |
+| _[2026-12-03]_ | 0.36    | Book details pop-ups (issue #172, developer): `UC-SHLF-parent-view-shelf` step 5 shows every catalog field of the book, and `UC-SHLF-kid-view-shelf` step 5 adds year, genres, moods, format and length. The notice of `UC-SHLF-kid-view-shelf` 3d and `UC-SHLF-par-finish-book` 4b now names the book that went back. Both shelf views order a category with the most recently moved book last. Both shelf views gain a sort menu (parent 3a, kid 3g). From the review of #194: `UC-SHLF-kid-move-book` 3c asks in plainer words and the book stays in Finished until the child says yes; `UC-SHLF-par-finish-book` step 6 offers "Skip note" | _Grayson Whittingham_, _Claude_ |
+| _[2026-12-02]_ | 0.37 | `UC-PAR-review-child-data` presents field explanations in readable tables and offers a matching self-contained HTML file. One password confirmation covers review and one download (`OI-64` resolved for now). | _Jayapradeep Jayaraman Srinivas_ |
+| _[2026-12-01]_ | 0.40 | `UC-ADM-reinstate-account`, from its design (`design/adm.md`): step 7 notifies the family's parents, as POST-3 says; 7a is folded into 6a, because the reinstatement and its notices are saved together. Numbered v0.40; open pull requests claim v0.32 and v0.34 (#190), v0.37 (#183) and v0.39 (#199). | _Ethan Paredez_, _Claude_ |
 
 ---
 
@@ -571,7 +577,7 @@ A report is final. There is no way for the Parent or the admin to remove the exc
 
 **Postconditions:**
 
-- POST-1. The Parent has seen each category of the child's data, with its purpose and its contents.
+- POST-1. The Parent has seen each category of the child's data, with its purpose, its contents and an explanation of what each field means and why it is kept.
 - POST-2. If the Parent asked for an export, a file of the child's data was offered to that Parent only.
 - POST-3. The view, and any export, is recorded in the audit log with IDs only (architecture §8.2.9).
 - POST-4. No data has been changed.
@@ -582,9 +588,9 @@ A report is final. There is no way for the Parent or the admin to remove the exc
 2. The system asks which child, if the Parent has more than one.
 3. The system asks the Parent to enter their password again, so the person reviewing is that child's parent (`BR-coppa-parent-rights`: the requester must be confirmed as the parent).
 4. The Parent enters their password.
-5. The system displays the child's data by category, each with the purpose it is held for: identity (nickname, internal child ID, age, grade, optional reading level, username, avatar); reading profile (interests, favorite books) and the interest profile built from the child's choices, ratings and shelf activity; the parent note and any safety flag on it; recommendations and reactions, including decline reasons; shelf and shelf history; ratings; shelf requests; usage records (sign-in and action times); books reported for the child and their per-child exclusions; notifications; books a parent suggested to the child, with any note (`UC-PAR-suggest-book`); and the family's consent record. The child's password is never shown.
-6. The Parent taps "Download a copy."
-7. The system generates a file of the same data and offers it to the Parent as a download.
+5. The system opens a separate review dialog and displays the child's data in readable tables by category, with each category's purpose and an explanation of what each field means and why it is kept: identity (nickname, internal child ID, age, grade, optional reading level, username, avatar); reading profile (interests, favorite books) and the interest profile built from the child's choices, ratings and shelf activity; the parent note and any safety flag on it; recommendations and reactions, including decline reasons; shelf and shelf history; ratings; shelf requests; usage records (sign-in and action times); books reported for the child and their per-child exclusions; notifications; books a parent suggested to the child, with any note (`UC-PAR-suggest-book`); and the family's consent record. The child's password is never shown.
+6. The Parent taps "Download a copy." The confirmation from step 4 covers this download.
+7. The system generates a readable, self-contained HTML file that matches the current report, including field explanations, and offers it for download.
 8. The system records the view and the export. Use case ends.
 
 **Extensions:**
@@ -595,7 +601,8 @@ A report is final. There is no way for the Parent or the admin to remove the exc
 - 5a. A category holds no data. The system shows the category with an empty-state line rather than hiding it, so the Parent sees the full list of what could be held.
 - 5b. Loading fails. The system shows a retry message and no partial data.
 - 6a. The Parent leaves without exporting. Use case ends after step 5; the view is still recorded.
-- 7a. Generating the file fails. The system shows an error and offers a retry; no partial file is offered.
+- 7a. Preparing the file fails. The system shows an error and offers a retry without offering a partial file. If the confirmation was already used, the Parent starts a new review.
+- 7b. The review confirmation is no longer valid. The system prompts the Parent to start a new review before offering a download.
 
 **Priority:** High — the COPPA review right (`BR-coppa-parent-rights`) applies from the first child.\
 **Frequency of Use:** Rare; on request.\
@@ -606,17 +613,15 @@ A report is final. There is no way for the Parent or the admin to remove the exc
 | Property name     | Data type                       | Validation rule                                  | Security or access concerns                                                                                   | Glossary reference |
 |-------------------|---------------------------------|--------------------------------------------------|---------------------------------------------------------------------------------------------------------------|--------------------|
 | Data categories   | fixed list with stated purposes | system-defined; must match the privacy notice    | Parent-visible; the list must be the same one the online privacy notice gives (`BR-coppa-notice`)             | —                  |
-| Export file       | file                            | system-generated; format TBD (team proposal: a readable document plus a machine-readable file) | Offered only to the requesting Parent, over the authenticated session; never emailed; not kept after download | —                  |
-| Re-authentication | password check                  | required before step 5                           | Counted with sign-in attempts (`SEC-signin-throttling`)                                                      | —                  |
+| Export file       | file                            | system-generated, self-contained HTML with the same data and explanations as the report | Offered only to the requesting Parent, over the authenticated session; never emailed; not kept after download | —                  |
+| Re-authentication | password check                  | one check before step 5 covers the review and one download                           | Counted with sign-in attempts (`SEC-signin-throttling`)                                                      | —                  |
 
 Quality attributes: `SEC-role-authorization` (a parent reaches only linked children's data); `USE-parent-light`.
 
 **Related Use Cases:** `UC-PAR-delete-child-data`, `UC-PAR-delete-kid-account`, `UC-PAR-revoke-consent` (the parent's other COPPA rights); `UC-SHLF-parent-view-shelf` (the everyday view of the shelf and ratings)\
-**Assumptions:** A Sub Parent may review and export, since a Sub Parent has the same access to linked children as the Main Parent (`OI-25`). The data shown is only what is linked to this child; other families' data and aggregate statistics are not included.\
+**Assumptions:** A Sub Parent may review and export, since a Sub Parent has the same access to linked children as the Main Parent (`OI-25`). The data shown is only what is linked to this child; other families' data and aggregate statistics are not included. Re-entering the password is accepted for requester confirmation for now (`OI-64`).\
 **Open Issues:**
-- The export format is a team proposal.
 - Whether the export may include a parent note with a safety flag, and whether the Parent sees entries about the child on the dangerous content list, is not decided (`OI-27`).
-- Whether re-entering the password is enough to confirm the requester is the parent is a team proposal; the COPPA Rule asks only that the method not be unduly burdensome.
 
 ---
 
@@ -1225,10 +1230,10 @@ _The shelf is the child's record of what they are reading, want to read, or have
 
 1. The Parent taps "View Shelf" on the child's dashboard.
 2. The system loads the child's shelf entries, with their ratings.
-3. The system displays the entries grouped under Reading Now, Want to Read, Maybe Later, and Finished, each with its cover and title.
+3. The system displays four shelves, Reading Now, Want to Read, Maybe Later, and Finished, all on screen together without scrolling the page. Each book stands on its shelf as its cover; until covers exist (`OI-65`), a rectangle with the first letter of its title stands in. A shelf with more books than fit scrolls sideways. A Finished book awaiting confirmation is a different color.
 4. The Parent taps a book.
-5. The system displays the book's rating.
-6. The Parent leaves the shelf view. Use case ends.
+5. The system displays, in a pop-up over the shelf that needs no scrolling, the book's details (title, author, series name, year published, genres, subjects, moods, format, length, suggested age range, reading challenge, the book's reading level, custom tags and ISBN, leaving out any the book does not have) and its rating if there is one, with the actions the book allows. Closing the pop-up returns to the shelf.
+6. The Parent leaves the shelf view, for example with "Back to dashboard," which opens the parent's home. Use case ends.
 
 **Extensions:**
 
@@ -1237,6 +1242,7 @@ _The shelf is the child's record of what they are reading, want to read, or have
 - 2a. The child has no shelf entries. The system displays an empty-state message for the shelf instead of an empty list.
 - 2b. Loading fails. The system displays a retry message and does not show a partial or stale shelf.
 - 2c. The Parent is not linked to the requested child. The system denies the request and returns no shelf data, with the same response as for a child that does not exist, so the response does not reveal whether the child exists (`SEC-role-authorization`).
+- 3a. The Parent picks a sort order from the sort menu: Alphabetical (A–Z), Alphabetical Inverse (Z–A) (both by title), Year (Oldest–Newest), Year (Newest–Oldest) (both by year published) and Most Recent Move (the display order below, and the default). The system reorders the books on every shelf and keeps the choice in that browser for the next visit. No shelf entry changes (developer, 2026-12-03).
 - 5a. The book is in Finished and its finish is awaiting confirmation (no parent has confirmed it). When the Parent selects it, the system shows "Confirm finished," which invokes `UC-SHLF-par-finish-book`. A book with a confirmed finish shows the confirmed-finished icon and "Edit note," which invokes the same use case, in whichever category the book sits, because the confirmation and icon stay wherever the child moves it (`UC-SHLF-par-finish-book` POST-1, `UC-SHLF-kid-move-book` 3d).
 - 5b. The admin blocks the book while the Parent is viewing the shelf. `UC-ADM-block-content` removes the shelf entry, so the entry is gone the next time the view loads. The book's rating, finish confirmation and note are kept (`UC-ADM-block-content` POST-3) but are not shown here. Neither the parent nor the child is told (`UC-ADM-block-content` Assumptions).
 
@@ -1250,7 +1256,8 @@ _The shelf is the child's record of what they are reading, want to read, or have
 |----------------|--------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|----------------------|
 | Shelf category | enum: Reading Now, Want to Read, Maybe Later, Finished | required; one value per entry                                                                                               | Visible to the parent and child                                                                            | Shelf (`FEAT-shelf`) |
 | Rating         | enum: Loved it, Liked it, It was okay, Not for me      | optional; set only on a Finished book whose finish is confirmed (`UC-SHLF-kid-rate-book`); shown while the entry is on the shelf | Parent-visible while the book is on the shelf; the system admin sees it only through the lookup by internal child ID (`BR-admin-limited-view`, `UC-ADM-view-usage-stats`)                                | Rating               |
-| Display order  | system-set                                             | Categories are fixed in the order listed in step 3; entries within a category are most-recently-moved first (team proposal) | Not shown as a number                                                                                      | —                    |
+| Book details   | catalog fields: all listed in step 5                   | shown when the parent taps a book; an absent optional field is left out (developer, 2026-12-03)                             | Visible to the parent; the reading level is the book's, not the child's                                    | Seed Catalog         |
+| Display order  | system-set                                             | Categories are fixed in the order listed in step 3; entries within a category are most-recently-moved last, so a moved book goes to the right end (developer, 2026-12-03) | Not shown as a number                                                                                      | —                    |
 
 The view runs from a stored shelf and does not recompute anything, so a failed load leaves the child's data untouched. Quality attributes: `USE-parent-light` (the parent reaches the shelf in one tap from the dashboard).
 
@@ -1258,7 +1265,7 @@ The view runs from a stored shelf and does not recompute anything, so a failed l
 **Assumptions:** A secondary parent sees the same shelf as the primary parent, per `UC-PAR-create-sub-parent-account`. The parent view shows no counts or totals, a team proposal (`BR-kid-no-metrics` governs only child screens). A rating belongs to the child and the book. This view shows it for any entry still on the shelf, whatever its category, so a confirmed book that the child moved back to Reading Now to re-read keeps its icon, its "Edit note" and its rating on screen (team proposal, `OI-41`). A rating whose shelf entry has been removed, by the child, a parent or a block, is kept for the recommender but is not shown in this view (team proposal, `OI-41`).\
 **Open Issues:**
 - Whether a parent should see when a child moved a book, or any history of moves, is not specified anywhere in the requirements.
-- Step 3 shows each book's cover, but no catalog field, form field or seed column defines one. The built view shows title and author until the client answers (`OI-65`).
+- Step 3 shows each book's cover, but no catalog field, form field or seed column defines one. The built view shows the first letter of the title until the client answers (`OI-65`); the title is in the pop-up of step 5.
 - Whether a parent should see a rating while its book is outside Finished, or after its entry was removed or its book blocked, is a team proposal awaiting the client (`OI-41`).
 
 ---
@@ -1287,9 +1294,9 @@ The view runs from a stored shelf and does not recompute anything, so a failed l
 
 1. The child taps "My Shelf."
 2. The system loads the child's shelf entries.
-3. The system displays the entries grouped under Reading Now, Want to Read, Maybe Later, and Finished, each with its title, using large tap targets. The cover is left out until the team decides where covers come from (`design/shlf.md`, Open items).
+3. The system displays four shelves, Reading Now, Want to Read, Maybe Later, and Finished, all on screen together without scrolling the page, on any screen. Each book stands on its shelf as a large tap target. It will show only its cover; until covers exist (`design/shlf.md`, Open items), a rectangle with the first letter of its title stands in. A shelf with more books than fit scrolls sideways, with arrows.
 4. The child taps a book.
-5. The system displays the book's details (title, author and, for a book in a series, the series name) and the child's own rating if there is one, with the book's shelf actions: move, remove, and, for books whose finish the parent has confirmed, rate. A book with a confirmed finish carries the confirmed-finished icon in any category.
+5. The system displays, in a pop-up over the shelf, the book's details (title, author, for a book in a series the series name, year, genres, moods, format and length) and the child's own rating if there is one, with the book's shelf actions: move, remove, and, for books whose finish the parent has confirmed, rate. Closing the pop-up (its close button, Escape, or a tap outside it) returns to the shelf. A book with a confirmed finish carries the confirmed-finished icon in any category.
 6. The child leaves the shelf. Use case ends.
 
 **Extensions:**
@@ -1297,11 +1304,12 @@ The view runs from a stored shelf and does not recompute anything, so a failed l
 - 2a. The child has no shelf entries. The system still shows the four categories, with a short message at the top that points the child to find a book and get recommendations, not a count or a zero.
 - 2b. Loading fails. The system displays a retry message and does not show a partial shelf.
 - 3a. A category has no entries. The system still shows the category heading with nothing under it and no message, so the four-category layout stays the same for every child.
-- 3c. A book is in Finished with its finish awaiting confirmation. The system shows it grayed out, without the confirmed-finished icon and without a rating action. The child can still move or remove it, which cancels the parent's request (`UC-SHLF-par-finish-book` 1a).
-- 3d. A parent said a book was not finished (`UC-SHLF-par-finish-book` 4b). When the child opens the shelf afterwards, the system shows: "Whoops! Looks like you didn't finish your book. It went back to where it was." The book is already back in its earlier category. The notice stays, with an OK button, every time the child opens the shelf until the child taps OK, and then it does not show again.
-- 3e. The child taps "My Dashboard." The system opens `UC-SHLF-kid-dashboard`; leaving it returns the child to the shelf.
+- 3c. A book is in Finished with its finish awaiting confirmation. The system shows it grayed out, in a different color from other books, without the confirmed-finished icon and without a rating action. The child can still move or remove it, which cancels the parent's request (`UC-SHLF-par-finish-book` 1a).
+- 3d. A parent said a book was not finished (`UC-SHLF-par-finish-book` 4b). When the child opens the shelf afterwards, the system shows in a pop-up: "Whoops! Looks like you didn't finish _&lt;title&gt;_. It went back to where it was.", with "your book" in place of the title when the title cannot be shown. The book is already back in its earlier category. The notice stays, with an OK button, every time the child opens the shelf until the child taps OK, and then it does not show again.
+- 3e. The child taps "Home." The system returns to the child's home screen, which is `UC-SHLF-kid-dashboard`.
 - 3b. The admin blocks a book on the child's shelf. `UC-ADM-block-content` removes the shelf entry, so the book is no longer on the shelf the next time it loads; the child is not told (`UC-ADM-block-content` Assumptions).
-- 3f. A parent removed a book from the shelf (`UC-SHLF-parent-remove-book`) or reported it (`UC-PAR-report-book`) and the child has not yet tapped OK on the notice. When the child opens the shelf afterwards, the system shows the removal notice with an OK button every time the child opens the shelf until the child taps OK, and then it does not show again. The book is already off the shelf.
+- 3f. A parent removed a book from the shelf (`UC-SHLF-parent-remove-book`) or reported it (`UC-PAR-report-book`) and the child has not yet tapped OK on the notice. When the child opens the shelf afterwards, the system shows the removal notice with an OK button every time the child opens the shelf until the child taps OK, and then it does not show again. The book is already off the shelf. Closing a notice pop-up of this extension or 3d without OK (Escape, or a tap outside it) puts it away for the visit only.
+- 3g. The child picks a sort order from the sort menu, which explains each choice in a short line: Alphabetical (A–Z), Alphabetical Inverse (Z–A) (both by title), Year (Oldest–Newest), Year (Newest–Oldest) (both by year published) and Most Recent Move (the display order below, and the default). The system reorders the books on every shelf and keeps the choice in that browser for the next visit. No shelf entry changes (developer, 2026-12-03).
 - 5a. The child taps an action that the book's current state does not allow, such as rating a book whose finish is not confirmed. The system does not offer the action.
 
 **Priority:** High — the shelf is the child's main place in the app after a recommendation is accepted.\
@@ -1313,14 +1321,14 @@ The view runs from a stored shelf and does not recompute anything, so a failed l
 | Property name        | Data type                                              | Validation rule                                              | Security or access concerns     | Glossary reference   |
 |----------------------|--------------------------------------------------------|--------------------------------------------------------------|---------------------------------|----------------------|
 | Shelf category       | enum: Reading Now, Want to Read, Maybe Later, Finished | required; one value per entry                                | Visible to the child and parent | Shelf (`FEAT-shelf`) |
-| Book title           | catalog reference                                      | required; from the seed catalog; no cover yet                | Visible to the child and parent | Seed Catalog         |
-| Display order        | system-set                                             | Within a category, most-recently-moved first (team proposal) | Not shown as a number           | —                    |
-| Book details         | catalog fields: title, author, series name      | shown when the child taps a book; the reading level and every other tag are not shown (team proposal) | Visible to the child and parent | Seed Catalog         |
+| Book title           | catalog reference                                      | required; from the seed catalog; no cover yet, so the shelf shows its first letter and the title is in the step 5 pop-up | Visible to the child and parent | Seed Catalog         |
+| Display order        | system-set                                             | Within a category, most-recently-moved last, so a moved book goes to the right end (developer, 2026-12-03) | Not shown as a number           | —                    |
+| Book details         | catalog fields: title, author, series name, year, genres, moods, format, length | shown when the child taps a book; subjects, age range, reading challenge, reading level, custom tags and ISBN are not shown (developer, 2026-12-03) | Visible to the child and parent | Seed Catalog         |
 | Child's own rating   | enum: Loved it, Liked it, It was okay, Not for me      | shown only if the child has rated the book; rated only after a parent confirmed the finish (`UC-SHLF-par-finish-book`) | Visible to the child and parent; shown as words, never a number | Rating |
 
 The child interface shows no streaks, reading level, or comparisons (`BR-kid-no-metrics`; `UI-kid-no-metrics` in the SRS), and this screen shows no counts. Quality attributes: `USE-child-first-run` (a child finds the shelf without adult help).
 
-**Related Use Cases:** `UC-SHLF-kid-move-book`, `UC-SHLF-kid-remove-book`, `UC-SHLF-kid-rate-book` (all invoked from step 5); `UC-SHLF-kid-dashboard` (invoked from extension 3e); `UC-REC-kid-review` (the flow that places accepted books here); `UC-SHLF-parent-view-shelf` (the parent's view of the same data)\
+**Related Use Cases:** `UC-SHLF-kid-move-book`, `UC-SHLF-kid-remove-book`, `UC-SHLF-kid-rate-book` (all invoked from step 5); `UC-SHLF-kid-dashboard` (the home screen, returned to by extension 3e); `UC-REC-kid-review` (the flow that places accepted books here); `UC-SHLF-parent-view-shelf` (the parent's view of the same data)\
 **Assumptions:** Books reach the shelf through `UC-REC-kid-review` or, with parent approval, through `UC-SHLF-manual-search`. `UC-SHLF-kid-move-book` only changes a book already on the shelf.\
 **Open Issues:**
 
@@ -1333,8 +1341,8 @@ The child interface shows no streaks, reading level, or comparisons (`BR-kid-no-
 **Date Created:** _2026-10-29_\
 **Primary Actor:** A Child\
 **Secondary Actors:** none\
-**Trigger:** The child taps "My Dashboard" on the shelf screen (`UC-SHLF-kid-view-shelf`).\
-**Description:** A child opens a separate screen that shows three things: books recommended for them that a parent has approved, a radar chart of their current reading interests, and their bookshelf activity and history. It is built from the child's own data under the internal child ID and keeps the child engaged between visits to the shelf. It is the child's counterpart of the parent's `UC-PAR-view-growth-report` and follows the client's request for periodic feedback to children (client answers 2026-10-28, Q10). The screen shows only book data, the child's nickname and avatar.
+**Trigger:** The child arrives at their home screen: after signing in, or by going back to it from another child screen.\
+**Description:** The child's home screen shows, with the child's ways into the rest of the app, three things: books recommended for them that a parent has approved, a radar chart of their current reading interests, and their bookshelf activity and history. It is built from the child's own data under the internal child ID and keeps the child engaged between visits. It is the child's counterpart of the parent's `UC-PAR-view-growth-report` and follows the client's request for periodic feedback to children (client answers 2026-10-28, Q10). The screen shows only book data, the child's nickname and avatar.
 
 **Preconditions:**
 
@@ -1348,19 +1356,19 @@ The child interface shows no streaks, reading level, or comparisons (`BR-kid-no-
 
 **Main Success Scenario:**
 
-1. The child taps "My Dashboard" on the shelf screen.
+1. The child signs in, or goes back to their home screen.
 2. The system loads the child's approved recommended books, reading interests and shelf history, leaving out books that are blocked or excluded for this child (`KD-book-exclusion`).
-3. The system displays the dashboard with the child's nickname and avatar and three sections: Recommended for You, My Interests and My Shelf History.
+3. The system displays the home screen with the child's nickname and avatar, the ways into My Shelf and their recommendations, "Get recommendations" when the quiz is available, "Sign out", and three sections: Recommended for You, My Interests and My Shelf History.
 4. In Recommended for You, the system lists each recommended book that a parent has approved, with its cover and title. A book counts as approved when a parent confirmed its batch in `UC-REC-parent-review`, or when it was recommended after a parent confirmed a finished book (`UC-SHLF-par-finish-book`, `UC-SHLF-kid-rate-book` step 6).
 5. In My Interests, the system draws a radar chart with one axis for each of the child's current reading interests, named in words. The shape shows which interests are stronger, with no numbers, scale marks or percentages, and no comparison with other children.
 6. In My Shelf History, the system lists what the child did with their books, newest first, in plain words and grouped under "Today," "This week" and "Earlier." The entries are: a book added to the shelf, moved to another category, finished (once a parent confirmed it) and rated, with the child's own rating.
 7. The child taps a recommended book. The system opens the child's recommendation list, where the book has the choices to accept, defer or decline (`UC-REC-kid-review`) (team proposal, `design/shlf.md`).
-8. The child taps back to the shelf. Use case ends.
+8. The child leaves the home screen, for example by tapping "My Shelf." Use case ends.
 
 **Extensions:**
 
-- 2a. Loading fails. The system displays a retry message and does not show a partial dashboard.
-- 4a. No approved recommended book exists, including when a batch is still waiting for a parent. The system shows a short message that points the child to ask for recommendations. It does not say that a parent has not yet approved anything.
+- 2a. Loading the dashboard sections fails. The system displays one retry message in place of all three sections and shows none of them. The nickname, avatar, ways into the rest of the app and "Sign out" stay.
+- 4a. No approved recommended book exists, including when a batch is still waiting for a parent. The system shows a short message that points the child to the home screen's "Get recommendations." It does not say that a parent has not yet approved anything.
 - 4b. A book was blocked or reported for this child after it was approved. The system leaves it out, and the child is not told (`UC-ADM-block-content` Assumptions, `UC-PAR-report-book`).
 - 5a. The child has fewer than 3 current interests, so there is no shape to draw. The system lists the interest names, if any, in place of the chart.
 - 5b. The child has no recorded interests, for example the parent chose none. The system shows a short message that the chart fills in as the child picks books, with no empty chart.
@@ -1378,13 +1386,13 @@ The child interface shows no streaks, reading level, or comparisons (`BR-kid-no-
 | Property name           | Data type                                                    | Validation rule                                                                                  | Security or access concerns                                         | Glossary reference |
 |-------------------------|--------------------------------------------------------------|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|--------------------|
 | Approved recommendations | list of catalog book references                              | each book was approved by a parent as in step 4; none blocked or excluded for this child         | Visible to the child and parent                                     | Recommendation Batch |
-| Reading interests (derived interest profile) | list of interest names, each with a relative strength | names come from the fixed interest list (`UC-REC-kid-onboarding`); the strength is never shown as a number | Visible to the child and parent; never visible to the system admin except by internal child ID (`BR-admin-limited-view`); included in the parent's export and removed by both deletion use cases | —                  |
+| Reading interests (derived interest profile) | list of interest names, each with a relative strength | names come from the catalog's fixed genre and subject lists, the keys the recommender's signals score (`design/rec-field-values.md`); the parent's onboarding choices (`UC-REC-kid-onboarding`) count toward them; the strength is never shown as a number | Visible to the child and parent; never visible to the system admin except by internal child ID (`BR-admin-limited-view`); included in the parent's export and removed by both deletion use cases | —                  |
 | Shelf history entry     | event type (added, moved, finished, rated), book reference, time | finished only once a parent confirmed it; at most one entry per change                      | Visible to the child and parent                                     | Shelf (`FEAT-shelf`) |
 | Time group              | enum: Today, This week, Earlier                              | system-set from the entry's time (UTC stored, shown in the child's local time)                   | Shown in words, not as a date or count                              | —                  |
 
-The dashboard carries book data, the child's nickname and avatar, and nothing else (architecture §8.2.11, `UI-kid-no-metrics` in the SRS). It reads stored data and recomputes nothing that is saved, so a failed load leaves the child's data untouched. Quality attributes: `USE-child-first-run` (a child finds the dashboard from the shelf without adult help).
+The dashboard carries book data, the child's nickname and avatar, and nothing else (architecture §8.2.11, `UI-kid-no-metrics` in the SRS). It reads stored data and recomputes nothing that is saved, so a failed load leaves the child's data untouched. Quality attributes: `USE-child-first-run` (a child sees the dashboard on signing in, without adult help).
 
-**Related Use Cases:** `UC-SHLF-kid-view-shelf` (invokes this use case); `UC-REC-parent-review` (the parent's approval of a batch); `UC-REC-kid-review` (invoked from step 7); `UC-SHLF-par-finish-book` and `UC-SHLF-kid-rate-book` (the confirmed finish, the rating and the follow-up books); `UC-REC-kid-onboarding` (the starting interests); `UC-PAR-view-growth-report` (the parent's counterpart)\
+**Related Use Cases:** `UC-SHLF-kid-view-shelf` (opened from this screen, and returns to it by 3e); `UC-REC-parent-review` (the parent's approval of a batch); `UC-REC-kid-review` (invoked from step 7); `UC-SHLF-par-finish-book` and `UC-SHLF-kid-rate-book` (the confirmed finish, the rating and the follow-up books); `UC-REC-kid-onboarding` (the starting interests); `UC-PAR-view-growth-report` (the parent's counterpart)\
 **Assumptions:** The dashboard is read when opened and always current; there is no weekly snapshot. How the interest strengths are worked out from the child's choices, ratings and shelf activity is part of the rules-based recommender and is not yet specified (`OI-2`).\
 **Open Issues:**
 - **No-metrics rule (answered 2026-12-01).** `BR-kid-no-metrics` allows this screen (team decision, `docs/Team_Decisions.md`). It also allows a count of books read, badges and progress, which this use case does not show; adding them is a change to this use case and its design. Badges also wait for `OI-14`.
@@ -1401,7 +1409,7 @@ The dashboard carries book data, the child's nickname and avatar, and nothing el
 **Date Created:** _2026-10-04_\
 **Primary Actor:** A Child\
 **Secondary Actors:** none\
-**Trigger:** The child selects a category control on a book on their shelf.\
+**Trigger:** The child chooses "Move" on an open book, or drags a book to another shelf.\
 **Description:** A child changes which category a book sits in, for example from Want to Read to Reading Now, or from Reading Now to Finished. This is how the child tracks their own progress through a book.
 
 **Preconditions:**
@@ -1418,18 +1426,19 @@ The dashboard carries book data, the child's nickname and avatar, and nothing el
 **Main Success Scenario:**
 
 1. The child opens a book on their shelf.
-2. The system displays the four categories, with the book's current category marked.
-3. The child selects a different category.
+2. The child chooses "Move." The system asks "Move where?" and offers the categories the book is not in.
+3. The child selects one.
 4. The system validates that the book is still on the shelf and that the chosen category is one of the four.
-5. The system saves the new category and returns the child to the shelf, showing the book in its new place.
+5. The system saves the new category, closes the pop-ups, and shows the book in its new place on the shelf.
 6. If the new category is Finished and the finish is not already confirmed, the system records the previous category, marks the finish as awaiting confirmation, tells the child to have a parent confirm their reading, shows the book grayed out on the Finished shelf without the icon, and notifies the Parent in-app (`UC-SHLF-par-finish-book`). The child can rate the book once the Parent confirms. Use case ends.
 
 **Extensions:**
 
-- 2a. The book is no longer on the shelf, for example because the parent removed it in `UC-SHLF-parent-remove-book` while the child was viewing it. The system tells the child the book is no longer on their shelf and returns them to the shelf. No move occurs.
-- 3a. The child selects the category the book is already in. The system makes no change and returns to the shelf.
-- 3b. The child closes the category control without selecting. The system makes no change.
-- 3c. The book is in Finished with its finish awaiting confirmation, and the child chooses another category. The system warns: "Your parent hasn't confirmed this yet. Do you want to retract your completion?" On confirm, the system moves the book to the chosen category, clears the awaiting state and withdraws the Parent's prompt. If the child cancels, the book stays in Finished, grayed out.
+- 1a. The child drags the book onto another shelf, pressing and holding it first on a touch screen. The scenario continues at step 4.
+- 2a. The book is no longer on the shelf, for example because the parent removed it in `UC-SHLF-parent-remove-book` while the child was viewing it. The system tells the child the book is no longer on their shelf and shows the shelf without it. No move occurs.
+- 3a. The category chosen is the one the book is already in, for example a book dragged back onto its own shelf. The system makes no change.
+- 3b. The child closes "Move where?" without selecting (cancel, Escape, or a tap outside it), or lets go of a dragged book outside every shelf. The system makes no change.
+- 3c. The book is in Finished with its finish awaiting confirmation, and the child chooses another category. The book stays in Finished while the system asks: "Your grown-up hasn't checked this book yet. Take it off Finished and put it in _&lt;category&gt;_?", with "Yes, move it" and "Keep it in Finished". On confirm, the system moves the book to the chosen category, clears the awaiting state and withdraws the Parent's prompt. If the child keeps it, including with Escape or a tap outside the question, the book stays in Finished, grayed out.
 - 3d. The book's finish is confirmed. The child may move it freely to Reading Now, Want to Read, Maybe Later or Finished with no warning; the confirmed-finished icon stays wherever it sits on the shelf, and is the proof that a parent confirmed the finish. The icon shows only while the book is on the shelf; removing the book hides it, and adding the book back brings it back (`UC-SHLF-kid-remove-book`).
 - 4a. The chosen category is not one of the four, for example from a tampered request. The system rejects the request and makes no change.
 - 5a. Saving fails. The system shows an error and keeps the book in its previous category; the child's choice is shown as not saved (`ROB-no-data-loss`). If the system cannot confirm whether the save applied, it tells the child to check the shelf before trying again.
@@ -1486,12 +1495,12 @@ A failed save changes nothing, so the entry is never left in two categories or i
 3. The system asks the child to confirm that the book comes off their shelf, and states that their rating and any parent-confirmed finish stay on record. The finished icon is hidden until the book is added back.
 4. The child confirms.
 5. The system removes the shelf entry only. The rating is kept.
-6. The system returns the child to the shelf without the book. Use case ends.
+6. The system shows the shelf without the book. Use case ends.
 
 **Extensions:**
 
 - 1a. The book is no longer on the shelf. The system shows a message that the book has already been removed, with a "Back to my shelf" button that returns the child to the shelf.
-- 1b. The book is still on the shelf but the Catalog no longer returns it (set back to draft, or blocked while its shelf entry survives). The system still offers the removal, naming the book "this book", and the scenario continues at step 3.
+- 1b. The Catalog stops returning the book (set back to draft, or blocked while its shelf entry survives) after the child opened it. On confirmation the system still removes the shelf entry, and the scenario continues at step 5. The shelf does not show such a book, so it cannot be opened afterwards.
 - 3a. The child cancels. The system makes no change.
 - 5a. Saving fails. Removal is all-or-nothing. When the system knows nothing was saved, it tells the child the book is still on their shelf, keeps the shelf entry, and the child may try again. When the system cannot confirm whether the save completed, it tells the child to look at their shelf. If the removal was saved, the book is gone from the shelf, and trying again finds it already removed (1a).
 - 5b. The family's consent is not confirmed or has been revoked, including during the save. The system refuses the removal and tells the child to ask a grown-up. The entry stays on the shelf. The same message is shown if the child's account has been deleted.
@@ -1615,7 +1624,7 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 3. The system shows the book's cover and title and the child's nickname, with "Confirm finished" and "Not finished yet." If several books are waiting, the system lists them and the Parent handles them one at a time.
 4. The Parent taps "Confirm finished."
 5. The system shows an optional note box with the prompt: "Share anything that may help BookBuddies better understand your child's reading interests and provide more relevant recommendations. Please do not include personal, identifying, sensitive, or confidential information, such as full names, school names, addresses, or contact information." The limit is 250 characters.
-6. The Parent writes a note or skips it, and taps "Save."
+6. The Parent writes a note and taps "Save," or leaves the box empty and taps "Skip note." Until then nothing is confirmed, and the pop-up's closing button reads "Cancel" (4a).
 7. The system checks the note, if any, against the internal word list.
 8. The system saves the confirmation, the note and any flag in one save, marks the book with the confirmed-finished icon, and makes the rating step available to the child. A flag appears in the admin's flag review list.
 9. The system confirms to the Parent. Use case ends.
@@ -1627,7 +1636,7 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 - 2b. The request is for a child not linked to the Parent. The system denies it and shows nothing (`SEC-role-authorization`).
 - 3a. The book was decided first, by the other parent or by the same Parent in another window. If it was confirmed, the system says the book's finish was already confirmed and shows it as confirmed. If "not finished yet" was chosen, that is not recorded apart from the move, so the system cannot tell it from a child's move: it says the book isn't waiting for a decision any more and shows it back in its earlier category, as in 1a. Either way it makes no change and does not say who decided.
 - 4a. The Parent leaves without deciding. No change; the book stays awaiting confirmation.
-- 4b. The Parent taps "Not finished yet." The system moves the book back to the category it was in before the child moved it, clears the awaiting state, and offers no note box or rating step. In the same save, the system creates a notice for the child, shown the next time they open their shelf: "Whoops! Looks like you didn't finish your book. It went back to where it was." If the earlier category is no longer known, the book goes to Reading Now (team proposal). Use case ends.
+- 4b. The Parent taps "Not finished yet." The system moves the book back to the category it was in before the child moved it, clears the awaiting state, and offers no note box or rating step. In the same save, the system creates a notice for the child, shown the next time they open their shelf, with the wording of `UC-SHLF-kid-view-shelf` 3d, which names the book. If the earlier category is no longer known, the book goes to Reading Now (team proposal). Use case ends.
 - 4c. The Parent chose trigger (c) to edit a note. The system shows the book's current note (empty if none); the Parent changes, adds or clears it and taps "Save"; the system continues at step 7. Clearing the note deletes it, and a changed note replaces the earlier one, which is deleted unless it is flagged (8c). The confirmation and icon are unchanged. The Parent can do this at any time, except while the book is blocked, when the note is kept but cannot be edited, even from a page opened before the block (`OI-77`).
 - 6a. The Parent skips the note. The system saves the confirmation with no note.
 - 6b. The note is longer than 250 characters. The system shows an inline error, disables Save and keeps the text.
@@ -1647,7 +1656,7 @@ Only the shelf entry is deleted, in one save. The rating is not touched, so a fa
 |-------------------------|------------------------------------|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|--------------------|
 | Finish status           | enum: none, awaiting, confirmed    | awaiting when the child moves a book to Finished; confirmed only by this use case; once confirmed it stays confirmed, including after the book leaves the shelf | Parent-visible; the child sees only the icon and whether the rating step is available, not the status                               | —                  |
 | Confirmed-finished icon | derived from finish status         | shown on a book whose finish is confirmed, wherever it sits on the shelf; not shown when the book is not on the shelf                          | Visible to the child and the parent; shows no count                                                                      | Shelf (`FEAT-shelf`) |
-| Child notice            | in-app message                     | created only when a parent says "not finished yet"; fixed wording; shown on the child's next shelf visit until the child taps OK | Visible to the child; does not name the parent | —                  |
+| Child notice            | in-app message                     | created only when a parent says "not finished yet"; fixed wording with the book's title (developer, 2026-12-03); shown on the child's next shelf visit until the child taps OK | Visible to the child; does not name the parent | —                  |
 | Previous category       | enum: Reading Now, Want to Read, Maybe Later | system-set when the child moves a book to Finished; used only by "Not finished yet"    | Not shown to anyone                                                                                                                            | —                  |
 | Confirmed by            | reference to the parent account    | system-set                                                                                        | Parent-visible; not shown to the child                                                                                                         | —                  |
 | Confirmed at            | timestamp                          | system-set                                                                                        | Parent-visible                                                                                                                                 | —                  |
@@ -2257,7 +2266,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 4. The system asks the admin to choose a reason and confirm.
 5. The admin chooses a reason and confirms.
 6. The system sets the account, and for a Main Parent the accounts suspended with it (POST-5), to active in one save, and records the reinstatement.
-7. The system notifies the parent in-app.
+7. The system notifies the family's parents in-app.
 8. The system shows the account as active to the admin. Use case ends.
 
 **Extensions:**
@@ -2268,8 +2277,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 - 2c. The account is a child or Sub Parent account whose Main Parent is suspended, whether or not it also carries its own suspension. The system shows that the account can be reinstated only after the Main Parent is, and does not offer "Reinstate account" for it (team decision 2026-12-02, `OI-47`).
 - 5a. The admin cancels. No change.
 - 5b. No reason is chosen. The system does not allow confirmation.
-- 6a. Saving fails. The account stays suspended; the system shows an error and the admin may retry.
-- 7a. The parent notice cannot be saved. The reinstatement stands, and the system retries the notice.
+- 6a. Saving fails, including saving the parent notices. The account stays suspended; the system shows an error and the admin may retry.
 
 **Priority:** Medium — without it, any suspension is permanent.\
 **Frequency of Use:** Rare.\

@@ -360,6 +360,54 @@ stateDiagram-v2
 
 A child or Sub Parent account moves through all four states. A Main Parent has only Active and Suspended on its own. Cancelling (5a) calls nothing. 1a, 2a, 2b and 2c stop at the pages, and the action checks each again (API contract). Revoked consent is a separate state this use case does not change, and a child in it cannot be reinstated (PRE-2, `OI-91`).
 
+## Screens
+
+### Edit a Catalog Book (UC-ADM-edit-content)
+
+`/admin/catalog/[bookId]` uses the admin `Shell` and `AppHeader` with **Sign out**. Its
+`BackLink` always says **← Back to Catalog** and opens `/admin/catalog`, including
+when the admin arrived from a duplicate result. The heading is **Edit a catalog book**.
+Show the book's current status above the existing Add Book fields. Only admins see
+this editor. The child-facing display rules and child-data privacy notice placement
+do not apply to this screen (§8.2.11 and §8.2.12).
+
+The form ends with one shared `ActionRow`. **Cancel** is on the left and returns to
+the Catalog without saving. For a draft, **Save** and **Publish** are grouped in the
+right slot, with Publish styled as the primary action. For active and blocked books,
+**Save** is the sole right-hand action. The row follows §8.2.12 at widths below
+360 px, with the main slot first and its buttons wrapping when needed. A
+`PUBLISH_INCOMPLETE` result names all missing tags and leaves the form open.
+
+```text
++------------------------------------------------------+
+| BookBuddies                               [Sign out] |
++------------------------------------------------------+
+| ← Back to Catalog                                    |
+| Edit a catalog book                                  |
+| Status: Draft                                        |
+| Title, author, year, ISBN and tags                     |
+| [Cancel]                              [Save] [Publish]|
++------------------------------------------------------+
+```
+
+An active Save that returns `confirm-draft` opens the shared `Popup` over the editor
+(4c). Its heading is **Return to draft?**. It lists the missing tags and explains
+that the book disappears from recommendations and search until published again. In
+the pop-up's `ActionRow`, **Cancel** is on the left and **Return to draft** on the
+right submits the explicit Confirm intent. Escape, tapping outside and Cancel close
+only the pop-up, preserve the form and return focus to Save without a write. The
+editor's BackLink stays on the page. The pop-up has none.
+
+```text
++------------------------------------------------------+
+| Return to draft?                                     |
+| Missing required tags                                |
+| This book will disappear from recommendations and    |
+| search until it is published again.                   |
+| [Cancel]                           [Return to draft] |
++------------------------------------------------------+
+```
+
 ## API contract
 
 | Endpoint or job | Caller (who may) | Request | Success | Errors, by extension |
@@ -435,7 +483,7 @@ Adding a book reaches no parent or child screen. A block changes what they see o
 
 ### Catalog editing decisions
 
-- **Use shared validation by intent.** With the admin authorized and the Book revision checked (5a), Catalog selects the policy using the stored status. Validate base fields and every supplied tag. The Edit wrapper can name all missing Publish tags and can validate fields after encountering a missing tag. The Add wrapper still stops at the first failure. Rejected: applying the fail-fast Add wrapper to every edit, which would hide other missing Publish tags and could skip validating supplied fields after a missing tag.
+- **Use shared validation by intent.** The server action validates the request shape with Zod before accessing Catalog (§8.2.5). After admin authorization and the Book revision check (5a), Catalog applies the rules for the stored status and submitted intent inside the transaction. Validate base fields and every supplied tag. The Edit wrapper can name all missing Publish tags and can validate fields after encountering a missing tag. The Add wrapper still stops at the first failure. Rejected: applying the fail-fast Add wrapper to every edit, which would hide other missing Publish tags and could skip validating supplied fields after a missing tag.
 
   | Stored status | Save | Publish | Confirm return to draft |
   |---|---|---|---|
@@ -504,12 +552,12 @@ erDiagram
         string status "draft, active or blocked; draft on add"
         date createdAt "UTC, from the clock module"
         int catalogRevision "nonnegative; absent means zero"
-        objectId lastEditedBy "admin ID, present with lastEditedAt"
+        string lastEditedBy "admin ID, present with lastEditedAt"
         date lastEditedAt "UTC, present with lastEditedBy"
     }
 ```
 
-- `ensure-indexes.ts` retains the unique match-key and partial ISBN indexes. The strict validator requires ID, title, author, match key, year, status and creation time. Active books also require genres, moods, format, length, both ages and reading challenge. Draft and blocked records can omit those tags, including a blocked record still missing tags from its draft state. Enforce the types of every present field and nonempty present genres or moods. `catalogRevision` is an optional nonnegative BSON integer. `lastEditedBy` (BSON ObjectId) and `lastEditedAt` (BSON date) both exist after edit or are both absent. Existing books need no backfill.
+- `ensure-indexes.ts` retains the unique match-key and partial ISBN indexes. The strict validator requires ID, title, author, match key, year, status and creation time. Active books also require genres, moods, format, length, both ages and reading challenge. Draft and blocked records can omit those tags, including a blocked record still missing tags from its draft state. Enforce the types of every present field and nonempty present genres or moods. `catalogRevision` is an optional nonnegative BSON integer. `lastEditedBy` (BSON string, matching `blockedBy`) and `lastEditedAt` (BSON date) both exist after edit or are both absent. Existing books need no backfill.
 - No child data, no name and no age of any child: a book's `ageMin` and `ageMax` describe the book (the glossary's Age Band), not a child (`KD-pii-segregation`).
 - `status` takes the three values of `DI-catalog-status`. Add writes only `draft`.
 - Audit: one entry per add in the existing append-only collection, IDs only (§8.2.9).
@@ -643,7 +691,7 @@ Add-content does not use Notification, the Child Identity Store, Accounts & Fami
 | 1–3, 6 and 3a | End-to-end | Admin opens a draft, cancels without a write, then edits and publishes. The resulting values and status are visible. Unauthorized page and action callers are refused. |
 | 4a and POST-2 | Unit and integration | Missing base fields and invalid supplied tags are refused. Incomplete drafts and blocked books may Save under the OI-94 proposal if accepted. Active books remain complete unless explicitly demoted. |
 | 4b and Add Book 5a | Integration and browser | Unchanged identifiers on the same Book do not collide. Another Book's ISBN or match key returns its linked duplicate view with no save or audit. Known duplicate with no readable summary returns a message without a link. |
-| 4c | Integration and browser | Missing tags prompt a no-write warning for active Save. A later invalid field still refuses. Changing a field clears the warning. Confirm revalidates the submitted values and conditionally demotes the same active revision only if it still lacks required tags. Save without confirmation does not demote. |
+| 4c | Integration and browser | Missing tags prompt a no-write warning for active Save. A later invalid field still refuses. Cancel, Escape and tapping outside close the pop-up, preserve the form and return focus to Save without a write. Changing a field clears the warning. Confirm revalidates the submitted values and conditionally demotes the same active revision only if it still lacks required tags. Save without confirmation does not demote. |
 | 4d | Unit and integration | Incomplete Publish lists all missing tags and leaves the record and audit unchanged. |
 | Intent and POST-2 | Integration and browser | Only drafts offer Publish. A direct Publish on a blocked or active book returns `INVALID_INTENT` with no revision or audit change. Save on a complete blocked book updates the edited fields and leaves its status and block metadata intact. Confirm on a draft or blocked book returns `INVALID_INTENT`. Confirm with complete tags on an active book returns `INVALID_INTENT`. A non-Confirm Save with missing tags returns the 4c warning for an active book. A Confirm with a stale revision returns current values under 5a. No denied or stale intent adds an audit entry. |
 | 5–6, POST-1, POST-3 and POST-4 | Integration | A committed action produces one Catalog revision and one audit. The edit and audit use their respective clock reads and the same admin ID. ID, creation time, imported fields and child references survive. Clearing ISBN frees the unique key. Demoted works disappear from active-only views and eligible surviving entries can reappear after Publish. |

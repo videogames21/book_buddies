@@ -1,0 +1,9 @@
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+/* Children aged 6–11 get larger tap targets on every control. */
+.shell[data-audience="child"] {
+  --control-min-height: 3.5rem;
+}

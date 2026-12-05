@@ -1,0 +1,43 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-min-height);
+  padding: var(--space-1) var(--space-4);
+  border: var(--border-control) solid var(--color-brand);
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.primary {
+  background: var(--color-brand);
+  color: var(--color-surface);
+}
+.secondary {
+  background: transparent;
+  color: var(--color-text);
+}
+/* Takes something away: outlined in red, unlike the buttons beside it. */
+.danger {
+  border-color: var(--color-danger);
+  background: transparent;
+  color: var(--color-danger);
+}
+/* Hover darkens the fill or tints the outline, so a pointer shows what it is over. */
+.primary:hover:not(:disabled) {
+  background: var(--color-text);
+}
+.secondary:hover:not(:disabled) {
+  background: var(--color-background);
+}
+.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+}
+.button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}

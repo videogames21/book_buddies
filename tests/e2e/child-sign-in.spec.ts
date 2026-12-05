@@ -54,7 +54,7 @@ async function openShelf(page: Page) {
 }
 
 async function backHome(page: Page) {
-  await page.getByRole("link", { name: "Back" }).click();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page).toHaveURL(/\/child$/);
 }
 
@@ -313,7 +313,7 @@ test("the keep-alive stops when the app moves to sign-in without a reload", asyn
   await backdate(sessionId, 31);
   await page.evaluate(() => Object.assign(window, { samePage: true }));
   // The home screen refuses the ended session and redirects inside the app.
-  await page.getByRole("link", { name: "Back" }).click();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page).toHaveURL(SIGN_IN);
   await page.waitForLoadState("networkidle");
   expect(await page.evaluate(() => "samePage" in window)).toBe(true);

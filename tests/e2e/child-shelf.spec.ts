@@ -15,9 +15,22 @@ test.afterAll(closeE2eDb);
 const FINISH_NOTICE =
   "Whoops! Looks like you didn’t finish your book. It went back to where it was.";
 
+/**
+ * The Child Identity record every real child has from account creation; the dashboard
+ * reads the age for its recommended books (UC-SHLF-kid-dashboard).
+ */
+async function withIdentity(childId: string) {
+  await (
+    await e2eDb()
+  )
+    .collection("childIdentities")
+    .insertOne({ childId, age: 7, grade: "2", createdAt: new Date() });
+}
+
 /** A signed-in child with a confirmed, rated book in a series and one awaiting. */
 async function childWithBooks(context: Parameters<typeof signInChild>[0]) {
   const child = await signInChild(context);
+  await withIdentity(child.childId);
   const confirmed = await addBook("Moon Garden", { seriesName: "Night Tales" });
   const waiting = await addBook("River Song");
   await shelve(child.childId, confirmed, "readingNow");
@@ -124,16 +137,16 @@ test("shows the four categories in order, and a tapped book's details without a 
 });
 
 // The way into the remove page is tested in kid-remove-book.spec.ts.
-test("the dashboard placeholder leads back to the shelf", async ({
+test("the shelf leads home, and home back to the shelf", async ({
   page,
   context,
 }) => {
   await childWithBooks(context);
   await openShelf(page);
   // 3e.
-  await page.getByRole("link", { name: "My Dashboard" }).click();
-  await expect(page).toHaveURL(/\/child\/dashboard$/);
-  await page.getByRole("link", { name: "Back to My Shelf" }).click();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page).toHaveURL(/\/child$/);
+  await page.getByRole("link", { name: "My Shelf", exact: true }).click();
   await expect(page).toHaveURL(/\/child\/shelf$/);
 });
 
@@ -203,6 +216,7 @@ test("after OK, Back does not bring the notice back", async ({
   context,
 }) => {
   const { childId } = await signInChild(context);
+  await withIdentity(childId);
   const db = await e2eDb();
   await db
     .collection("childNotices")
@@ -210,8 +224,8 @@ test("after OK, Back does not bring the notice back", async ({
   await openShelf(page);
   await page.getByRole("button", { name: "OK" }).click();
   await expect(page.getByText(FINISH_NOTICE)).toHaveCount(0);
-  await page.getByRole("link", { name: "My Dashboard" }).click();
-  await expect(page).toHaveURL(/\/child\/dashboard$/);
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page).toHaveURL(/\/child$/);
   await page.goBack();
   await expect(page.getByRole("heading", { name: "My Shelf" })).toBeVisible();
   await page.waitForLoadState("networkidle");
@@ -346,7 +360,7 @@ test("after sign-out, Back does not bring the books back", async ({
   await page.goto("/child");
   await page.getByRole("link", { name: "My Shelf" }).click();
   await expect(book(page, "Moon Garden")).toBeVisible();
-  await page.getByRole("link", { name: "Back" }).click();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/child\/sign-in$/);
 

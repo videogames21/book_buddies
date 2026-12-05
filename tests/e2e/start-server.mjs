@@ -1,4 +1,4 @@
-// Starts an in-memory MongoDB replica set and the Next.js dev server against it, for
+// Starts an in-memory MongoDB replica set and the Next.js production server against it, for
 // Playwright. The tests read the database URI from tests/e2e/.mongo-uri to seed
 // invented test accounts and sessions. Email goes to Mailpit, which must be running
 // (locally: docker run -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.33.1).

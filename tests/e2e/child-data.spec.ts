@@ -144,23 +144,34 @@ test("a parent confirms their password to review and download the selected child
   await expect(page.getByText("notForMe", { exact: true })).toHaveCount(0);
   await expect(page.getByText("tooHard", { exact: true })).toHaveCount(0);
   await expect(page.getByText("1-1", { exact: true })).toHaveCount(0);
-  await page.getByLabel("Confirm your password").fill(password);
+  const dialog = page.getByRole("dialog", { name: "Stored information" });
+  await expect(dialog.getByRole("table").first()).toBeVisible();
+  await expect(dialog.getByText(childId, { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(dialog).toBeVisible();
+  await expect
+    .poll(() => dialog.evaluate((node) => node.scrollWidth <= node.clientWidth))
+    .toBe(true);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download child data" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe("bookbuddies-child-data.json");
-  const json = await readFile(await file.path(), "utf8");
-  expect(JSON.parse(json)).toMatchObject({
-    childId,
-    schemaVersion: 1,
-    bookTitles: { [bookId]: "The Otter Who Waited" },
-  });
-  expect(json).toContain("Likes stories about the ocean");
-  expect(json).toContain(handoffDeadline.toISOString());
-  expect(json).not.toContain("Private sibling note");
+  expect(file.suggestedFilename()).toBe("bookbuddies-child-data-report.html");
+  const html = await readFile(await file.path(), "utf8");
+  expect(html).toContain("Content-Security-Policy");
+  expect(html).toContain("data:image/png;base64,");
+  expect(html).toContain(childId);
+  expect(html).toContain("The Otter Who Waited");
+  expect(html).toContain("12 January 2030 at 18:00 UTC");
+  expect(html).toContain("&lt;b&gt;Likes stories about the ocean&lt;/b&gt;");
+  expect(html).not.toContain(bookId);
+  expect(html).not.toContain("Private sibling note");
   await expect(
-    page.getByRole("heading", { name: "Stored information" }),
-  ).toBeVisible();
+    dialog.getByRole("button", { name: "Download child data" }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(/Likes stories/)).toHaveCount(0);
   await page.getByLabel("Child", { exact: true }).selectOption(siblingId);
   await expect(
     page.getByRole("heading", { name: "Stored information" }),

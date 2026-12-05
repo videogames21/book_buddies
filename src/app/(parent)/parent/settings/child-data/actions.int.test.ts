@@ -15,12 +15,23 @@ import { resetDatabase } from "../../../../../../tests/integration/db";
 import { insertParentNote } from "@/server/accounts-family/parent-notes";
 import { insertChildIdentity } from "@/server/child-identity/child-identity";
 import { hashPassword } from "@/server/identity-access/passwords";
-import { requireParent } from "@/server/identity-access/sessions";
+import {
+  findCurrentParentSessionId,
+  requireParent,
+} from "@/server/identity-access/sessions";
 import { fail, ok } from "@/server/lib/action-result";
 import { getDb, withTransaction } from "@/server/lib/db";
-import { exportChildData, reviewChildData } from "./actions";
+import {
+  endChildDataReview,
+  exportChildData,
+  reviewChildData,
+} from "./actions";
 
-vi.mock("@/server/identity-access/sessions", () => ({
+vi.mock("@/server/identity-access/sessions", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/server/identity-access/sessions")
+  >()),
+  findCurrentParentSessionId: vi.fn(),
   requireParent: vi.fn(),
 }));
 
@@ -48,7 +59,14 @@ async function fixture() {
   await withTransaction((tx) =>
     insertChildIdentity(tx, { childId, age: 8, grade: "3" }),
   );
-  return { parent, childId, hash };
+  const session = await getDb()
+    .collection("sessions")
+    .insertOne({
+      userId: new ObjectId(parent.userId),
+      expires: new Date(Date.now() + 60_000),
+    });
+  vi.mocked(findCurrentParentSessionId).mockResolvedValue(session.insertedId);
+  return { parent, childId, hash, sessionId: session.insertedId };
 }
 
 it("requires the current parent's password and excludes other families before checking it", async () => {
@@ -117,9 +135,12 @@ it("reviews and exports only projected data with committed audits, even after co
   });
 
   const review = await reviewChildData({ childId, password });
-  const exported = await exportChildData({ childId, password });
-  if (!review.ok || !exported.ok)
-    throw new Error("Expected review and export to succeed");
+  if (!review.ok) throw new Error("Expected review to succeed");
+  const exported = await exportChildData({
+    childId,
+    token: review.data.confirmation.token,
+  });
+  if (!exported.ok) throw new Error("Expected export to succeed");
   const snapshot = JSON.parse(exported.data) as ChildDataSnapshot;
   const recommendations = snapshot.categories.find(
     ({ key }) => key === "recommendations",
@@ -158,7 +179,7 @@ it("reviews and exports only projected data with committed audits, even after co
       }),
     ]),
   );
-  const reviewed = JSON.parse(review.data) as ChildDataSnapshot;
+  const reviewed = JSON.parse(review.data.json) as ChildDataSnapshot;
   expect(reviewed.categories).toEqual(snapshot.categories);
   expect(reviewed.bookTitles).toEqual(snapshot.bookTitles);
   for (const excluded of [
@@ -213,7 +234,7 @@ it("reviews a flagged finish note with bookId and supersededAt but returns no fi
   });
   const review = await reviewChildData({ childId, password });
   if (!review.ok) throw new Error("Expected review to succeed");
-  const reviewed = JSON.parse(review.data) as ChildDataSnapshot;
+  const reviewed = JSON.parse(review.data.json) as ChildDataSnapshot;
   expect(
     reviewed.categories.find(({ key }) => key === "notes")?.records,
   ).toEqual([
@@ -225,7 +246,9 @@ it("reviews a flagged finish note with bookId and supersededAt but returns no fi
     }),
   ]);
   expect(reviewed.bookTitles).toEqual({ [bookId]: "The Reviewed Finish" });
-  await expect(exportChildData({ childId, password })).resolves.toMatchObject({
+  await expect(
+    exportChildData({ childId, token: review.data.confirmation.token }),
+  ).resolves.toMatchObject({
     error: { code: "EXPORT_UNAVAILABLE" },
   });
   await expect(
@@ -233,4 +256,65 @@ it("reviews a flagged finish note with bookId and supersededAt but returns no fi
       .collection("auditLog")
       .countDocuments({ event: "child-data-exported" }),
   ).resolves.toBe(0);
+});
+
+it("scopes a confirmation to its live session and consumes it exactly once", async () => {
+  const { childId, sessionId, parent } = await fixture();
+  const review = await reviewChildData({ childId, password });
+  if (!review.ok) throw new Error("Expected review to succeed");
+  const { token } = review.data.confirmation;
+  const db = getDb();
+  const stored = await db
+    .collection("childDataExportConfirmations")
+    .findOne({ childId });
+  expect(stored).toMatchObject({
+    childId,
+    sessionId,
+    parentId: parent.userId,
+    familyId: parent.familyId,
+  });
+  expect(JSON.stringify(stored)).not.toContain(token);
+  const other = await db.collection("sessions").insertOne({
+    userId: new ObjectId(parent.userId),
+    expires: new Date(Date.now() + 60_000),
+  });
+  vi.mocked(findCurrentParentSessionId).mockResolvedValue(other.insertedId);
+  await expect(exportChildData({ childId, token })).resolves.toMatchObject({
+    error: { code: "REVIEW_REQUIRED" },
+  });
+  vi.mocked(findCurrentParentSessionId).mockResolvedValue(sessionId);
+  const outcomes = await Promise.all([
+    exportChildData({ childId, token }),
+    exportChildData({ childId, token }),
+  ]);
+  expect(outcomes.filter((outcome) => outcome.ok)).toHaveLength(1);
+  expect(outcomes.find((outcome) => !outcome.ok)).toMatchObject({
+    error: { code: "REVIEW_REQUIRED" },
+  });
+  await expect(
+    db.collection("sessions").findOne({ _id: sessionId }),
+  ).resolves.toMatchObject({ childDataExportWriteVersion: 1 });
+});
+
+it("refuses expired and explicitly revoked confirmations even while the child still exists", async () => {
+  const { childId } = await fixture();
+  const first = await reviewChildData({ childId, password });
+  if (!first.ok) throw new Error("Expected review to succeed");
+  await getDb()
+    .collection("childDataExportConfirmations")
+    .updateOne(
+      { childId },
+      { $set: { expiresAt: new Date(Date.now() - 1_000) } },
+    );
+  await expect(
+    exportChildData({ childId, token: first.data.confirmation.token }),
+  ).resolves.toMatchObject({ error: { code: "REVIEW_REQUIRED" } });
+  const second = await reviewChildData({ childId, password });
+  if (!second.ok) throw new Error("Expected review to succeed");
+  const input = { childId, token: second.data.confirmation.token };
+  await expect(endChildDataReview(input)).resolves.toEqual(ok(null));
+  await expect(endChildDataReview(input)).resolves.toEqual(ok(null));
+  await expect(exportChildData(input)).resolves.toMatchObject({
+    error: { code: "REVIEW_REQUIRED" },
+  });
 });

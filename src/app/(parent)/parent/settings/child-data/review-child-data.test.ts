@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatFieldLabel, formatRecordValue } from "./review-child-data";
+import { formatFieldLabel, formatRecordValue } from "./report-model";
 
 const titles = { "book-1": "The Otter Who Waited" };
 

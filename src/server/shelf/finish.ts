@@ -283,12 +283,10 @@ export async function confirmFinish(
       return fail("FINISH_ALREADY_DECIDED", MESSAGES.FINISH_ALREADY_DECIDED);
     }
     const id = logUnexpectedError("confirmFinish", err);
-    if (
-      !(
-        err instanceof MongoError &&
-        err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
-      )
-    ) {
+    if (!(
+      err instanceof MongoError &&
+      err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
+    )) {
       return fail("SAVE_FAILED", MESSAGES.SAVE_FAILED, id);
     }
     try {
@@ -401,12 +399,10 @@ export async function declineFinish(
     if (err instanceof AlreadyDeclined) return declined();
     if (err instanceof Refusal) return fail(err.code, MESSAGES[err.code]);
     const id = logUnexpectedError("declineFinish", err);
-    if (
-      !(
-        err instanceof MongoError &&
-        err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
-      )
-    ) {
+    if (!(
+      err instanceof MongoError &&
+      err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
+    )) {
       return fail("SAVE_FAILED", MESSAGES.SAVE_FAILED, id);
     }
     // Only this attempt's own notice for this book proves the decline applied; the
@@ -504,12 +500,10 @@ export async function saveFinishNote(
     if (err instanceof NoteRefusal)
       return fail(err.code, NOTE_MESSAGES[err.code]);
     const id = logUnexpectedError("saveFinishNote", err);
-    if (
-      !(
-        err instanceof MongoError &&
-        err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
-      )
-    ) {
+    if (!(
+      err instanceof MongoError &&
+      err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
+    )) {
       return fail("SAVE_FAILED", NOTE_MESSAGES.SAVE_FAILED, id);
     }
     // The book's current note proves this attempt only if it is the note this

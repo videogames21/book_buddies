@@ -18,7 +18,7 @@ vi.mock("@/server/lib/db", async (importOriginal) => {
   return { ...real, withTransaction: vi.fn(real.withTransaction) };
 });
 
-const { getMovableBook, moveShelfBook } = await import("./move-book");
+const { moveShelfBook } = await import("./move-book");
 const { getShelfForChild } = await import("./child-shelf");
 const { getShelfForParent } = await import("./parent-shelf");
 const { recordRating } = await import("./ratings");
@@ -137,54 +137,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("move page data and authorization", () => {
-  it("reads only the child's active book, with an exact URL-safe Catalog ID", async () => {
-    const { session, childId } = await consentedChild();
-    const other = await consentedChild("Otter");
-    // Use a legal but unusual opaque ID as the real key, including URL delimiters.
-    const exactId = "catalog / one:?#%";
-    await insertBook("active", "An Exact ID", { _id: exactId });
-    await insertShelfEntry(childId, exactId, "finished");
-
-    expect(await getMovableBook(session, exactId)).toEqual({
-      ok: true,
-      data: {
-        bookId: exactId,
-        title: "An Exact ID",
-        category: "finished",
-        awaitingConfirmation: true,
-      },
-    });
-    expect(await getMovableBook(other.session, exactId)).toMatchObject({
-      ok: false,
-      error: { code: "NOT_ON_SHELF" },
-    });
-  });
-
-  it("does not disclose missing, foreign, draft or blocked book reasons in the result payload", async () => {
-    const { session, childId } = await consentedChild();
-    for (const status of ["draft", "blocked"] as const) {
-      const bookId = await insertBook(status, `A ${status} book`);
-      await insertShelfEntry(childId, bookId, "readingNow");
-      const result = await getMovableBook(session, bookId);
-      expect(result).toEqual({
-        ok: false,
-        error: {
-          code: "BOOK_NOT_FOUND",
-          message: "This book isn’t on your shelf right now.",
-        },
-      });
-      expect(JSON.stringify(result)).not.toMatch(
-        /childId|nickname|grade|score|count/,
-      );
-    }
-    expect(await getMovableBook(session, "not-on-this-shelf")).toMatchObject({
-      ok: false,
-      error: { code: "NOT_ON_SHELF" },
-    });
-  });
-});
-
 describe("authorization before non-writing outcomes", () => {
   const paths = [
     {
@@ -298,7 +250,7 @@ describe("main move flow and writeVersion", () => {
     },
   );
 
-  it("same-category and cancel-style reads preserve the complete persisted state", async () => {
+  it("same-category requests preserve the complete persisted state", async () => {
     const { parent, session, childId } = await consentedChild();
     const bookId = await insertBook("active", "Moon Garden");
     await insertShelfEntry(childId, bookId, "finished");
@@ -317,7 +269,6 @@ describe("main move flow and writeVersion", () => {
       getDb().collection("finishConfirmations").findOne({ childId, bookId }),
       getDb().collection("childNotices").find({}).toArray(),
     ]);
-    expect(await getMovableBook(session, bookId)).toMatchObject({ ok: true });
     expect(await move(session, bookId, "finished")).toMatchObject({
       ok: true,
       data: { outcome: "unchanged", awaitingConfirmation: false },
@@ -536,7 +487,7 @@ describe("refusals and failure recovery", () => {
       ok: false,
       error: {
         code: "SAVE_FAILED",
-        message: "That didn’t save. Tap the category again.",
+        message: "That didn’t save. Try moving it again.",
         errorId: expect.any(String) as string,
       },
     });

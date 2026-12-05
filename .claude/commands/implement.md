@@ -25,8 +25,9 @@ The design was approved at its pull request, so there is no second approval of t
 4. **The COPPA Restrictions** (`docs/coppa/coppa-design-requirements`) These restrictions are mandatory and cannot be broken without permission. If an action results in a breaking of a rule, then ask the developer to review the rule and determine if they wish to keep going.
 5. **The vocabulary** in `docs/requirements/project-glossary.md`. Use its terms in identifiers and UI text.
 6. **The architecture-of-record**, `design/architectural-design.md`: the containers and this area's component, and **section 8 (Crosscutting Concepts) in full**, 8.1 Security and every 8.2 rule (error handling, time, and the rest). Where existing code breaks a convention, follow the convention, not the code, and note the drift for the pull request.
-7. **The team's charter** (`CLAUDE.md` or `AGENTS.md`), including the list of things the agent must not do. Two of them hold everywhere: **no dependency is added until a person confirms it exists and is the one we meant**, and never remove the `Co-Authored-By` trailer from a commit.
-8. **The row** in `docs/traceability.md`, and **the existing code** the design points at.
+7. **The UI rules**, if the use case adds or changes a screen: load the `bookbuddies-ui` skill and read what it lists, architecture §8.2.12 (Page layout) first.
+8. **The team's charter** (`CLAUDE.md` or `AGENTS.md`), including the list of things the agent must not do. Two of them hold everywhere: **no dependency is added until a person confirms it exists and is the one we meant**, and never remove the `Co-Authored-By` trailer from a commit.
+9. **The row** in `docs/traceability.md`, and **the existing code** the design points at.
 
 **If the design disagrees with the specification or the code, say so now,** before building on the contradiction.
 
@@ -58,7 +59,7 @@ Work on a branch, never on `main`, and **commit in steps a reviewer can read, cu
   - **Note: if the main success scenario is shorter than 2000 changed lines, do not go further without a pull request, even if you or the developer think more would fit within 2000 lines.**
 - **Keep each pull request under 2000 changed lines as far as possible** (added + deleted, excluding lockfiles and generated files; check with `git diff --shortstat main...HEAD`). A pull request slightly over, such as 2200 lines, need not be split. Before a commit that would take the branch past 2000, tell the developer the expected size and let them decide whether to split. A much larger main success scenario or set of extensions is split into roughly equal parts, within reason. **Where a split happens:** at a commit where the tests pass. Run Phases 4 and 5, tell the developer to open a pull request with the branch as it stands (Build `🟡 In progress` in the traceability row), and wait. Once it is merged, merge `main` into the branch and continue with the remaining commits in a new pull request.
 
-Inside each commit, follow the project's conventions and the design. Keep the change to this use case: a rename, a tidier method, or a convention fixed elsewhere is listed under Areas to Look At in the pull request as a follow-up, not made. **Keep the design honest:** if the build forced a change from the design, update `design/<area>.md` to describe what was built.
+Inside each commit, follow the project's conventions and the design. **Screens** are built from the shared layout components and tokens, as the `bookbuddies-ui` skill says. Keep the change to this use case: a rename, a tidier method, or a convention fixed elsewhere is listed under Areas to Look At in the pull request as a follow-up, not made. **Keep the design honest:** if the build forced a change from the design, update `design/<area>.md` to describe what was built.
 
 ## Phase 4: test and verify
 
@@ -66,9 +67,10 @@ Phase 3 says where each pull request happens. These steps and Phase 5 are what t
 
 1. **Every row of the design's test list for what is built so far has a test.** When a pull request is suggested or confirmed as the final one for this use case, confirm that **every** row of the list has a test, the main flow and every extension. A test asserts what the use case and its rules require (its oracle), not what the code happens to return.
 2. **Check the diff against section 8 before running anything.** For each 8.2 rule, confirm the new code follows it (for example: errors in the shape 8.2 fixes, calendar time from the injected clock, the caller's identity from the session and never the request body). For 8.1, confirm every new endpoint has its access rule and a test for each refusal. Fix a miss, or record it as a deliberate departure.
-3. **Run the full test suites** once every commit for the pull request is in, and make them pass. If they take long, the developer may run them; report the result either way.
-4. **Run the feature** where practical and confirm what is built behaves as the use case says, including the whole main success scenario once it is complete.
-5. **Report faithfully** what passed, what was skipped, and why.
+3. **Check the UI**, if the pull request adds or changes a screen: run the `web-design-guidelines` skill on the changed `.tsx` and `.css` files and fix or explain each finding. Then take a screenshot of each new or changed screen at 320 px and at desktop width, as the `bookbuddies-ui` skill says.
+4. **Run the full test suites** once every commit for the pull request is in, and make them pass. If they take long, the developer may run them; report the result either way.
+5. **Run the feature** where practical and confirm what is built behaves as the use case says, including the whole main success scenario once it is complete.
+6. **Report faithfully** what passed, what was skipped, and why.
 
 ## Phase 5: trace it back
 

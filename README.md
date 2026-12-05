@@ -68,14 +68,18 @@ password again and select **Download child data** to export the same records as 
 
 **See a child's shelf.**
 
-1. Open `/child/sign-in` and sign in as `demo_reader`. Tap **My Shelf**.
-2. The shelf shows two notices, a confirmed book in **Reading Now**, a book in
-   **Want to Read**, an empty **Maybe Later**, and two books in **Finished**, one
-   confirmed and one grayed while it awaits confirmation.
-3. Tap a book for its details and actions. **Move** changes its shelf category.
-   Moving an unconfirmed book to **Finished** asks the child to have a parent confirm.
-   **My Dashboard** still opens a placeholder.
-4. Tap **OK** on a notice. It does not show again.
+1. Open `/child/sign-in` and sign in as `demo_reader`. You land on the home screen,
+   which is the child's dashboard. Tap **My Shelf**.
+2. Two notices pop up, one at a time. Tap **OK** and one does not show again;
+   Escape or a tap outside only puts it away for this visit.
+3. The four shelves fit on one screen: a confirmed book in **Reading Now**, a full
+   **Want to Read** with arrows to scroll along, an empty **Maybe Later**, and two
+   books in **Finished**, one confirmed and one grayed while it awaits
+   confirmation. A letter stands in for each cover.
+4. Tap a book for its details and actions. **Move** asks "Move where?". A book can
+   also be dragged to another shelf (on a touch screen, press and hold it first).
+   Dragging the grayed book off **Finished** asks before it moves.
+   **Home** goes back to the dashboard.
 5. For the parent's view, use a private window, sign in as
    `demo-shelf-parent@example.test` and open `/parent/shelf`.
 
@@ -176,20 +180,29 @@ npm run format:check
 npm run lint
 npm run typecheck
 npm test
-npm run build
-npx playwright install chromium
-npm run test:e2e
 npm run test:demo
 ```
 
 `npm run test:unit`, `npm run test:integration` and `npm run test:infrastructure`
 run those suites separately. Integration tests start a temporary MongoDB replica
-set; the first run may download MongoDB's official binary. Playwright starts the
-production build on port 3100 with its own replica set. It never connects to the
-database in `.env.local`. Build before running Playwright, and start Mailpit on
-ports 1025 and 8025 first: the onboarding tests read the emails back from it. Node's `react-server`
-condition permits test fixtures to call the same component-owned schema setup
-as the application.
+set; the first run may download MongoDB's official binary.
+
+Run browser tests from a fresh production build. Start Mailpit on ports 1025 and
+8025 first so the onboarding tests can read their emails, then run:
+
+```sh
+npx playwright install chromium
+npm run build && npm run test:e2e
+```
+
+In Windows PowerShell 5.1, run `npm run build`, then run `npm run test:e2e` only
+if the build succeeds.
+
+Use the build-and-test command again after editing code or switching branches.
+`npm run test:e2e` starts the existing production build on port 3100. Running it
+alone can test old code from `.next`. The server uses its own temporary replica
+set and never connects to the database in `.env.local`. Node's `react-server`
+condition lets fixtures call the application's schema setup.
 
 `npm run test:demo` launches the real demo with temporary ports, checks the start
 page, session handoff and authenticated form, then stops it and checks that both
@@ -233,7 +246,7 @@ The [review notes](docs/implementation/child-account.md) list settings and test 
 | `children`                  | Random UUID, family ID, nickname, provided avatar key, creation time                | Family-scoped parent summary; no identifying details               |
 | `childIdentities`           | Child UUID, age, grade, optional parent-entered reading scale/value, creation time  | Insert only in Child Identity Store                                |
 | `users` (child credentials) | Child UUID, username, salted scrypt hash, role, creation time                       | Identity & Access; plaintext password returned once                |
-| `parentNotes`               | Child UUID, trimmed note, screening state, save time, optional book ID and superseded time | Accounts & Family; family-scoped parent review and eligible exports; finish notes appear on the parent confirmation page and are excluded from the recommendation signal (`OI-76`) |
+| `parentNotes`               | Child UUID, trimmed note, screening state, save time, optional book ID and superseded time | Accounts & Family; family-scoped parent review and eligible exports; finish notes appear in the parent confirmation pop-up and are excluded from the recommendation signal (`OI-76`) |
 | `noteFlags`                 | Note/child IDs, categories, character offsets, detector method/version, state, time | Safety Flagging insert only; no duplicated note text               |
 | `auditLog`                  | Actor/record/child IDs, event/role, time                                            | Append only; no child details or note text                         |
 | `readingProfiles`           | Child UUID, reading interests (fixed list), favorite catalog book IDs, save time    | Recommendation only; parent-entered; never returned to child/admin |
@@ -241,7 +254,7 @@ The [review notes](docs/implementation/child-account.md) list settings and test 
 | `ratings`                   | Child UUID, book ID, one of four rating values, rating time                         | Shelf only; the child sees their own, the linked parent sees them on the shelf view; kept when a shelf entry is removed; deleted with the child's records (`deleteChildRecords`, `UC-PAR-delete-kid-account`) |
 | `bookReports`               | Child UUID, book ID, reporting parent's user ID, reason (fixed list), optional comment (at most 250 characters, `OI-55`), status, report time | Accounts & Family; admin sees open reports by opaque reference only (`UC-ADM-block-content`); never returned to the child; comment never logged |
 | `childBookExclusions`       | Child UUID, book ID, report ID, creation time                                       | Accounts & Family; Recommendation and search read book IDs only (`KD-book-exclusion`); no undo |
-| `childNotices`              | Child UUID, notice kind, book ID, creation and seen times; a declined finish's book ID (internal, never shown) | Notification; shown to the child; no reason and no parent (§8.2.11); the declined book ID is read only by the decline's retry check (`UC-SHLF-par-finish-book` 4b) |
+| `childNotices`              | Child UUID, notice kind, book ID, creation and seen times; a declined finish's book ID (stored apart from the book ID) | Notification; shown to the child; no reason and no parent (§8.2.11); the declined book ID is read by the decline's retry check (`UC-SHLF-par-finish-book` 4b) and by the child's shelf for the title |
 | `parentSuggestions`         | Child UUID, catalog book ID, optional trimmed note (at most 250 characters), suggestion time; no parent ID | Accounts & Family only; the child sees the book, the note and the generic label "From your grown-up"; the parent through review and export; never the admin; note never logged |
 | `childSessionEnds`          | Session record ID, next-midnight end time, last-seen time, last-activity time       | Identity & Access only, to end a child's session; never logged     |
 | `childSignIns`              | Child UUID, sign-in time; no IP address, device ID or session length | Identity & Access, one per successful sign-in; for the usage measures and the admin's lookup by child ID, not yet built. Removed on child-account deletion |

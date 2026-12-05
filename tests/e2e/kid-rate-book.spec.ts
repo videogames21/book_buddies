@@ -8,8 +8,6 @@ import { addBook, shelve } from "./shelf-fixture";
 // Invented children and books only.
 test.afterAll(closeE2eDb);
 
-const RATE_PAGE_TITLE = "Rate a book · BookBuddies";
-
 /** A signed-in child whose family's consent is confirmed, with one ratable book. */
 async function childWithRatableBook(
   context: Parameters<typeof signInChild>[0],
@@ -51,6 +49,23 @@ async function confirm(childId: string, bookId: string) {
 const choice = (page: Page, label: string) =>
   page.getByRole("button", { name: label, exact: true });
 
+const rateDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Rate a book" });
+
+async function openRate(page: Page, title = "Moon Garden") {
+  await page.getByRole("button", { name: title }).click();
+  await page
+    .getByRole("dialog", { name: "Selected book" })
+    .getByRole("button", { name: "Rate", exact: true })
+    .click();
+  await expect(rateDialog(page)).toBeVisible();
+}
+
+const done = async (page: Page) => {
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(rateDialog(page)).toHaveCount(0);
+};
+
 async function ratingsOf(childId: string) {
   const db = await e2eDb();
   return db.collection("ratings").find({ childId }).toArray();
@@ -62,13 +77,7 @@ test("main and 6b: each choice saves with the same thank-you, and a reload and t
 }) => {
   const { childId, bookId } = await childWithRatableBook(context);
   await page.goto("/child/shelf");
-  await page.getByRole("button", { name: "Moon Garden" }).click();
-  await page
-    .getByRole("complementary", { name: "Selected book" })
-    .getByRole("link", { name: "Rate" })
-    .click();
-  await expect(page).toHaveURL(new RegExp(`/child/shelf/${bookId}/rate$`));
-  await expect(page).toHaveTitle(RATE_PAGE_TITLE);
+  await openRate(page);
   await expect(
     page.getByRole("heading", { name: "Moon Garden" }),
   ).toBeVisible();
@@ -83,21 +92,21 @@ test("main and 6b: each choice saves with the same thank-you, and a reload and t
   expect(await ratingsOf(childId)).toMatchObject([{ value: "notForMe" }]);
 
   await page.reload();
+  await openRate(page);
   await expect(choice(page, "Not for me")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await expect(page.getByRole("status")).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Done" }).click();
-  await expect(page).toHaveURL(/\/child\/shelf$/);
+  await done(page);
   await page.getByRole("button", { name: "Moon Garden" }).click();
   await expect(
-    page.getByRole("complementary", { name: "Selected book" }),
+    page.getByRole("dialog", { name: "Selected book" }),
   ).toContainText("My rating: Not for me");
 });
 
-test("1a and 1b: a book outside Finished or awaiting confirmation offers no rating, and its page is a 404", async ({
+test("1a and 1b: a book outside Finished or awaiting confirmation offers no rating", async ({
   page,
   context,
 }) => {
@@ -109,18 +118,15 @@ test("1a and 1b: a book outside Finished or awaiting confirmation offers no rati
   await shelve(childId, waiting, "finished");
 
   await page.goto("/child/shelf");
+  const details = page.getByRole("dialog", { name: "Selected book" });
   for (const title of ["Star Map", "River Song"]) {
     await page.getByRole("button", { name: title }).click();
-    await expect(
-      page
-        .getByRole("complementary", { name: "Selected book" })
-        .getByRole("link"),
-    ).toHaveText(["Move", "Remove"]);
-  }
-  for (const bookId of [reading, waiting, "no-such-book"]) {
-    const response = await page.goto(`/child/shelf/${bookId}/rate`);
-    expect(response?.status()).toBe(404);
-    await expect(page.getByRole("button", { name: "Loved it" })).toHaveCount(0);
+    await expect(details.getByRole("button")).toHaveText([
+      "Move",
+      "Close",
+      "Remove",
+    ]);
+    await details.getByRole("button", { name: "Close" }).click();
   }
   expect(await ratingsOf(childId)).toEqual([]);
 });
@@ -129,17 +135,19 @@ test("2a: leaving without a choice writes nothing, and a rated book keeps its ch
   page,
   context,
 }) => {
-  const { childId, bookId } = await childWithRatableBook(context);
-  await page.goto(`/child/shelf/${bookId}/rate`);
-  await page.getByRole("link", { name: "Done" }).click();
-  await expect(page).toHaveURL(/\/child\/shelf$/);
+  const { childId } = await childWithRatableBook(context);
+  await page.goto("/child/shelf");
+  await openRate(page);
+  await done(page);
   expect(await ratingsOf(childId)).toEqual([]);
 
-  await page.goto(`/child/shelf/${bookId}/rate`);
+  await openRate(page);
   await choice(page, "Liked it").click();
   await expect(page.getByRole("status")).toBeVisible();
-  await page.goto(`/child/shelf/${bookId}/rate`);
-  await page.getByRole("link", { name: "Done" }).click();
+  await done(page);
+  await openRate(page);
+  await page.keyboard.press("Escape");
+  await expect(rateDialog(page)).toHaveCount(0);
   expect(await ratingsOf(childId)).toMatchObject([{ value: "likedIt" }]);
 });
 
@@ -147,10 +155,11 @@ test("5a: a save that fails keeps the choice selected, and tapping it again save
   page,
   context,
 }) => {
-  const { childId, bookId } = await childWithRatableBook(context);
-  await page.goto(`/child/shelf/${bookId}/rate`);
+  const { childId } = await childWithRatableBook(context);
+  await page.goto("/child/shelf");
   await page.waitForLoadState("networkidle");
-  await page.route(`**/child/shelf/${bookId}/rate`, (route) =>
+  await openRate(page);
+  await page.route("**/child/shelf", (route) =>
     route.request().method() === "POST" ? route.abort() : route.fallback(),
   );
   await choice(page, "Loved it").click();

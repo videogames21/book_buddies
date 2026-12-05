@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
+import popup from "@/app/_shelf/popup.module.css";
 import {
   confirmFinish,
   declineFinish,
@@ -18,12 +18,21 @@ type FinishSubmission = {
   result: FinishActionResult | DeclineActionResult;
 };
 
+export type CloseLabel = "Close" | "Cancel" | "Done";
+
 export function FinishForm({
   fields,
+  onRefresh,
+  onBusyChange,
+  onCloseLabelChange,
 }: {
   fields: Omit<FinishInput, "note"> | null;
+  /** Reads the book's finish state again. Must keep the same identity between renders. */
+  onRefresh: () => Promise<void>;
+  onBusyChange: (busy: boolean) => void;
+  /** Names the pop-up's closing button for the step on screen. */
+  onCloseLabelChange: (label: CloseLabel) => void;
 }) {
-  const router = useRouter();
   const [submission, save, isSaving] = useActionState<
     FinishSubmission | null,
     FormData
@@ -65,17 +74,31 @@ export function FinishForm({
   const locked = isSaving || isRefreshing || needsRefresh;
 
   useEffect(() => {
-    if (needsRefresh) router.refresh();
-  }, [needsRefresh, router]);
+    if (needsRefresh) void onRefresh();
+  }, [needsRefresh, onRefresh]);
+
+  useEffect(() => {
+    onBusyChange(isSaving);
+  }, [isSaving, onBusyChange]);
+
+  const saved = submission?.result.ok === true;
+  // On the note step nothing is saved yet, so leaving it cancels the confirmation.
+  const closeLabel: CloseLabel = saved
+    ? "Done"
+    : showNote && fields && !needsRefresh
+      ? "Cancel"
+      : "Close";
+  useEffect(() => {
+    onCloseLabelChange(closeLabel);
+  }, [closeLabel, onCloseLabelChange]);
 
   const refreshButton = (
     <button
       type="button"
+      className={popup.primary}
       disabled={isRefreshing}
       onClick={() => {
-        startRefresh(() => {
-          router.refresh();
-        });
+        startRefresh(onRefresh);
       }}
     >
       Refresh book status
@@ -96,7 +119,9 @@ export function FinishForm({
   if (!fields) {
     return error ? (
       <>
-        <p role="alert">{error.message}</p>
+        <p className={popup.error} role="alert">
+          {error.message}
+        </p>
         {error.code === "FINISH_ALREADY_DECIDED" && note !== "" && (
           <label className={styles.note}>
             Your note wasn't saved
@@ -124,9 +149,10 @@ export function FinishForm({
       <input type="hidden" name="attemptId" value={fields.attemptId} />
       {!showNote ? (
         <>
-          <div className={styles.decisions}>
+          <div className={popup.actions}>
             <button
               type="button"
+              className={popup.primary}
               disabled={locked}
               onClick={() => {
                 setShowNote(true);
@@ -138,12 +164,17 @@ export function FinishForm({
               type="submit"
               name="decision"
               value="decline"
+              className={popup.secondary}
               disabled={locked}
             >
               {isSaving ? "Saving…" : "Not finished yet"}
             </button>
           </div>
-          {error && <p role="alert">{error.message}</p>}
+          {error && (
+            <p className={popup.error} role="alert">
+              {error.message}
+            </p>
+          )}
           {needsRefresh && refreshButton}
         </>
       ) : (
@@ -175,9 +206,15 @@ export function FinishForm({
             {length} of {MAX_FINISH_NOTE_LENGTH} characters
           </p>
           {tooLong && (
-            <p role="alert">Keep the note to 250 characters or fewer.</p>
+            <p className={popup.error} role="alert">
+              Keep the note to 250 characters or fewer.
+            </p>
           )}
-          {error && <p role="alert">{error.message}</p>}
+          {error && (
+            <p className={popup.error} role="alert">
+              {error.message}
+            </p>
+          )}
           {needsRefresh ? (
             refreshButton
           ) : (
@@ -185,9 +222,10 @@ export function FinishForm({
               type="submit"
               name="decision"
               value="confirm"
+              className={popup.primary}
               disabled={locked || tooLong}
             >
-              {isSaving ? "Saving…" : "Save"}
+              {isSaving ? "Saving…" : note.trim() ? "Save" : "Skip note"}
             </button>
           )}
         </>

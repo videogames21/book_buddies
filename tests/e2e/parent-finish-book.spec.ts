@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 import {
@@ -10,6 +10,44 @@ import {
 import { addBook, shelve } from "./shelf-fixture";
 
 test.afterAll(closeE2eDb);
+
+/** Longer than the interval at which an open page reads again. */
+const LIVE = { timeout: 15_000 };
+
+const finishPopup = (page: Page) =>
+  page.getByRole("dialog", { name: "Confirm finished" });
+
+async function openBook(page: Page) {
+  await page.getByRole("button", { name: /Moon Garden/ }).click();
+  return page.getByRole("dialog", { name: "Selected book" });
+}
+
+async function moveTo(page: Page, shelf: string) {
+  const book = await openBook(page);
+  await book.getByRole("button", { name: "Move", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Move where?" })
+    .getByRole("button", { name: shelf, exact: true })
+    .click();
+}
+
+async function retractTo(page: Page, shelf: string) {
+  await moveTo(page, shelf);
+  const retraction = page.getByRole("dialog", { name: "Take off Finished" });
+  await retraction
+    .getByRole("button", { name: "Yes, move it", exact: true })
+    .click();
+  await expect(retraction).toHaveCount(0);
+}
+
+async function finishAndAcknowledge(page: Page) {
+  await moveTo(page, "Finished");
+  const message = page.getByRole("dialog", { name: "Message" });
+  await expect(message).toContainText(
+    "Ask a parent to confirm that you finished reading this book.",
+  );
+  await message.getByRole("button", { name: "OK" }).click();
+}
 
 test("the child moves a book, the parent confirms it, and the child rates it", async ({
   browser,
@@ -31,48 +69,35 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
     await shelve(childId, bookId, "readingNow");
     const childPage = await childContext.newPage();
     await childPage.goto("/child/shelf");
-    await childPage.getByRole("button", { name: "Moon Garden" }).click();
+    const unrated = await openBook(childPage);
     await expect(
-      childPage.getByRole("link", { name: "Rate", exact: true }),
+      unrated.getByRole("button", { name: "Rate", exact: true }),
     ).toHaveCount(0);
-    await childPage.getByRole("link", { name: "Move", exact: true }).click();
-    await childPage
-      .getByRole("button", { name: "Finished", exact: true })
-      .click();
-    await expect(
-      childPage.getByText(
-        "Ask a parent to confirm that you finished reading this book.",
-      ),
-    ).toBeVisible();
+    await unrated.getByRole("button", { name: "Close" }).click();
 
     await page.goto("/parent");
     const request = page.getByRole("link", { name: "Starfish: Moon Garden" });
-    await expect(request).toBeVisible();
-
-    await childPage.getByRole("button", { name: "Moon Garden" }).click();
-    await childPage.getByRole("link", { name: "Move", exact: true }).click();
-    await childPage
-      .getByRole("button", { name: "Reading Now", exact: true })
-      .click();
-    await childPage
-      .getByRole("button", { name: "Retract completion", exact: true })
-      .click();
-    await childPage.waitForURL("**/child/shelf");
-    await page.reload();
     await expect(request).toHaveCount(0);
+    await finishAndAcknowledge(childPage);
+    // The open home page picks up each move without a reload.
+    await expect(request).toBeVisible(LIVE);
+    await retractTo(childPage, "Reading Now");
+    await expect(request).toHaveCount(0, LIVE);
+    await finishAndAcknowledge(childPage);
 
-    await childPage.getByRole("button", { name: "Moon Garden" }).click();
-    await childPage.getByRole("link", { name: "Move", exact: true }).click();
-    await childPage
-      .getByRole("button", { name: "Finished", exact: true })
-      .click();
-    await childPage.waitForURL("**/child/shelf?move=awaiting-parent");
-    await page.reload();
-    await request.click();
-    await page
+    await request.click(LIVE);
+    await finishPopup(page)
       .getByRole("button", { name: "Confirm finished", exact: true })
       .click();
     const note = page.getByLabel("Note (optional)");
+    // Nothing is confirmed yet, so leaving this step cancels.
+    await expect(
+      finishPopup(page).getByRole("button", { name: "Cancel" }),
+    ).toBeVisible();
+    await note.fill("   ");
+    await expect(
+      page.getByRole("button", { name: "Skip note", exact: true }),
+    ).toBeEnabled();
     await note.fill("x".repeat(250));
     await expect(
       page.getByRole("button", { name: "Save", exact: true }),
@@ -94,24 +119,22 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
     ).toMatchObject({
       text: "More stories about the moon",
     });
-    await page.goto("/parent");
+    // The child's open shelf picks up the confirmation without a reload.
     await expect(
-      page.getByRole("heading", { name: "Books to confirm" }),
-    ).toHaveCount(0);
-    await page.goto(`/parent/children/${childId}/shelf`);
-    await expect(
-      page.getByRole("img", { name: "Finish confirmed" }),
-    ).toBeVisible();
+      childPage.getByRole("button", { name: "Moon Garden, Finished" }),
+    ).toBeVisible(LIVE);
+    await finishPopup(page).getByRole("button", { name: "Done" }).click();
+    await expect(finishPopup(page)).toHaveCount(0);
+    await expect(page).toHaveURL(`/parent/children/${childId}/shelf`);
+    const mark = page.getByRole("img", { name: "Finish confirmed" });
+    await expect(mark).toHaveText("✓");
+    await expect(mark).toHaveCSS("color", "rgb(255, 254, 249)");
 
-    await childPage.reload();
-    await childPage.getByRole("button", { name: "Moon Garden" }).click();
-    await expect(
-      childPage.getByRole("link", { name: "Rate", exact: true }),
-    ).toBeVisible();
+    const confirmed = await openBook(childPage);
     await expect(
       childPage.getByText("More stories about the moon"),
     ).toHaveCount(0);
-    await childPage.getByRole("link", { name: "Rate", exact: true }).click();
+    await confirmed.getByRole("button", { name: "Rate", exact: true }).click();
     await childPage
       .getByRole("button", { name: "Loved it", exact: true })
       .click();
@@ -121,9 +144,76 @@ test("the child moves a book, the parent confirms it, and the child rates it", a
     ).toMatchObject({
       value: "lovedIt",
     });
+    await childPage.getByRole("button", { name: "Done" }).click();
+    // A rated book's checkmark becomes a gold star, on the parent's open shelf too.
+    const gold = "rgb(255, 201, 60)";
+    await expect(
+      childPage.getByRole("img", { name: "Finished, Rated" }),
+    ).toHaveCSS("color", gold, LIVE);
+    await expect(
+      page.getByRole("img", { name: "Finish confirmed, Rated" }),
+    ).toHaveCSS("color", gold, LIVE);
+    await expect(
+      page.getByRole("img", { name: "Finish confirmed, Rated" }),
+    ).toHaveText("★");
+
+    await page.goto("/parent");
+    await expect(
+      page.getByRole("heading", { name: "Books to confirm" }),
+    ).toHaveCount(0);
   } finally {
     await childContext.close();
   }
+});
+
+test("Cancel on the note step confirms nothing, and Skip note confirms without one", async ({
+  context,
+  page,
+}) => {
+  const { familyId } = await signInParent(context, {
+    parentRole: "main",
+    consentConfirmed: true,
+  });
+  const db = await e2eDb();
+  const childId = randomUUID();
+  await db
+    .collection<{ _id: string; [field: string]: unknown }>("children")
+    .insertOne({
+      _id: childId,
+      familyId,
+      nickname: "Reader",
+      avatar: "1-1",
+      createdAt: new Date(),
+    });
+  const bookId = await addBook("Moon Garden");
+  await shelve(childId, bookId, "finished");
+  const path = `/parent/children/${childId}/shelf?finish=${bookId}`;
+  const confirmations = () =>
+    db.collection("finishConfirmations").countDocuments({ childId, bookId });
+  const openNoteStep = async () => {
+    await page.goto(path);
+    await finishPopup(page)
+      .getByRole("button", { name: "Confirm finished", exact: true })
+      .click();
+  };
+
+  await openNoteStep();
+  await finishPopup(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(finishPopup(page)).toHaveCount(0);
+  expect(await confirmations()).toBe(0);
+
+  await openNoteStep();
+  await page.getByRole("button", { name: "Skip note", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Finished confirmed. Your child can now rate this book.",
+  );
+  await expect(
+    finishPopup(page).getByRole("button", { name: "Done" }),
+  ).toBeVisible();
+  expect(await confirmations()).toBe(1);
+  expect(
+    await db.collection("parentNotes").countDocuments({ childId, bookId }),
+  ).toBe(0);
 });
 
 test("a stale finish form refreshes to the new request and keeps the parent's note", async ({
@@ -144,8 +234,8 @@ test("a stale finish form refreshes to the new request and keeps the parent's no
       .updateOne({ _id: childId }, { $set: { familyId } });
     const bookId = await addBook("Moon Garden");
     await shelve(childId, bookId, "finished");
-    await page.goto(`/parent/children/${childId}/shelf/${bookId}/finish`);
-    await page
+    await page.goto(`/parent/children/${childId}/shelf?finish=${bookId}`);
+    await finishPopup(page)
       .getByRole("button", { name: "Confirm finished", exact: true })
       .click();
     const note = page.getByLabel("Note (optional)");
@@ -155,20 +245,9 @@ test("a stale finish form refreshes to the new request and keeps the parent's no
     const staleAttempt = await attempt.inputValue();
 
     const childPage = await childContext.newPage();
-    const moveUrl = `/child/shelf/${bookId}/move`;
-    await childPage.goto(moveUrl);
-    await childPage
-      .getByRole("button", { name: "Reading Now", exact: true })
-      .click();
-    await childPage
-      .getByRole("button", { name: "Retract completion", exact: true })
-      .click();
-    await childPage.waitForURL("**/child/shelf");
-    await childPage.goto(moveUrl);
-    await childPage
-      .getByRole("button", { name: "Finished", exact: true })
-      .click();
-    await childPage.waitForURL("**/child/shelf?move=awaiting-parent");
+    await childPage.goto("/child/shelf");
+    await retractTo(childPage, "Reading Now");
+    await finishAndAcknowledge(childPage);
 
     const save = page.getByRole("button", { name: "Save", exact: true });
     await save.click();
@@ -215,8 +294,8 @@ test("a failed save stays retryable and a losing tab keeps its unsaved note", as
     });
   const bookId = await addBook("Moon Garden");
   await shelve(childId, bookId, "finished");
-  await page.goto(`/parent/children/${childId}/shelf/${bookId}/finish`);
-  await page
+  await page.goto(`/parent/children/${childId}/shelf?finish=${bookId}`);
+  await finishPopup(page)
     .getByRole("button", { name: "Confirm finished", exact: true })
     .click();
   const otherTab = await context.newPage();
@@ -239,7 +318,7 @@ test("a failed save stays retryable and a losing tab keeps its unsaved note", as
   await note.fill("A retryable note");
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+  await expect(finishPopup(page).getByRole("alert")).toHaveText(
     "We couldn't save that. Nothing was saved.",
   );
   await expect(note).toHaveValue("A retryable note");
@@ -255,7 +334,7 @@ test("a failed save stays retryable and a losing tab keeps its unsaved note", as
     text: "A retryable note",
   });
   await otherTab.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(otherTab.getByRole("main").getByRole("alert")).toHaveText(
+  await expect(finishPopup(otherTab).getByRole("alert")).toHaveText(
     "This book's finish was already confirmed.",
   );
   const unsaved = otherTab.getByLabel("Your note wasn't saved");
@@ -285,18 +364,15 @@ test("Not finished yet moves the book back and the child sees the notice until O
     const bookId = await addBook("Moon Garden");
     await shelve(childId, bookId, "wantToRead");
     const childPage = await childContext.newPage();
-    await childPage.goto(`/child/shelf/${bookId}/move`);
-    await childPage
-      .getByRole("button", { name: "Finished", exact: true })
-      .click();
-    await childPage.waitForURL("**/child/shelf?move=awaiting-parent");
+    await childPage.goto("/child/shelf");
+    await finishAndAcknowledge(childPage);
 
     await page.goto("/parent");
     await page.getByRole("link", { name: "Starfish: Moon Garden" }).click();
     await page
       .getByRole("button", { name: "Not finished yet", exact: true })
       .click();
-    await expect(page.getByRole("status")).toHaveText(
+    await expect(finishPopup(page).getByRole("status")).toHaveText(
       "Saved. The book went back on your child's shelf, and they'll see a note about it.",
     );
     await expect(page.getByLabel("Note (optional)")).toHaveCount(0);
@@ -312,7 +388,7 @@ test("Not finished yet moves the book back and the child sees the notice until O
     ).toHaveCount(0);
 
     const notice =
-      "Whoops! Looks like you didn’t finish your book. It went back to where it was.";
+      "Whoops! Looks like you didn’t finish Moon Garden. It went back to where it was.";
     await childPage.goto("/child/shelf");
     await expect(childPage.getByText(notice)).toBeVisible();
     await childPage.reload();
@@ -344,7 +420,7 @@ test("Edit note changes and clears a confirmed book's note, and the child never 
       .updateOne({ _id: childId }, { $set: { familyId } });
     const bookId = await addBook("Moon Garden");
     await shelve(childId, bookId, "finished");
-    await page.goto(`/parent/children/${childId}/shelf/${bookId}/finish`);
+    await page.goto(`/parent/children/${childId}/shelf?finish=${bookId}`);
     await page
       .getByRole("button", { name: "Confirm finished", exact: true })
       .click();
@@ -372,7 +448,7 @@ test("Edit note changes and clears a confirmed book's note, and the child never 
 
     const childPage = await childContext.newPage();
     await childPage.goto("/child/shelf");
-    await childPage.getByRole("button", { name: "Moon Garden" }).click();
+    await openBook(childPage);
     await expect(childPage.getByText("Try more space adventures")).toHaveCount(
       0,
     );

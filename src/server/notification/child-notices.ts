@@ -7,7 +7,7 @@ import { getDb, type Tx } from "@/server/lib/db";
 
 // Notification's in-app notices to a child (`childNotices`, architecture §5.2). The shape
 // is design/shlf.md's (Data model, "Additions for the child's shelf"): the opaque child ID
-// and, for a removal, the book's ID. Never a name, a reason or the parent (§8.2.11).
+// and the book's ID. Never a name, a reason or the parent (§8.2.11).
 // A notice has no expiry: it stays until the child sees it (UC-PAR-report-book 7e).
 
 export const CHILD_NOTICES = "childNotices";
@@ -27,13 +27,12 @@ export async function ensureChildNoticeIndexes(db: Db): Promise<void> {
       // The catalog's book IDs are UUID strings.
       bookId: { bsonType: "string", minLength: 1 },
       // Internal receipt of a decline (design/shlf.md, "A decline's receipt names its
-      // book"). No reader projects it, so the child-facing notice is unchanged.
+      // book"). The child's shelf reads it for the book's title; no export does.
       declinedBookId: { bsonType: "string", minLength: 1, maxLength: 100 },
       createdAt: { bsonType: "date" },
       seenAt: { bsonType: "date" },
     },
-    // A removal names its book; a declined finish names none (fixed wording) and keeps
-    // the declined book only in `declinedBookId`.
+    // A removal names its book in `bookId`, a declined finish in `declinedBookId`.
     oneOf: [
       {
         properties: { kind: { enum: ["book-removed"] } },
@@ -60,7 +59,7 @@ type ChildNoticeDocument = {
   kind: ChildNoticeKind;
   /** For `book-removed` only. */
   bookId?: string;
-  /** For `finish-declined` only: the decline's receipt, never shown to anyone. */
+  /** For `finish-declined` only: the declined book, which is the decline's receipt. */
   declinedBookId?: string;
   createdAt: Date;
   seenAt?: Date;
@@ -99,7 +98,7 @@ export async function createRemovalNoticeInTx(
  * written inside the decline's transaction. Its `_id` is the decline's attempt ID and
  * `declinedBookId` is the book, so a retry or a read-back can find this decline's own
  * notice (design/shlf.md, "A decline's receipt names its book"). It has no `bookId`
- * and no parent: the child sees only the fixed wording (§8.2.11).
+ * and no parent: the child sees the fixed wording with the book's title (§8.2.11).
  */
 export async function createFinishDeclinedNoticeInTx(
   tx: Tx,
@@ -149,15 +148,14 @@ export async function peekUnseenChildNotices(
     .collection<ChildNoticeDocument>(CHILD_NOTICES)
     .find(
       { childId, seenAt: { $exists: false } },
-      { projection: { kind: 1, bookId: 1 } },
+      { projection: { kind: 1, bookId: 1, declinedBookId: 1 } },
     )
     .sort({ createdAt: 1, _id: 1 })
     .toArray();
-  return notices.map(({ _id, kind, bookId }) => ({
-    id: _id.toHexString(),
-    kind,
-    ...(bookId && { bookId }),
-  }));
+  return notices.map(({ _id, kind, bookId, declinedBookId }) => {
+    const book = bookId ?? declinedBookId;
+    return { id: _id.toHexString(), kind, ...(book && { bookId: book }) };
+  });
 }
 
 /**

@@ -54,8 +54,9 @@ describe("finish-declined notice and its receipt (UC-SHLF-par-finish-book 4b)", 
       declinedBookId: "book-a",
       createdAt: expect.any(Date) as Date,
     });
+    // The child's shelf names the declined book (UC-SHLF-kid-view-shelf 3d).
     expect(await peekUnseenChildNotices(CHILD)).toEqual([
-      { id: noticeId.toHexString(), kind: "finish-declined" },
+      { id: noticeId.toHexString(), kind: "finish-declined", bookId: "book-a" },
     ]);
     expect(await findDeclineReceipt(CHILD, noticeId, majority)).toEqual({
       declinedBookId: "book-a",

@@ -1,6 +1,4 @@
 import { ObjectId } from "mongodb";
-import type { ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertBook } from "../../../../../../../tests/fixtures/catalog";
 import { insertSignedInChild } from "../../../../../../../tests/fixtures/child-session";
@@ -10,13 +8,10 @@ import {
   insertRating,
   insertShelfEntry,
 } from "../../../../../../../tests/fixtures/shelf";
-import {
-  insertParent,
-  insertUserWithRole,
-} from "../../../../../../../tests/fixtures/users";
+import { insertParent } from "../../../../../../../tests/fixtures/users";
 import { resetDatabase } from "../../../../../../../tests/integration/db";
 
-// The move page and server action (design/shlf.md, UC-SHLF-kid-move-book).
+// The move server action (design/shlf.md, UC-SHLF-kid-move-book).
 
 vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
 const jar = vi.hoisted(() => new Map<string, string>());
@@ -29,8 +24,6 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-const { default: ChildMoveBookPage } = await import("./page");
-const { MoveForm } = await import("./move-form");
 const { moveBook } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 const { auth } = await import("@/server/identity-access/auth");
@@ -63,26 +56,14 @@ async function signedInChild(nickname?: string) {
   return child;
 }
 
-const open = (bookId: string) =>
-  ChildMoveBookPage({ params: Promise.resolve({ bookId }) });
 const entryOf = (childId: string, bookId: string) =>
   getDb().collection("shelfEntries").findOne({ childId, bookId });
 
-function input(category: string, retract = false) {
-  const data = new FormData();
-  data.set(retract ? "retractCategory" : "category", category);
-  return data;
-}
-
-/** The digest Next.js gives a redirect or a 404 thrown while rendering. */
-async function digestOf(work: () => Promise<unknown>): Promise<string> {
-  try {
-    await work();
-  } catch (err) {
-    return (err as { digest?: string }).digest ?? String(err);
-  }
-  return "returned";
-}
+const input = (bookId: string, category: string, retract = false) => ({
+  bookId,
+  category,
+  retractConfirmed: retract,
+});
 
 beforeEach(async () => {
   await resetDatabase();
@@ -98,102 +79,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("/child/shelf/{bookId}/move", () => {
-  it("payload: only the active book title, opaque ID and current category", async () => {
-    const { childId, userId } = await signedInChild("Starfish");
-    const bookId = "catalog / one:?#%";
-    await insertBook("active", "An Exact ID", { _id: bookId });
-    await insertShelfEntry(childId, bookId, "finished");
-
-    const page = (await open(encodeURIComponent(bookId))) as ReactElement<{
-      children: ReactElement[];
-    }>;
-    const children = page.props.children;
-    const form = children.find((child) => child.type === MoveForm);
-    expect(form?.props).toEqual({
-      bookId,
-      title: "An Exact ID",
-      category: "finished",
-    });
-    expect(JSON.stringify(form?.props)).not.toContain(childId);
-    expect(JSON.stringify(form?.props)).not.toContain(userId);
-    expect(JSON.stringify(form?.props)).not.toContain("2026-");
-  });
-
-  it("missing, malformed, foreign, draft and blocked books share one safe response and back link", async () => {
-    const other = await signedInChild("Otter");
-    const theirs = await insertBook("active", "Theirs");
-    await insertShelfEntry(other.childId, theirs, "readingNow");
-    const { childId } = await signedInChild();
-    const blocked = await insertBook("blocked", "Blocked");
-    await insertShelfEntry(childId, blocked, "readingNow");
-
-    const responses: string[] = [];
-    for (const bookId of [
-      encodeURIComponent(theirs),
-      encodeURIComponent(blocked),
-      "no-such-book",
-      "x".repeat(101),
-      "%E0%A4%A",
-    ]) {
-      const result = await open(bookId);
-      responses.push(renderToStaticMarkup(result));
-      expect(responses.at(-1)).toContain(
-        "This book isn’t available to move right now.",
-      );
-      expect(responses.at(-1)).toContain("Back to shelf");
-      expect(responses.at(-1)).not.toContain("Choose a category");
-    }
-    expect(new Set(responses).size).toBe(1);
-  });
-
-  it("revoked consent asks for a grown-up and exposes no form", async () => {
-    const { childId } = await signedInChild();
-    const bookId = await insertBook("active", "Moon Garden");
-    await insertShelfEntry(childId, bookId, "readingNow");
-    await getDb()
-      .collection("consentRecords")
-      .updateOne({}, { $set: { revokedAt: AT } });
-    const html = renderToStaticMarkup(await open(bookId));
-    expect(html).toContain("Something went wrong. Please ask a grown-up.");
-    expect(html).not.toContain("Choose a category");
-  });
-
-  it("a deleted session child cannot read an orphaned shelf entry", async () => {
-    const { childId } = await signedInChild();
-    const bookId = await insertBook("active", "Moon Garden");
-    await insertShelfEntry(childId, bookId, "readingNow");
-    await getDb()
-      .collection<{ _id: string }>("children")
-      .deleteOne({ _id: childId });
-
-    const html = renderToStaticMarkup(await open(bookId));
-    expect(html).toContain("Something went wrong. Please ask a grown-up.");
-    expect(html).not.toContain("Choose a category");
-    expect(html).not.toContain("Moon Garden");
-  });
-
-  it("sends a visitor with no session to child sign-in and other roles to 404", async () => {
-    mockedAuth.mockResolvedValue(null);
-    expect(await digestOf(() => open("book-1"))).toContain(";/child/sign-in;");
-    const parent = await insertParent({ parentRole: "main" });
-    const admin = await insertUserWithRole("admin");
-    for (const userId of [parent.userId, admin.userId]) {
-      mockedAuth.mockResolvedValue({ user: { id: userId } });
-      expect(await digestOf(() => open("book-1"))).toContain("404");
-    }
-  });
-});
-
 describe("moveBook server action", () => {
-  it("moves, redirects to the shelf and refreshes the child and parent views", async () => {
+  it("moves, returns the outcome and refreshes the child and parent views", async () => {
     const { childId } = await signedInChild();
     const bookId = await insertBook("active", "Moon Garden");
     await insertShelfEntry(childId, bookId, "readingNow");
 
-    expect(
-      await digestOf(() => moveBook(bookId, null, input("finished"))),
-    ).toContain(";/child/shelf?move=awaiting-parent;");
+    expect(await moveBook(input(bookId, "finished"))).toEqual({
+      ok: true,
+      data: {
+        outcome: "moved",
+        category: "finished",
+        awaitingConfirmation: true,
+      },
+    });
     expect(await entryOf(childId, bookId)).toMatchObject({
       category: "finished",
       previousCategory: "readingNow",
@@ -206,53 +105,58 @@ describe("moveBook server action", () => {
     );
   });
 
-  it("a same-category action redirects without any version write", async () => {
+  it("an exact Catalog ID with URL delimiters moves", async () => {
+    const { childId } = await signedInChild();
+    const bookId = "catalog / one:?#%";
+    await insertBook("active", "An Exact ID", { _id: bookId });
+    await insertShelfEntry(childId, bookId, "readingNow");
+
+    expect(await moveBook(input(bookId, "maybeLater"))).toMatchObject({
+      ok: true,
+    });
+    expect(await entryOf(childId, bookId)).toMatchObject({
+      category: "maybeLater",
+    });
+  });
+
+  it("a same-category request writes nothing", async () => {
     const { childId } = await signedInChild();
     const bookId = await insertBook("active", "Moon Garden");
     await insertShelfEntry(childId, bookId, "wantToRead");
     const before = await entryOf(childId, bookId);
 
-    expect(
-      await digestOf(() => moveBook(bookId, null, input("wantToRead"))),
-    ).toContain(";/child/shelf;");
+    expect(await moveBook(input(bookId, "wantToRead"))).toMatchObject({
+      ok: true,
+      data: { outcome: "unchanged" },
+    });
     expect(await entryOf(childId, bookId)).toEqual(before);
     expect(
       await getDb()
         .collection<{ _id: string }>("children")
         .findOne({ _id: childId }),
     ).not.toHaveProperty("writeVersion");
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("an unconfirmed retraction returns a prompt, then the explicit retry redirects", async () => {
+  it("an unconfirmed retraction asks first, then the confirmed retry saves", async () => {
     const { childId } = await signedInChild();
     const bookId = await insertBook("active", "Moon Garden");
     await insertShelfEntry(childId, bookId, "finished");
     const before = await entryOf(childId, bookId);
 
-    const maybeLater = await moveBook(bookId, null, input("maybeLater"));
-    expect(maybeLater).toMatchObject({
+    expect(await moveBook(input(bookId, "maybeLater"))).toMatchObject({
       ok: true,
       data: { outcome: "retraction-required", category: "maybeLater" },
-    });
-    expect(
-      await moveBook(bookId, maybeLater, input("wantToRead", true)),
-    ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-
-    const wantToRead = await moveBook(bookId, maybeLater, input("wantToRead"));
-    expect(wantToRead).toMatchObject({
-      ok: true,
-      data: { outcome: "retraction-required", category: "wantToRead" },
     });
     expect(await entryOf(childId, bookId)).toEqual(before);
     expect(revalidatePath).not.toHaveBeenCalled();
 
-    expect(
-      await digestOf(() =>
-        moveBook(bookId, wantToRead, input("wantToRead", true)),
-      ),
-    ).toContain(";/child/shelf;");
+    expect(await moveBook(input(bookId, "maybeLater", true))).toMatchObject({
+      ok: true,
+      data: { outcome: "moved", category: "maybeLater" },
+    });
     expect(await entryOf(childId, bookId)).toMatchObject({
-      category: "wantToRead",
+      category: "maybeLater",
       writeVersion: 1,
     });
   });
@@ -279,15 +183,14 @@ describe("moveBook server action", () => {
       attemptId: new ObjectId().toHexString(),
     };
 
-    const retract = await moveBook(bookId, null, input("readingNow"));
-    expect(
-      await digestOf(() =>
-        moveBook(bookId, retract, input("readingNow", true)),
-      ),
-    ).toContain(";/child/shelf;");
-    expect(
-      await digestOf(() => moveBook(bookId, null, input("finished"))),
-    ).toContain(";/child/shelf?move=awaiting-parent;");
+    expect(await moveBook(input(bookId, "readingNow", true))).toMatchObject({
+      ok: true,
+      data: { outcome: "moved", category: "readingNow" },
+    });
+    expect(await moveBook(input(bookId, "finished"))).toMatchObject({
+      ok: true,
+      data: { outcome: "moved", awaitingConfirmation: true },
+    });
 
     const latest = await entryOf(childId, bookId);
     expect(latest).toMatchObject({ category: "finished", movedAt: AT });
@@ -315,9 +218,10 @@ describe("moveBook server action", () => {
     const before = await entryOf(childId, bookId);
 
     for (const category of ["readingNow", "finished"]) {
-      expect(
-        await digestOf(() => moveBook(bookId, null, input(category))),
-      ).toContain(";/child/shelf;");
+      expect(await moveBook(input(bookId, category))).toMatchObject({
+        ok: true,
+        data: { outcome: "moved", awaitingConfirmation: false },
+      });
     }
     const after = await entryOf(childId, bookId);
     expect(after).toMatchObject({
@@ -345,7 +249,7 @@ describe("moveBook server action", () => {
     "rejects invalid input before a write: $code",
     async ({ bookId, category, code }) => {
       await signedInChild();
-      expect(await moveBook(bookId, null, input(category))).toMatchObject({
+      expect(await moveBook(input(bookId, category))).toMatchObject({
         ok: false,
         error: { code },
       });
@@ -353,7 +257,7 @@ describe("moveBook server action", () => {
     },
   );
 
-  it("rejects a retraction without a prompt and ignores a forged childId", async () => {
+  it("ignores a forged childId and refreshes the shelf for a book that is not on it", async () => {
     const other = await signedInChild("Otter");
     const theirs = await insertBook("active", "Theirs");
     await insertShelfEntry(other.childId, theirs, "readingNow");
@@ -361,35 +265,49 @@ describe("moveBook server action", () => {
     const mine = await insertBook("active", "Mine");
     await insertShelfEntry(childId, mine, "readingNow");
 
-    expect(await moveBook(mine, null, input("finished", true))).toMatchObject({
-      ok: false,
-      error: { code: "INVALID_INPUT" },
-    });
-    const forged = input("finished");
-    forged.set("childId", other.childId);
-    expect(await digestOf(() => moveBook(mine, null, forged))).toContain(
-      ";/child/shelf?move=awaiting-parent;",
-    );
+    expect(
+      await moveBook({ ...input(mine, "finished"), childId: other.childId }),
+    ).toMatchObject({ ok: true });
     expect(await entryOf(childId, mine)).toMatchObject({
       category: "finished",
     });
     expect(await entryOf(other.childId, theirs)).toMatchObject({
       category: "readingNow",
     });
-    expect(
-      await digestOf(() => moveBook(theirs, null, input("finished"))),
-    ).toContain(";/child/shelf?move=unavailable;");
+    vi.mocked(revalidatePath).mockClear();
+    expect(await moveBook(input(theirs, "finished"))).toMatchObject({
+      ok: false,
+      error: { code: "NOT_ON_SHELF" },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/child/shelf");
+  });
+
+  it("revoked consent refuses the move", async () => {
+    const { childId } = await signedInChild();
+    const bookId = await insertBook("active", "Moon Garden");
+    await insertShelfEntry(childId, bookId, "readingNow");
+    await getDb()
+      .collection("consentRecords")
+      .updateOne({}, { $set: { revokedAt: AT } });
+
+    expect(await moveBook(input(bookId, "finished"))).toMatchObject({
+      ok: false,
+      error: { code: "CONSENT_NOT_CONFIRMED" },
+    });
+    expect(await entryOf(childId, bookId)).toMatchObject({
+      category: "readingNow",
+    });
   });
 
   it("authenticates before validating and never writes for another role", async () => {
     mockedAuth.mockResolvedValue(null);
-    expect(await moveBook("", null, input("bogus", true))).toMatchObject({
+    expect(await moveBook(input("", "bogus"))).toMatchObject({
       ok: false,
       error: { code: "NOT_SIGNED_IN" },
     });
     const parent = await insertParent({ parentRole: "main" });
     mockedAuth.mockResolvedValue({ user: { id: parent.userId } });
-    expect(await moveBook("", null, input("bogus", true))).toMatchObject({
+    expect(await moveBook(input("", "bogus"))).toMatchObject({
       ok: false,
       error: { code: "NOT_A_CHILD" },
     });
@@ -403,9 +321,9 @@ describe("moveBook server action", () => {
       throw new Error("invented refresh failure");
     });
 
-    expect(
-      await digestOf(() => moveBook(bookId, null, input("finished"))),
-    ).toContain(";/child/shelf?move=awaiting-parent;");
+    expect(await moveBook(input(bookId, "finished"))).toMatchObject({
+      ok: true,
+    });
     expect(await entryOf(childId, bookId)).toMatchObject({
       category: "finished",
       writeVersion: 1,

@@ -29,7 +29,7 @@ vi.mock("@/server/lib/db", async (importOriginal) => {
   return { ...real, withTransaction: vi.fn(real.withTransaction) };
 });
 
-const { getRatableBook, recordRating } = await import("./ratings");
+const { recordRating } = await import("./ratings");
 const { deleteChildRecords, ensureShelfIndexes } =
   await import("./shelf-collections");
 const { getShelfForParent } = await import("./parent-shelf");
@@ -100,11 +100,6 @@ describe("main flow (steps 2 to 5, POST-1, POST-2)", () => {
       const { session, childId } = await consentedChild();
       const bookId = await ratableBook(childId);
 
-      expect(await getRatableBook(session, bookId)).toEqual({
-        bookId,
-        title: "Moon Garden",
-        rating: null,
-      });
       expect(await recordRating(session, { bookId, rating: value })).toEqual({
         ok: true,
         data: { rating: value },
@@ -120,10 +115,6 @@ describe("main flow (steps 2 to 5, POST-1, POST-2)", () => {
           ratedAt: AT,
         },
       ]);
-      // A reload shows the saved choice.
-      expect(await getRatableBook(session, bookId)).toMatchObject({
-        rating: value,
-      });
     },
   );
 
@@ -138,13 +129,12 @@ describe("main flow (steps 2 to 5, POST-1, POST-2)", () => {
     ).toMatchObject([{ bookId, rating: "likedIt" }]);
   });
 
-  it("another child can neither read nor change the rating", async () => {
+  it("another child cannot change the rating", async () => {
     const { session, childId } = await consentedChild();
     const other = await consentedChild("Otter");
     const bookId = await ratableBook(childId);
     await recordRating(session, { bookId, rating: "lovedIt" });
 
-    expect(await getRatableBook(other.session, bookId)).toBeNull();
     expect(
       await recordRating(other.session, { bookId, rating: "notForMe" }),
     ).toMatchObject({ ok: false, error: { code: "NOT_RATABLE" } });
@@ -153,15 +143,9 @@ describe("main flow (steps 2 to 5, POST-1, POST-2)", () => {
     ]);
   });
 
-  it("no metrics: the read and the result hold the book, the rating and nothing else", async () => {
+  it("no metrics: the result holds the rating and nothing else", async () => {
     const { session, childId } = await consentedChild();
     const bookId = await ratableBook(childId);
-    const read = await getRatableBook(session, bookId);
-    expect(Object.keys(read ?? {}).sort()).toEqual([
-      "bookId",
-      "rating",
-      "title",
-    ]);
     const saved = await recordRating(session, { bookId, rating: "okay" });
     expect(saved).toEqual({ ok: true, data: { rating: "okay" } });
   });
@@ -173,7 +157,6 @@ describe("refusals (1a, 1b, draft or blocked)", () => {
     bookId: string,
     childId: string,
   ) {
-    expect(await getRatableBook(session, bookId)).toBeNull();
     expect(await recordRating(session, { bookId, rating: "lovedIt" })).toEqual({
       ok: false,
       error: {
@@ -220,7 +203,6 @@ describe("refusals (1a, 1b, draft or blocked)", () => {
     ["a malformed ID", "{$ne:null}"],
   ])("1a: %s", async (_label, bookId) => {
     const { session } = await consentedChild();
-    expect(await getRatableBook(session, bookId)).toBeNull();
     expect(
       await recordRating(session, { bookId, rating: "lovedIt" }),
     ).toMatchObject({ ok: false, error: { code: "NOT_RATABLE" } });

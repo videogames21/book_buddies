@@ -60,8 +60,8 @@ Review/export extends Accounts & Family with a read coordinator for linked paren
 | File / component | Reuse or change |
 |---|---|
 | `src/app/(parent)/parent/settings/page.tsx` | New minimal account-settings entry, linked from the parent area, with the UC step 1 link. This entry and its child-data page use the parent session check outside the onboarding redirect so a still-linked parent can reach retained data after revocation. The `/parent` gate routes a `revoked` family here (see Key decisions); [`families.ts`](../src/server/accounts-family/families.ts) `getOnboardingStep` gains that step. |
-| `src/app/(parent)/parent/settings/child-data/page.tsx`, `review-child-data.tsx`, `actions.ts`, `schema.ts` | New selector, password prompt, category view, download control and action boundaries. |
-| `src/app/(parent)/parent/settings/child-data/review-child-data.tsx` | #179: reuse the selector, password form and stale-response guard. Show a native modal dialog after a successful review, with focus returned to Review data when it closes. |
+| `src/app/(parent)/parent/settings/child-data/page.tsx`, `actions.ts`, `schema.ts` | Selector page, password prompt and action boundaries. |
+| `src/app/(parent)/parent/settings/child-data/review-child-data.tsx` | Category view and download control. #179: reuse the selector, password form and stale-response guard. Show a native modal dialog after a successful review, with focus returned to Review data when it closes. |
 | `src/app/(parent)/parent/settings/child-data/report-download.ts` (new, browser only) | Build from the freshly authorized report's allowlisted fields, readable values, field explanations, report styles and optional embedded avatar. Return one complete escaped UTF-8 HTML string for a temporary download Blob. The screen and file share the report model. |
 | `src/server/accounts-family/child-data.ts` | Reused coordinator; family-scoped snapshot and committed audit before release. |
 | Identity & Access export confirmations | Issue, consume and revoke a short-lived confirmation. Resolve the active database session ID from the authenticated request; keep the session ID and its cookie server-side. |
@@ -1928,7 +1928,7 @@ After implementation, manually choose the younger sibling, mistype the password,
 
 ## Changes to the architecture-of-record
 
-- §5.2 records the Identity & Access-owned `childDataExportConfirmations` collection. §8.2.7 excludes the opaque child-data download confirmation from logs.
+- §5.2 records the Identity & Access-owned `childDataExportConfirmations` collection. §8.2.8 says the confirmation writes take no consent lock. §8.2.7 excludes the opaque child-data download confirmation from logs.
 - §5.2 names the parent-only Child Identity Store reader. §8.2.9 includes the two review/export audit events. The `db.ts` `withTransaction` options and the `reauth-refused` security event extend §8.2.8 and §8.2.7 conventions in code, not architecture rules; the revoked-family `/parent/settings` route is this area's own page, no architecture change.
 
 _[Designing an area against real code is when the architecture's guesses meet reality. If this design needs a component the map does not have, moves a responsibility, or adds a dependency, **change [the architecture-of-record](architectural-design.md) in the same pull request** and list each change here in one line. If nothing changed, write "None". A design that silently disagrees with the architecture leaves two maps, and the agent will follow whichever it reads last.]_

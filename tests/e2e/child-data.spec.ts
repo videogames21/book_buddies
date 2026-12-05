@@ -166,11 +166,28 @@ test("a parent confirms their password to review and download the selected child
   expect(html).toContain("&lt;b&gt;Likes stories about the ocean&lt;/b&gt;");
   expect(html).not.toContain(bookId);
   expect(html).not.toContain("Private sibling note");
+  const offlineReport = await context.newPage();
+  const requests: string[] = [];
+  offlineReport.on("request", (request) => requests.push(request.url()));
+  await context.setOffline(true);
+  await offlineReport.setContent(html);
+  await expect(
+    offlineReport.getByRole("img", { name: "Child's selected character" }),
+  ).toBeVisible();
+  await expect(
+    offlineReport.getByText("<b>Likes stories about the ocean</b>", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(requests).toEqual([]);
+  await context.setOffline(false);
+  await offlineReport.close();
   await expect(
     dialog.getByRole("button", { name: "Download child data" }),
   ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review data" })).toBeFocused();
   await expect(page.getByText(/Likes stories/)).toHaveCount(0);
   await page.getByLabel("Child", { exact: true }).selectOption(siblingId);
   await expect(

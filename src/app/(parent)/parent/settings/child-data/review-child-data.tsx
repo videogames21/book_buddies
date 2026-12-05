@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type SubmitEvent,
@@ -102,6 +103,9 @@ export function ReviewChildData({
   const inFlight = useRef(false);
   const pageActive = useRef(false);
   const reportBody = useRef<HTMLDivElement>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
+  const restoreFocus = useRef(false);
   const confirmation = useRef<ActiveConfirmation | null>(null);
   const retryTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
@@ -142,6 +146,20 @@ export function ReviewChildData({
     setCanDownload(false);
     setFeedback("");
   }, [discard]);
+
+  function closeDialog() {
+    restoreFocus.current = true;
+    close();
+  }
+
+  useLayoutEffect(() => {
+    if (report || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    const target = reviewButton.current?.disabled
+      ? passwordField.current
+      : reviewButton.current;
+    target?.focus();
+  }, [report]);
 
   useEffect(() => {
     pageActive.current = true;
@@ -225,7 +243,7 @@ export function ReviewChildData({
         ) {
           setFeedback(result.error.message);
         } else {
-          close();
+          closeDialog();
           setMessage(result.error.message);
         }
         return;
@@ -243,7 +261,7 @@ export function ReviewChildData({
       setFeedback("Download offered.");
     } catch {
       if (request === generation.current) {
-        close();
+        closeDialog();
         setMessage(
           consumed
             ? "We couldn't create the file. Review the data again to download a copy."
@@ -284,6 +302,7 @@ export function ReviewChildData({
           <label>
             Your password{" "}
             <input
+              ref={passwordField}
               type="password"
               name="password"
               autoComplete="current-password"
@@ -292,17 +311,19 @@ export function ReviewChildData({
             />
           </label>
         </p>
-        <button disabled={busy || !childId}>Review data</button>
+        <button ref={reviewButton} disabled={busy || !childId}>
+          Review data
+        </button>
       </form>
       {message && <p role="alert">{message}</p>}
       {busy && !report && <p role="status">Checking your request…</p>}
       {report && (
-        <Popup label="Stored information" onClose={close} wide>
+        <Popup label="Stored information" onClose={closeDialog} wide>
           <div className={styles.report} ref={reportBody}>
             <header className={styles.toolbar}>
               <h2>Stored information</h2>
               <div className={styles.actions}>
-                <button type="button" onClick={close}>
+                <button type="button" onClick={closeDialog}>
                   Close report
                 </button>
                 <button

@@ -17,16 +17,13 @@ import {
   confirmFinish as saveConfirmation,
   declineFinish as saveDecline,
   getFinishState,
-  saveFinishNote as saveNote,
   type FinishErrorCode,
-  type FinishNoteErrorCode,
   type FinishState,
 } from "@/server/shelf/finish";
 import {
   confirmFinishSchema,
   declineFinishSchema,
   finishRecordId,
-  saveFinishNoteSchema,
 } from "./schema";
 
 export type FinishActionResult = ActionResult<
@@ -165,59 +162,6 @@ export async function declineFinish(
       "SAVE_FAILED",
       "We couldn't save that. Nothing was saved.",
       logUnexpectedError("declineFinish action", error),
-    );
-  }
-}
-
-export type FinishNoteActionResult = ActionResult<
-  { saved: true },
-  FinishNoteErrorCode | SessionErrorCode | "INVALID_INPUT"
->;
-
-/** UC-SHLF-par-finish-book 4c: session, zod, the family, screening, then Shelf. */
-export async function saveFinishNote(
-  _previous: FinishNoteActionResult | null,
-  form: FormData,
-): Promise<FinishNoteActionResult> {
-  try {
-    const session = await requireParent();
-    if (!session.ok) return session;
-    const parsed = saveFinishNoteSchema.safeParse({
-      childId: form.get("childId"),
-      bookId: form.get("bookId"),
-      note: form.get("note") ?? undefined,
-    });
-    if (!parsed.success)
-      return fail(
-        "INVALID_INPUT",
-        "Check the note before saving. It can be up to 250 characters.",
-      );
-    const input = parsed.data;
-    if (!(await getChildForFamily(session.data.familyId, input.childId))) {
-      return fail("CHILD_NOT_FOUND", "We couldn't find that child.");
-    }
-    let screening: ScreenResult | null = null;
-    if (input.note) {
-      try {
-        screening = screenNote(input.note);
-      } catch (error) {
-        logUnexpectedError("finish note screening", error);
-      }
-    }
-    const result = await saveNote(session.data, input, screening);
-    if (result.ok) {
-      try {
-        revalidatePath(`/parent/children/${input.childId}/shelf`);
-      } catch (error) {
-        logUnexpectedError("finish note refresh", error);
-      }
-    }
-    return result;
-  } catch (error) {
-    return fail(
-      "SAVE_FAILED",
-      "We couldn't save that. Nothing was saved.",
-      logUnexpectedError("saveFinishNote action", error),
     );
   }
 }

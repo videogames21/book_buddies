@@ -33,15 +33,21 @@ const { signOutChild } = await import("./sign-in/actions");
 const { auth } = await import("@/server/identity-access/auth");
 const { sessionCookie } =
   await import("@/server/identity-access/session-cookie");
-const { getDb } = await import("@/server/lib/db");
+const { getDb, withTransaction } = await import("@/server/lib/db");
+const { insertChildIdentity } =
+  await import("@/server/child-identity/child-identity");
 const { getChildDisplay } =
   await import("@/server/accounts-family/child-accounts");
 const mockedAuth = vi.mocked(
   auth as unknown as () => Promise<{ user: { id: string } } | null>,
 );
 
+/** A signed-in child with the age the dashboard's recommended books need. */
 async function signedInChild(nickname?: string) {
   const child = await insertSignedInChild(nickname);
+  await withTransaction((tx) =>
+    insertChildIdentity(tx, { childId: child.childId, age: 7, grade: "2" }),
+  );
   jar.set(sessionCookie().name, child.session.sessionToken);
   mockedAuth.mockResolvedValue({ user: { id: child.userId } });
   return child;
@@ -70,8 +76,18 @@ beforeEach(async () => {
   mockedAuth.mockReset();
 });
 
+/** The sections of a child with nothing yet, as the markup holds them. */
+const EMPTY_SECTIONS = [
+  "Recommended for You",
+  "No picks yet. Tap Get recommendations to ask for some!",
+  "My Shelf History",
+  "Nothing here yet. What you do with your books shows up here.",
+  "My Interests",
+  "Your chart fills in as you pick books.",
+];
+
 describe("/child home", () => {
-  it("shows the child's nickname and avatar, My Shelf, My recommendations, the quiz entry and Sign out, and nothing else", async () => {
+  it("shows the child's nickname and avatar once, My Shelf, My recommendations, the quiz entry, the three sections and Sign out, and nothing else", async () => {
     await insertSignedInChild("Otter");
     const { childId } = await signedInChild("Starfish");
     // Not the fixture's usual avatar, so the page has to read this child's.
@@ -80,15 +96,18 @@ describe("/child home", () => {
     const text = html.split(/<[^>]*>/).filter(Boolean);
     // The quiz entry shows now that its Catalog guard exists (OI-58; design/rec.md).
     expect(text).toEqual([
+      "Sign out",
       "Starfish",
       "My Shelf",
       "My recommendations",
       "Get recommendations",
-      "Sign out",
+      ...EMPTY_SECTIONS,
     ]);
     expect(html).toContain('href="/child/shelf"');
     expect(html).toContain('href="/child/recommendations"');
     expect(html).toContain("7.png");
+    // One avatar, now that the home page and the dashboard are one.
+    expect(html.match(/<img /g)).toHaveLength(1);
   });
 
   it("leaves the quiz entry out while the quiz is unavailable", async () => {
@@ -98,10 +117,11 @@ describe("/child home", () => {
     await signedInChild("Starfish");
     const html = renderToStaticMarkup(await ChildHomePage());
     expect(html.split(/<[^>]*>/).filter(Boolean)).toEqual([
+      "Sign out",
       "Starfish",
       "My Shelf",
       "My recommendations",
-      "Sign out",
+      ...EMPTY_SECTIONS,
     ]);
     guard.mockRestore();
   });

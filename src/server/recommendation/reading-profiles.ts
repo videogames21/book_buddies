@@ -162,7 +162,7 @@ export async function isOnboardingComplete(
 /** Derives ranking weights for the session's child without returning their stored profile. */
 export async function getQuizOnboardingWeights(
   childId: string,
-  tx: Tx,
+  tx?: Tx,
 ): Promise<Map<string, number>> {
   const profile = await getDb()
     .collection<ReadingProfileDocument>(READING_PROFILES)

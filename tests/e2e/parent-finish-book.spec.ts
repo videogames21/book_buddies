@@ -468,3 +468,54 @@ test("Edit note changes and clears a confirmed book's note, and the child never 
     await childContext.close();
   }
 });
+
+test("a removed book's note is still editable at the pop-up's URL (4c)", async ({
+  context,
+  page,
+}) => {
+  const { familyId } = await signInParent(context, {
+    parentRole: "main",
+    consentConfirmed: true,
+  });
+  const db = await e2eDb();
+  const childId = randomUUID();
+  await db
+    .collection<{ _id: string; [field: string]: unknown }>("children")
+    .insertOne({
+      _id: childId,
+      familyId,
+      nickname: "Reader",
+      avatar: "1-1",
+      createdAt: new Date(),
+    });
+  const bookId = await addBook("Moon Garden");
+  await shelve(childId, bookId, "finished");
+  const path = `/parent/children/${childId}/shelf?finish=${bookId}`;
+  await page.goto(path);
+  await finishPopup(page)
+    .getByRole("button", { name: "Confirm finished", exact: true })
+    .click();
+  await page.getByLabel("Note (optional)").fill("Loves moon stories");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await finishPopup(page).getByRole("button", { name: "Done" }).click();
+
+  const book = await openBook(page);
+  await book.getByRole("button", { name: "Remove from shelf" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Back to Reader’s shelf" }).click();
+  await expect(
+    page.getByText("Reader has no books on the shelf"),
+  ).toBeVisible();
+
+  await page.goto(path);
+  const note = page.getByLabel("Your note about this book");
+  await expect(note).toHaveValue("Loves moon stories");
+  await note.fill("Try more space adventures");
+  await page.getByRole("button", { name: "Save note", exact: true }).click();
+  await expect(finishPopup(page).getByRole("status")).toHaveText("Saved");
+  await page.reload();
+  await expect(note).toHaveValue("Try more space adventures");
+  expect(
+    await db.collection("shelfEntries").countDocuments({ childId, bookId }),
+  ).toBe(0);
+});

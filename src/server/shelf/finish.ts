@@ -198,14 +198,7 @@ export async function confirmFinish(
   input: FinishInput,
   screening: ScreenResult | null,
 ): Promise<FinishResult> {
-  const {
-    childId,
-    bookId,
-    expectedEntryId,
-    expectedWriteVersion,
-    attemptId,
-    note,
-  } = input;
+  const { childId, bookId, attemptId, note } = input;
   const key = { childId, bookId };
   const confirmationId = new ObjectId(attemptId);
   const confirmed = () => ok({ state: "confirmed" as const });
@@ -229,20 +222,7 @@ export async function confirmFinish(
         throw new Refusal("BOOK_NOT_AVAILABLE");
 
       const updated = await entries().updateOne(
-        {
-          _id: new ObjectId(expectedEntryId),
-          ...key,
-          category: "finished",
-          ...(expectedWriteVersion === 0
-            ? {
-                $or: [
-                  { writeVersion: 0 },
-                  { writeVersion: { $exists: false } },
-                  { writeVersion: { $type: "null" as const } },
-                ],
-              }
-            : { writeVersion: expectedWriteVersion }),
-        },
+        awaitingEntryFilter(input),
         { $inc: { writeVersion: 1 }, $unset: { previousCategory: "" } },
         { session: tx },
       );

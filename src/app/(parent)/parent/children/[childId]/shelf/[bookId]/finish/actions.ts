@@ -204,7 +204,15 @@ export async function saveFinishNote(
         logUnexpectedError("finish note screening", error);
       }
     }
-    return await saveNote(session.data, input, screening);
+    const result = await saveNote(session.data, input, screening);
+    if (result.ok) {
+      try {
+        revalidatePath(`/parent/children/${input.childId}/shelf`);
+      } catch (error) {
+        logUnexpectedError("finish note refresh", error);
+      }
+    }
+    return result;
   } catch (error) {
     return fail(
       "SAVE_FAILED",

@@ -195,6 +195,9 @@ describe("saveFinishNote action (UC-SHLF-par-finish-book 4c)", () => {
       },
       screening,
     );
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      "/parent/children/child-finish-screening/shelf",
+    );
   });
 
   it("an empty note clears it without screening", async () => {

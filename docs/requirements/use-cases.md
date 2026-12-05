@@ -930,7 +930,7 @@ _The two quiz use cases are mutually exclusive. Which one a request enters is de
 **Extensions:**
 
 - 1a. If onboarding is already complete, raise an error to the parent. The kid should still be able to access their account like normal.
-- 4a. The Parent tries to add a favorite book that is not in the seed catalog, or one the Parent has reported for this child (`BR-parent-report-book`). The system does not accept it; the search only offers catalog books the child may be shown, so the recommender can use the entry.
+- 4a. The Parent tries to add a favorite book that is not in the seed catalog, or one the Parent has reported for this child (`BR-parent-report-book`). The system does not accept it; the search only offers active catalog books that are not reported for this child, so the recommender can use the entry.
 - 5a. The system fails to save the onboarding profile. The system displays an error and keeps every selection the Parent has made so far in the form; onboarding is not marked complete.
 - 5b. The family's consent was revoked before the save (`UC-PAR-revoke-consent`). The system saves nothing, does not mark onboarding complete, and tells the Parent that consent was withdrawn.
 

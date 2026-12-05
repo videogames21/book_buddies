@@ -9,16 +9,20 @@
 .main {
   margin-left: auto;
 }
-/* About 360 px: one column, main action on top. */
+/*
+ * About 360 px: one column in source order, secondary above main, so the order on screen
+ * is the Tab order at every width (§8.2.12).
+ */
 @media (max-width: 22.5rem) {
   .row {
-    flex-direction: column-reverse;
+    flex-direction: column;
     align-items: stretch;
   }
   .main {
     margin-left: 0;
   }
-  .row > * > * {
+  /* Every control fills the width, including a button inside a form. */
+  .row :is(a, button, form) {
     width: 100%;
   }
 }

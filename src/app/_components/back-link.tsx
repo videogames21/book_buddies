@@ -9,7 +9,7 @@ import styles from "./back-link.module.css";
 export function BackLink({ href, page }: { href: string; page: string }) {
   return (
     <Link className={styles.back} href={href} prefetch={false}>
-      <span aria-hidden="true">← </span>Back to {page}
+      <span aria-hidden="true">←</span>Back to {page}
     </Link>
   );
 }

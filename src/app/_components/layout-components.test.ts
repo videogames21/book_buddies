@@ -22,13 +22,11 @@ describe("BackLink", () => {
 
   it("opens the fixed page it is given and names it", () => {
     expect(html).toMatch(/^<a [^>]*href="\/child\/shelf"/);
-    expect(textOf(html)).toBe("← Back to my shelf");
+    expect(textOf(html)).toBe("←Back to my shelf");
   });
 
   it("hides the arrow from screen readers", () => {
-    expect(html).toContain(
-      '<span aria-hidden="true">← </span>Back to my shelf',
-    );
+    expect(html).toContain('<span aria-hidden="true">←</span>Back to my shelf');
   });
 });
 

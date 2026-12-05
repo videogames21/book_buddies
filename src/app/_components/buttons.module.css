@@ -32,7 +32,7 @@
   background: var(--color-text);
 }
 .secondary:hover:not(:disabled) {
-  background: var(--color-background);
+  background: color-mix(in srgb, var(--color-brand) 8%, transparent);
 }
 .danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-danger) 8%, transparent);

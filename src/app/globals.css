@@ -34,7 +34,9 @@ body {
   font-family: system-ui, sans-serif;
   line-height: 1.6;
 }
-body > main {
+body > main,
+/* A plain <main> inside a shell gets the same default. */
+body > :where([data-audience]) > main {
   max-width: 48rem;
   margin: 3rem auto;
   padding: var(--space-6);

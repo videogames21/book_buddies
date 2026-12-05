@@ -68,7 +68,8 @@ password again and select **Download child data** to export the same records as 
 
 **See a child's shelf.**
 
-1. Open `/child/sign-in` and sign in as `demo_reader`. Tap **My Shelf**.
+1. Open `/child/sign-in` and sign in as `demo_reader`. You land on the home screen,
+   which is the child's dashboard. Tap **My Shelf**.
 2. Two notices pop up, one at a time. Tap **OK** and one does not show again;
    Escape or a tap outside only puts it away for this visit.
 3. The four shelves fit on one screen: a confirmed book in **Reading Now**, a full
@@ -78,7 +79,7 @@ password again and select **Download child data** to export the same records as 
 4. Tap a book for its details and actions. **Move** asks "Move where?". A book can
    also be dragged to another shelf (on a touch screen, press and hold it first).
    Dragging the grayed book off **Finished** asks before it moves.
-   **My Dashboard** still opens a placeholder.
+   **Home** goes back to the dashboard.
 5. For the parent's view, use a private window, sign in as
    `demo-shelf-parent@example.test` and open `/parent/shelf`.
 

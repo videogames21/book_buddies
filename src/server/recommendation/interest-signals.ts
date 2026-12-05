@@ -100,7 +100,7 @@ const MAX_INTERESTS = 6;
  */
 export const INTEREST_STRENGTH_CAP = 6;
 
-/** `strength` is between 0 and 1 and stays on the server (§8.2.11). */
+/** `strength` is between 0 and 1 and is never shown as a number (§8.2.11). */
 export type Interest = { key: string; label: string; strength: number };
 
 /**

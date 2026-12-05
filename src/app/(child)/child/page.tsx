@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { CATEGORY_LABELS, RATING_LABELS } from "@/app/_shelf/categories";
 import { avatarSrc } from "@/server/accounts-family/avatars";
 import { getChildDisplay } from "@/server/accounts-family/child-accounts";
 import { requireChild } from "@/server/identity-access/sessions";
@@ -45,21 +46,6 @@ const GROUP_LABELS: Record<HistoryGroupName, string> = {
   thisWeek: "This week",
   earlier: "Earlier",
 };
-
-const CATEGORY_LABELS = {
-  readingNow: "Reading Now",
-  wantToRead: "Want to Read",
-  maybeLater: "Maybe Later",
-  finished: "Finished",
-} as const;
-
-// Words, never a number (BR-kid-no-metrics).
-const RATING_LABELS = {
-  lovedIt: "Loved it",
-  likedIt: "Liked it",
-  okay: "It was okay",
-  notForMe: "Not for me",
-} as const;
 
 function lineText(line: HistoryLine): string {
   switch (line.kind) {

@@ -330,6 +330,20 @@ function fieldPurpose(categoryKey: string, key: string) {
     : "Part of the record described above.";
 }
 
+function bookRecordSummary(
+  categoryKey: string,
+  record: ChildDataRecord,
+  title: string,
+): string {
+  if (categoryKey === "shelf") {
+    return `${title} (${"confirmedAt" in record ? "finish confirmed" : "shelf entry"})`;
+  }
+  if (categoryKey === "reports") {
+    return `${title} (${record.kind === "report" ? "report" : "exclusion"})`;
+  }
+  return title;
+}
+
 export function buildChildDataReport(snapshot: ChildDataSnapshot) {
   return snapshot.categories.map((category) => {
     let batchNumber = 0;
@@ -341,7 +355,11 @@ export function buildChildDataReport(snapshot: ChildDataSnapshot) {
           : recordHeading(category.key, record, snapshot.bookTitles);
       const summary =
         typeof record.bookId === "string"
-          ? bookTitle(record.bookId, snapshot.bookTitles)
+          ? bookRecordSummary(
+              category.key,
+              record,
+              bookTitle(record.bookId, snapshot.bookTitles),
+            )
           : category.key === "recommendations"
             ? heading
             : null;

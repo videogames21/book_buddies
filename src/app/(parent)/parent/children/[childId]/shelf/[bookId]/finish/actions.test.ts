@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ScreenResult } from "@/server/safety-flagging/screen-note";
-import { confirmFinish, saveFinishNote } from "./actions";
+import { confirmFinish, declineFinish, saveFinishNote } from "./actions";
 
 const mocks = vi.hoisted(() => ({
   getChildForFamily: vi.fn(),
   requireParent: vi.fn(),
   revalidatePath: vi.fn(),
   saveConfirmation: vi.fn(),
+  saveDecline: vi.fn(),
   saveNote: vi.fn(),
   screenNote: vi.fn(),
 }));
@@ -24,6 +25,7 @@ vi.mock("@/server/safety-flagging/screen-note", () => ({
 }));
 vi.mock("@/server/shelf/finish", () => ({
   confirmFinish: mocks.saveConfirmation,
+  declineFinish: mocks.saveDecline,
   saveFinishNote: mocks.saveNote,
 }));
 
@@ -109,6 +111,58 @@ describe("confirmFinish note screening", () => {
     } finally {
       log.mockRestore();
     }
+  });
+});
+
+describe("declineFinish action (UC-SHLF-par-finish-book 4b)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireParent.mockResolvedValue(session);
+    mocks.getChildForFamily.mockResolvedValue(true);
+    mocks.saveDecline.mockResolvedValue({
+      ok: true,
+      data: { state: "declined" },
+    });
+  });
+
+  it("passes the page fields, never a note, and the session's parent to Shelf", async () => {
+    const result = await declineFinish(null, form("ignored note"));
+
+    expect(result).toEqual({ ok: true, data: { state: "declined" } });
+    expect(mocks.screenNote).not.toHaveBeenCalled();
+    expect(mocks.saveDecline).toHaveBeenCalledWith(session.data, {
+      childId: "child-finish-screening",
+      bookId: "book-finish-screening",
+      expectedEntryId: "dddddddddddddddddddddddd",
+      expectedWriteVersion: 0,
+      attemptId: "eeeeeeeeeeeeeeeeeeeeeeee",
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/child/shelf");
+  });
+
+  it("refuses a malformed attempt ID before reaching Shelf", async () => {
+    const data = form();
+    data.set("attemptId", "not-an-object-id");
+
+    const result = await declineFinish(null, data);
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
+    expect(mocks.saveDecline).not.toHaveBeenCalled();
+  });
+
+  it("refuses a child outside the family before reaching Shelf", async () => {
+    mocks.getChildForFamily.mockResolvedValue(null);
+
+    const result = await declineFinish(null, form());
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "CHILD_NOT_FOUND" },
+    });
+    expect(mocks.saveDecline).not.toHaveBeenCalled();
   });
 });
 

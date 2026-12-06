@@ -218,9 +218,12 @@ test("after OK, Back does not bring the notice back", async ({
   const { childId } = await signInChild(context);
   await withIdentity(childId);
   const db = await e2eDb();
-  await db
-    .collection("childNotices")
-    .insertOne({ childId, kind: "finish-declined", createdAt: new Date() });
+  await db.collection("childNotices").insertOne({
+    childId,
+    kind: "finish-declined",
+    declinedBookId: "declined-book",
+    createdAt: new Date(),
+  });
   await openShelf(page);
   await page.getByRole("button", { name: "OK" }).click();
   await expect(page.getByText(FINISH_NOTICE)).toHaveCount(0);
@@ -287,9 +290,12 @@ test("an OK that cannot be sent keeps the notice and can be tried again", async 
 }) => {
   const { childId } = await signInChild(context);
   const db = await e2eDb();
-  await db
-    .collection("childNotices")
-    .insertOne({ childId, kind: "finish-declined", createdAt: new Date() });
+  await db.collection("childNotices").insertOne({
+    childId,
+    kind: "finish-declined",
+    declinedBookId: "declined-book",
+    createdAt: new Date(),
+  });
   await openShelf(page);
   await page.route("**/child/shelf", (route) =>
     route.request().method() === "POST" ? route.abort() : route.fallback(),
@@ -310,9 +316,12 @@ for (const now of ["signed out", "signed in as a parent"] as const) {
   }) => {
     const { childId, sessionId } = await signInChild(context);
     const db = await e2eDb();
-    await db
-      .collection("childNotices")
-      .insertOne({ childId, kind: "finish-declined", createdAt: new Date() });
+    await db.collection("childNotices").insertOne({
+      childId,
+      kind: "finish-declined",
+      declinedBookId: "declined-book",
+      createdAt: new Date(),
+    });
     await openShelf(page);
     if (now === "signed out") {
       await db.collection("sessions").deleteOne({ _id: sessionId });

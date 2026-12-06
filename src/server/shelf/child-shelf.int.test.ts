@@ -33,7 +33,12 @@ const removalNotice = (bookId: string, childId = CHILD) =>
 const finishNotice = () =>
   getDb()
     .collection("childNotices")
-    .insertOne({ childId: CHILD, kind: "finish-declined", createdAt: on(1) });
+    .insertOne({
+      childId: CHILD,
+      kind: "finish-declined",
+      declinedBookId: "declined-book",
+      createdAt: on(1),
+    });
 
 const shelf = () => getShelfForChild(CHILD);
 const allEntries = async () =>
@@ -222,7 +227,12 @@ describe("getShelfForChild", () => {
     await getDb()
       .collection("childNotices")
       .insertMany([
-        { childId: CHILD, kind: "finish-declined", createdAt: on(2) },
+        {
+          childId: CHILD,
+          kind: "finish-declined",
+          declinedBookId: "declined-book",
+          createdAt: on(2),
+        },
         {
           childId: CHILD,
           kind: "book-removed",

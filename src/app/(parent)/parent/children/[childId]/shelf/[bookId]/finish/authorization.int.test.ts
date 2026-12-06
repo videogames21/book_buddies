@@ -14,6 +14,7 @@ import { insertUserWithRole } from "../../../../../../../../../tests/fixtures/us
 import { resetDatabase } from "../../../../../../../../../tests/integration/db";
 import {
   confirmFinish as confirmFinishAction,
+  declineFinish as declineFinishAction,
   loadFinish,
   saveFinishNote as saveFinishNoteAction,
 } from "./actions";
@@ -169,6 +170,47 @@ describe("parent finish action authorization", () => {
       error: { code: "NOT_SIGNED_IN" },
     });
     await expectNoConfirmationWrites();
+  });
+
+  it("the decline action refuses another family's child without writing", async () => {
+    signInAs(foreignParent.userId);
+
+    const result = await declineFinishAction(null, await finishForm());
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "CHILD_NOT_FOUND" },
+    });
+    await expectNoConfirmationWrites();
+    expect(await getDb().collection("childNotices").countDocuments()).toBe(0);
+  });
+
+  it.each([
+    ["child", "NOT_A_PARENT"],
+    ["admin", "NOT_A_PARENT"],
+    [null, "NOT_SIGNED_IN"],
+  ] as const)(
+    "the decline action checks a %s session before malformed form data",
+    async (role, code) => {
+      if (role) signInAs((await insertUserWithRole(role)).userId);
+      else signInAs(null);
+
+      const result = await declineFinishAction(null, new FormData());
+
+      expect(result).toMatchObject({ ok: false, error: { code } });
+      await expectNoConfirmationWrites();
+      expect(await getDb().collection("childNotices").countDocuments()).toBe(0);
+    },
+  );
+
+  it("the decline action moves the family's own awaiting book back", async () => {
+    const result = await declineFinishAction(null, await finishForm());
+
+    expect(result).toEqual({ ok: true, data: { state: "declined" } });
+    expect(
+      await getDb().collection("shelfEntries").findOne({ childId, bookId }),
+    ).toMatchObject({ category: "readingNow" });
+    expect(await getDb().collection("childNotices").countDocuments()).toBe(1);
   });
 
   it("the note action refuses another family's child and any non-parent session", async () => {

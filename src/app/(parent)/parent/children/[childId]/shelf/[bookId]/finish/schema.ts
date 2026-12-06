@@ -28,3 +28,10 @@ export const confirmFinishSchema = z.object({
     })
     .optional(),
 });
+
+/** "Edit note" (4c): an empty note after trimming clears it. */
+export const saveFinishNoteSchema = confirmFinishSchema.pick({
+  childId: true,
+  bookId: true,
+  note: true,
+});

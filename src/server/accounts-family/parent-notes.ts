@@ -59,6 +59,13 @@ export async function ensureParentNoteIndexes(db: Db): Promise<void> {
     .createIndex({ childId: 1, bookId: 1, savedAt: -1 });
 }
 
+/** A book's current finish note: the latest with that book and not superseded. */
+const currentFinishNote = (childId: string, bookId: string) => ({
+  childId,
+  bookId,
+  supersededAt: { $exists: false },
+});
+
 export async function getFinishNote(
   familyId: string,
   childId: string,
@@ -67,11 +74,55 @@ export async function getFinishNote(
   if (!(await getChildForFamily(familyId, childId))) return null;
   const note = await getDb()
     .collection<{ text: string }>("parentNotes")
-    .findOne(
-      { childId, bookId, supersededAt: { $exists: false } },
-      { sort: { savedAt: -1, _id: -1 }, projection: { _id: 0, text: 1 } },
-    );
+    .findOne(currentFinishNote(childId, bookId), {
+      sort: { savedAt: -1, _id: -1 },
+      projection: { _id: 0, text: 1 },
+    });
   return note?.text ?? null;
+}
+
+/**
+ * UC-SHLF-par-finish-book 4c and 8c, inside the note edit's transaction: the book's
+ * current note is deleted, unless it is flagged, in which case it is kept with
+ * `supersededAt` for UC-ADM-flag-review and its open flag is left alone. Two edits at
+ * once both write the current note, so they conflict and the later one wins
+ * (design/shlf.md, "Two parents editing the same note: the later save wins", confirmed
+ * by the developer on 2026-12-03). The caller has checked the child's family on `tx`.
+ */
+export async function replaceFinishNoteInTx(
+  tx: Tx,
+  childId: string,
+  bookId: string,
+): Promise<void> {
+  const notes = getDb().collection("parentNotes");
+  await notes.updateMany(
+    { ...currentFinishNote(childId, bookId), flag: "flagged" },
+    { $set: { supersededAt: now() } },
+    { session: tx },
+  );
+  await notes.deleteMany(
+    { ...currentFinishNote(childId, bookId), flag: { $ne: "flagged" } },
+    { session: tx },
+  );
+}
+
+/**
+ * The `_id` of the book's current finish note at majority read concern, or `null`,
+ * for the read-back after a note edit's unknown commit (design/shlf.md, Components).
+ * The caller has checked the child's family.
+ */
+export async function getCurrentFinishNoteId(
+  childId: string,
+  bookId: string,
+): Promise<ObjectId | null> {
+  const note = await getDb()
+    .collection("parentNotes")
+    .findOne(currentFinishNote(childId, bookId), {
+      sort: { savedAt: -1, _id: -1 },
+      projection: { _id: 1 },
+      readConcern: { level: "majority" },
+    });
+  return note?._id instanceof ObjectId ? note._id : null;
 }
 
 const noteKeys = new Map<string, readonly string[]>([

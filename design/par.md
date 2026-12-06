@@ -5,9 +5,9 @@
 **Area:** `UC-PAR`
 
 > **Realizes:** `UC-PAR-review-child-data`, `FR-DATA-review`, `UC-PAR-create-kid-account`, `UC-PAR-onboarding`, `FR-ACCT-parent-first`, `FR-ACCT-credentials`, `FR-ACCT-child-display` (collecting the nickname), `FR-ACCT-consent`, `FR-ACCT-consent-confirm`, `FR-ONB-profile`, `FR-ONB-level-optional`, `FR-NOTE-parent-note`, `FR-NOTE-flagging`, `FR-DATA-notice`, `DI-consent-record`, `SEC-signin-throttling` (Main Parent sign-in, `OI-44`; review/export password re-entry, `OI-63`; and the password re-check of `UC-PAR-delete-kid-account`), `UC-PAR-report-book`, `FR-PAR-report-book`, `DI-report-exclusion`, `UC-PAR-delete-kid-account`, `FR-DATA-removal` (the whole-account path), `DI-disposal`, `UC-PAR-suggest-book`, `FR-REC-parent-suggest`, `FEAT-parent-suggest-book`, `UC-PAR-revoke-consent` (with the "stop future collection/use" part of `FR-DATA-review`, and the revocation date and method of `DI-consent-record`), `UC-PAR-approve-shelf-request` and `FR-SHLF-search-approval` (conditional proposal, #68)
-> **Depends on:** `BR-parent-account-linked`, `BR-parent-creates-kid-account`, `BR-parent-account-structure`, `BR-kid-data-stored`, `BR-kid-anonymous-profile`, `BR-coppa-parental-consent`, `BR-coppa-notice`, `BR-coppa-minimization`, `BR-coppa-retention`, `BR-coppa-no-third-party-disclosure`, `BR-no-reading-level-assessment`, `BR-reading-level-parent-entered`, `BR-reading-level-proxy`, `BR-admin-limited-view`, `BR-parent-note`, `BR-note-safety-flagging`, `DI-child-id`, `DI-child-stored`, `DI-child-credentials`, `DI-parent-note`, `DI-minimization`, `DI-integrity`, `DI-pii-segregation`, `DI-field-tables`, `DI-acquire`, `DI-retention`, `SEC-auth`, `SEC-role-authorization`, `SEC-pii-boundary`, `SAF-flag-delivery`, `CI-email-parent`, `SI-email-provider`, `DE-email-provider`, `KD-pii-segregation`, `KD-auth-sessions`, `KD-admin-flag-review`, `KD-time-rules-on-read`, `OI-21`, `OI-22`; for `UC-PAR-report-book`: `BR-parent-report-book`, `BR-parent-ultimate-say`, `BR-parent-shelf-removal`, `KD-book-exclusion`, `SAF-child-content`, `CI-in-app-alerts`, `ROB-no-data-loss`, `USE-parent-light`, `FR-DATA-removal`, `OI-25`, and the shelf data model and "Report" link of [`design/shlf.md`](shlf.md); for `UC-PAR-delete-kid-account`: `BR-coppa-parent-rights`, `FR-DATA-review`, `OI-18`, `OI-27`, `OI-42`, `OI-59`; for `UC-PAR-review-child-data`: `BR-coppa-parent-rights`, `BR-coppa-retention`, `OI-25`, `OI-27`, `OI-50`, `OI-63` and `OI-64`; for `UC-PAR-suggest-book`: `BR-parent-rec-not-forced`, `BR-parent-report-book`, `BR-kid-data-stored`, `BR-coppa-parental-consent`, `KD-book-exclusion`, `SAF-child-content`, `DI-catalog-status`, `DI-report-exclusion`, `OI-25`, `OI-45`, and `requireChild()` of [`design/shlf.md`](shlf.md); for `UC-PAR-revoke-consent`: `BR-coppa-parent-rights`, `BR-coppa-parental-consent`, `BR-coppa-retention`, `SEC-signin-throttling`, `SEC-role-authorization`, `OI-21`, `OI-22`, `OI-25`, `OI-36`, `OI-45`, `OI-85`, `OI-86`, child sign-in and `requireChild()` of [`design/shlf.md`](shlf.md), and `saveOnboardingProfile` of [`design/rec.md`](rec.md)
+> **Depends on:** `BR-parent-account-linked`, `BR-parent-creates-kid-account`, `BR-parent-account-structure`, `BR-kid-data-stored`, `BR-kid-anonymous-profile`, `BR-coppa-parental-consent`, `BR-coppa-notice`, `BR-coppa-minimization`, `BR-coppa-retention`, `BR-coppa-no-third-party-disclosure`, `BR-no-reading-level-assessment`, `BR-reading-level-parent-entered`, `BR-reading-level-proxy`, `BR-admin-limited-view`, `BR-parent-note`, `BR-note-safety-flagging`, `DI-child-id`, `DI-child-stored`, `DI-child-credentials`, `DI-parent-note`, `DI-minimization`, `DI-integrity`, `DI-pii-segregation`, `DI-field-tables`, `DI-acquire`, `DI-retention`, `SEC-auth`, `SEC-role-authorization`, `SEC-pii-boundary`, `SAF-flag-delivery`, `CI-email-parent`, `SI-email-provider`, `DE-email-provider`, `KD-pii-segregation`, `KD-auth-sessions`, `KD-admin-flag-review`, `KD-time-rules-on-read`, `OI-21`, `OI-22`; for `UC-PAR-report-book`: `BR-parent-report-book`, `BR-parent-ultimate-say`, `BR-parent-shelf-removal`, `KD-book-exclusion`, `SAF-child-content`, `CI-in-app-alerts`, `ROB-no-data-loss`, `USE-parent-light`, `FR-DATA-removal`, `OI-25`, and the shelf data model and "Report" link of [`design/shlf.md`](shlf.md); for `UC-PAR-delete-kid-account`: `BR-coppa-parent-rights`, `FR-DATA-review`, `OI-18`, `OI-27`, `OI-42`, `OI-59`; for `UC-PAR-review-child-data`: `BR-coppa-parent-rights`, `BR-coppa-retention`, `OI-25`, `OI-27`, `OI-50`, `OI-63` and `OI-64`; for `UC-PAR-suggest-book`: `BR-parent-rec-not-forced`, `BR-parent-report-book`, `BR-kid-data-stored`, `BR-coppa-parental-consent`, `KD-book-exclusion`, `SAF-child-content`, `DI-catalog-status`, `DI-report-exclusion`, `OI-25`, `OI-45`, and `requireChild()` of [`design/shlf.md`](shlf.md); for `UC-PAR-revoke-consent`: `BR-coppa-parent-rights`, `BR-coppa-parental-consent`, `BR-coppa-retention`, `SEC-signin-throttling`, `SEC-role-authorization`, `OI-21`, `OI-22`, `OI-25`, `OI-36`, `OI-45`, `OI-85`, `OI-86`, child sign-in and `requireChild()` of [`design/shlf.md`](shlf.md), and `saveOnboardingProfile` of [`design/rec.md`](rec.md); for `UC-PAR-approve-shelf-request`: `OI-96` and `OI-97`.
 > **See:** [use cases, PAR area](../docs/requirements/use-cases.md#par-parent-feature-area), [specification](../docs/requirements/software-requirements-specification.md), [business rules](../docs/requirements/business-rules.md), [glossary](../docs/requirements/project-glossary.md), [COPPA design requirements](../docs/coppa/coppa-design-requirements.md), [team decisions](../docs/Team_Decisions.md), [architecture-of-record](architectural-design.md)
-> **Designed against:** `3493672` for `UC-PAR-create-kid-account` (no application code existed then); `d8beec6` for `UC-PAR-onboarding` (the child-account slice is built); `9783e44` for `UC-PAR-report-book` (Shelf is designed in `design/shlf.md` but has no code; Recommendation batches and Notification have neither); `8aadd95` for `UC-PAR-delete-kid-account` (rebased onto `main` after #98, #106, #108 and #110; the child-account, onboarding, sign-in and `UC-REC-kid-onboarding` slices are built); `43049ba` for `UC-PAR-review-child-data` (including parent onboarding and the child-deletion design); `10eebbc` for `UC-PAR-suggest-book` (the Catalog's `listPickerBooks` and `findActiveBookIds` are built; Shelf, `book-reports.ts`, `lockConsentForWrite`, `getBooksForShelf` and the child session are designed but not built); `e7123d5` for `UC-PAR-revoke-consent` (child sign-in, `lockConsentForWrite` and its callers, `deleteChild`, `verifyParentPassword`, the `/parent/settings` page and `getOnboardingStep`'s `revoked` step are built)
+> **Designed against:** `3493672` for `UC-PAR-create-kid-account` (no application code existed then); `d8beec6` for `UC-PAR-onboarding` (the child-account slice is built); `9783e44` for `UC-PAR-report-book` (Shelf is designed in `design/shlf.md` but has no code; Recommendation batches and Notification have neither); `8aadd95` for `UC-PAR-delete-kid-account` (rebased onto `main` after #98, #106, #108 and #110; the child-account, onboarding, sign-in and `UC-REC-kid-onboarding` slices are built); `43049ba` for `UC-PAR-review-child-data` (including parent onboarding and the child-deletion design); `10eebbc` for `UC-PAR-suggest-book` (the Catalog's `listPickerBooks` and `findActiveBookIds` are built; Shelf, `book-reports.ts`, `lockConsentForWrite`, `getBooksForShelf` and the child session are designed but not built); `e7123d5` for `UC-PAR-revoke-consent` (child sign-in, `lockConsentForWrite` and its callers, `deleteChild`, `verifyParentPassword`, the `/parent/settings` page and `getOnboardingStep`'s `revoked` step are built); `731c6f4` for the conditional `UC-PAR-approve-shelf-request` proposal.
 > **Revised for:** issue #171 (Unified Page Layout), 2026-12-03, against `main` at `ef2548e`: parent sign-in and sign-up become the Grown-up side of the shared sign-in page (architecture §8.1, §8.2.12). Team proposal until the Stage A pull request is approved; the code changes in Stage C.
 
 ---
@@ -52,10 +52,7 @@ The Parent area owns families: Main and Sub Parents, consent, child accounts, th
 
 `UC-PAR-revoke-consent` lets the Main Parent withdraw the family's consent. It is **per family** in V1: one revocation covers every child of the family (`OI-45`, team proposal 2026-12-01, for the client to confirm). Revocation is one transaction coordinated by Accounts & Family. A conditional update of the family's **Consent Record** sets `revokedAt` and `revokeMethod`, matching only while `confirmedAt` is set and `revokedAt` is absent. In the same transaction, Identity & Access deletes every database session of every child in the family together with those sessions' `childSessionEnds` records (§8.2.8). Every write that collects or adds a child's data for the service writes that same document, through `lockConsentForWrite` or `createChild`'s `childCreationVersion`, so each one either commits before the revocation or matches nothing after it. Four such writes only read consent today: child sign-in, `saveOnboardingProfile`, `confirmBatch` and `removeBookFromBatch`. This design adds the lock to all four, and to the timeout release of batches. Writes that only remove data or keep children safe take no lock (key decision "What the revocation writes"). The child's data is **kept** (POST-4), and the parent is offered `UC-PAR-delete-kid-account` for each child (and `UC-PAR-delete-child-data` once it is designed). The parent's own session stays. `/parent` already routes a revoked family to `/parent/settings`, where review and export keep working. The confirmation email gains a plain link to the revoke page. This use case changes §8.1 and §8.2.8 of the architecture-of-record.
 
-**Conditional design, issue #68.** `UC-PAR-approve-shelf-request` would let linked parents decide requests created by
-`UC-SHLF-manual-search` (#82). Shelf owns the request lifecycle (architecture §5.2). The parent route calls Shelf, which
-coordinates Accounts & Family, Catalog, Notification and Audit. This proposal was checked against `731c6f4` and stays
-in review until `OI-96` and `OI-97` are answered. No code or changed approval policy is implied.
+**Conditional design, issue #68.** `UC-PAR-approve-shelf-request` would let linked parents decide requests created by `UC-SHLF-manual-search` (#82). Shelf owns the request lifecycle (architecture §5.2). The parent route calls Shelf, which coordinates Accounts & Family, Catalog, Notification and Audit. This proposal was checked against `731c6f4` and stays in review until `OI-96` and `OI-97` are answered. No code or changed approval policy is implied.
 
 ## Components & classes
 
@@ -63,15 +60,10 @@ Review/export extends Accounts & Family with a read coordinator for linked paren
 
 ### Shelf request components (proposed)
 
-- `src/app/(parent)/parent/shelf-requests/page.tsx` and `actions.ts` (new): the linked-parent queue and the server actions
-  `loadShelfRequest` and `decideShelfRequest`. Accept the request ID and a fixed decision only. Reuse `requireParent`
-  and check family scope again inside Shelf. The parent home and the producer's in-app prompt link to this route.
-- `src/server/shelf/shelf-requests.ts` (new): owns scoped reads, the pending-only transition and the report/deletion/export
-  contracts. Reuse the Shelf collection's child/book unique index and the existing transaction-safe insertion path.
-- `child-accounts.ts`, `families.ts`, `book-reports.ts` and Catalog (reused): linked-child lookup, child lock,
-  `lockConsentForWrite`, exclusion check and `lockActiveBookForWrite` (architecture §8.2.8, `OI-58`).
-- Notification (extended) and Audit (extended): append the child outcome and an IDs-only `shelf-request.decided` audit in
-  the same transaction. The producer in #82 and the decision flow share the request schema below.
+- `src/app/(parent)/parent/shelf-requests/page.tsx` and `actions.ts` (new): the linked-parent queue and the server actions `loadShelfRequest` and `decideShelfRequest`. Accept the request ID and a fixed decision only. Reuse `requireParent` and check family scope again inside Shelf. The parent home and the producer's in-app prompt link to this route.
+- `src/server/shelf/shelf-requests.ts` (new): owns scoped reads, the pending-only transition and the report/deletion/export contracts. Reuse the Shelf collection's child/book unique index and the existing transaction-safe insertion path.
+- `child-accounts.ts`, `families.ts`, `book-reports.ts` and Catalog (reused): linked-child lookup, child lock, `lockConsentForWrite`, exclusion check and `lockActiveBookForWrite` (architecture §8.2.8, `OI-58`).
+- Notification (extended) and Audit (extended): append the child outcome and an IDs-only `shelf-request.decided` audit in the same transaction. The producer in #82 and the decision flow share the request schema below.
 
 ```mermaid
 classDiagram
@@ -1145,7 +1137,7 @@ stateDiagram-v2
     [*] --> Pending: #82 records a request
     Pending --> Approved: parent adds to shelf
     Pending --> Declined: decline or book unavailable
-    Pending --> Satisfied: already on shelf
+    Pending --> AlreadySatisfied: already on shelf (`alreadySatisfied`)
     Pending --> Cancelled: child cancels
 ```
 
@@ -1193,8 +1185,7 @@ Extension 2a needs nothing of its own: after the revocation commits, step 7's co
 | Parent queue `/parent/shelf-requests` | Parent `Shell` and `AppHeader` with Sign out. `BackLink` always opens the Parent Dashboard at `/parent`. | Shelf requests heading. Rows newest first, with nickname, book title or unavailable placeholder, and requested category. Use the existing shelf cover placeholder when the Catalog has no cover. Each row opens its request. Empty copy is “No shelf requests are waiting.” |
 | Request details | Shared `Popup` over the queue with its own heading and bottom `ActionRow`. Closing with Escape, outside tap or Close returns focus to the row if present, otherwise the queue heading. | Book details and requested category. Decline on the left, Approve on the right, and a separate Report link with its own confirmation flow only if `OI-97` is approved. An unavailable book has a neutral label and no book details. Show an outcome or retryable error after submission. |
 
-Both screens are parent-only. The child sees only neutral outcome notices through the existing shelf notice surface,
-under §8.2.11. Existing privacy notice placement stays under `BR-coppa-notice`.
+Both screens are parent-only. The child sees only neutral outcome notices through the existing shelf notice surface, under §8.2.11. Existing privacy notice placement stays under `BR-coppa-notice`.
 
 ## API contract
 
@@ -1490,29 +1481,13 @@ _A decision that affects the whole system rather than this area is an architectu
 
 ### Shelf request decisions (proposed)
 
-- **First decision wins.** Inside one transaction, resolve the request's child from storage, verify that the parent's
-  family owns it, then acquire the child and consent writes in their existing order. Recheck pending status and make
-  the terminal update conditional on request ID, child and `pending`. A loser returns the recorded result. Abort a
-  refusal rather than committing incidental lock writes. Separate shelf, audit or notice saves could leave a partial decision.
-- **Approve only while eligible.** Lock the active Catalog book, then recheck the child's exclusion in the same
-  transaction. If either check refuses, store `declined` with reason `unavailable` and append the notice and audit.
-  Otherwise, call `addShelfEntryInTx` with the stored category while holding the child lock. Its upsert inserts
-  once and reports an existing entry without moving it. Map that result to `alreadySatisfied`. A transient
-  write conflict retries the whole transaction from a fresh snapshot. A direct addition to Finished follows the existing awaiting-confirmation contract and creates no finish
-  confirmation. Checking eligibility only when the request was made can surface a later blocked or reported book.
-- **Decline is not an exclusion.** Ordinary Decline stores the decision and the neutral notice. It adds no report,
-  exclusion or shelf entry. Proposed text is “This book wasn’t added this time.” Use “This book is no longer
-  available” for an unavailable request, “The book was added to your shelf” for approval and “This book is already
-  on your shelf” for satisfaction. Child notices name no parent and contain no report reason or hidden book data.
-- **Report is one operation if permitted.** The current report contract accepts a shelf entry or a pending batch
-  only. `OI-97` must explicitly authorize an additional request source before it can call the existing report
-  confirmation from this screen. If agreed, the report's coordinator verifies the pending request and closes
-  it in the same transaction as the exclusion, other report effects, notice and audit. A cancelled confirmation
-  writes nothing. Closing separately could lose the request without saving the report.
-- **No new expiry job.** The proposed baseline is to keep a request pending until a decision or a child cancellation,
-  subject to `OI-96` and the existing deletion lifecycle. A parent sees the category chosen by the child and cannot
-  change it here. The proposed one-pending-per-book index lets a child request again after an ordinary decline without
-  acquiring permanent permission for the book.
+- **First decision wins.** Inside one transaction, resolve the request's child from storage, verify that the parent's family owns it, then acquire the child and consent writes in their existing order. Recheck pending status and make the terminal update conditional on request ID, child and `pending`. A loser returns the recorded result. Scope, consent and no-longer-pending refusals abort incidental lock writes and add no notice or audit. An eligible decision that finds an unavailable book is a committed outcome, not a refusal. Separate shelf, audit or notice saves could leave a partial decision.
+- **Approve only while eligible.** Lock the active Catalog book, then recheck the child's exclusion in the same transaction. If either check fails, commit `declined` with `closureReason: "unavailable"` and append the notice and audit; the API returns `unavailable`. Otherwise, call `addShelfEntryInTx` with the stored category while holding the child lock. Its upsert inserts once and reports an existing entry without moving it. Map that result to `alreadySatisfied`. A transient write conflict retries the whole transaction from a fresh snapshot. A direct addition to Finished follows the existing awaiting-confirmation contract and creates no finish confirmation. Checking eligibility only when the request was made can surface a later blocked or reported book.
+- **Decline is not an exclusion.** Ordinary Decline stores the decision and the neutral notice. It adds no report, exclusion or shelf entry. Proposed text is “This book wasn’t added this time.” Use “This book is no longer available” for an unavailable request, “The book was added to your shelf” for approval and “This book is already on your shelf” for satisfaction. Child notices name no parent and contain no report reason or hidden book data. Resolve any optional book reference with active Catalog and current per-child exclusion filters at display time. If either filter hides the book, render only neutral text without a title, author, cover or link.
+- **Report is one operation if permitted.** The current report contract accepts a shelf entry or a pending batch only. `OI-97` must explicitly authorize an additional request source before it can call the existing report confirmation from this screen. If agreed, the report's coordinator verifies the pending request and closes it in the same transaction as the exclusion, other report effects, notice and audit. A cancelled confirmation writes nothing. Closing separately could lose the request without saving the report.
+- **Revocation freezes pending requests (proposed, `OI-96`).** After revocation, Approve and Decline both refuse without a write. Decline is not data-only deletion: it retains a decision and adds a child notice and audit. Revocation does not create a decision or a notice. Pending rows are hidden from the decision UI, remain available through authorized data review, and follow the existing deletion and inactivity purge. If the client wants revocation to close them, record that separately before implementation.
+- **No pending-request expiry job.** The proposed baseline is to keep a request pending until a decision or a child cancellation, subject to `OI-96` and the existing deletion lifecycle. A parent sees the category chosen by the child and cannot change it here. The proposed one-pending-per-book index lets a child request again after an ordinary decline without acquiring permanent permission for the book.
+- **Closed request retention (proposed, `OI-96`).** Keep `approved`, `declined`, `cancelled` and `alreadySatisfied` rows for 14 days after `closedAt` to support retries and parent review. Scheduled Cleanup removes them at the configured deadline via `shelfRequests.purgeClosedRequests`; the parent-facing queue and report ignore expired rows even before cleanup. The child’s data or account deletion and inactivity purge delete both pending and closed rows earlier if applicable. Use the configurable inactivity period in `OI-22`. Do not enable real request storage until the retention window is confirmed and both purge paths are wired and tested. After a terminal row expires, a retry returns `REQUEST_NOT_FOUND` and writes nothing.
 
 ## Data model
 
@@ -1666,7 +1641,7 @@ Each owning reader checks the child/family relation inside the transaction and u
 | Shelf requests | Shelf reader in the conditional #68 proposal, shared with #82 | Child-scoped requests and decisions. Add the scoped reader before enabling storage. Purpose: `BR-kid-data-stored`. |
 | Usage | Identity & Access `childSignIns` and `childSessionEnds` (merged `design/shlf.md`); later action records stay with their owners | `childSignIns.at`; session `endsAt`, `lastSeenAt`, `lastActiveAt` where a live session exists. Join sessions only through the family-scoped child account; omit session IDs/tokens, usernames, IPs, device IDs and child-facing metrics; purpose: `BR-kid-data-stored`. |
 | Reports/exclusions | Accounts & Family `bookReports`, `childBookExclusions` in `src/server/accounts-family/book-reports.ts` (merged and implemented by #110) | `bookId`, `reason`, `comment`, `status`, `reportedAt`; exclusion `createdAt`. Omit `reportedByUserId`, following the merged report design; purpose: `BR-kid-data-stored`. |
-| Notifications | Notification `childNotices` (merged `design/shlf.md`) | `kind`, `bookId` when present, `createdAt`, `seenAt`; no parent identity, comment or safety-alert content; purpose: `BR-kid-data-stored`. |
+| Notifications | Notification `childNotices` (merged `design/shlf.md`) | `kind`, `bookId` when present (including a projected `shelfRequestBookId` on eligible request-notice kinds; never on `shelf-request-unavailable`), `createdAt`, `seenAt`; no parent identity, comment or safety-alert content; purpose: `BR-kid-data-stored`. |
 | Family consent | Accounts & Family `consentRecords`, provisional shape | Recorded consent fields including revoked state; purpose: `BR-coppa-parental-consent`. |
 | Parent suggestions | Accounts & Family `parentSuggestions`, through `listSuggestionsForExport(familyId, childId, tx)` in `suggestions.ts` (`UC-PAR-suggest-book`) | `bookId`, `note` when present, `suggestedAt`, including suggestions the child can no longer see; no parent identity is stored; purpose: `BR-kid-data-stored`. |
 
@@ -1765,16 +1740,11 @@ erDiagram
     }
 ```
 
-Shelf owns the record and a unique partial index on `(childId, bookId)` for pending requests. Terminal statuses are
-`approved`, `declined`, `cancelled` and `alreadySatisfied`. Store actor and close time for a parent decision.
-A child cancellation has a close time without a parent actor. Use the optional reason only to distinguish an
-unavailable book or a report from an ordinary decline. The audit follows §8.2.9 and stores IDs only.
+Shelf owns the record and a unique partial index on `(childId, bookId)` for pending requests. Terminal statuses are `approved`, `declined`, `cancelled` and `alreadySatisfied`. Store actor and close time for a parent decision. A child cancellation has a close time without a parent actor. `alreadySatisfied` is the diagram’s already-on-shelf state. `unavailable` is an API outcome stored as `declined` with `closureReason: "unavailable"`, distinct from an ordinary decline. The audit follows §8.2.9 and stores IDs only. Index terminal records by `closedAt` for Scheduled Cleanup.
 
-Before the producer starts storing requests, ship a family-scoped reader for #63 using the same snapshot transaction.
-Project book reference, category, state and request/close times. Keep acting parent IDs and internal request IDs out of
-the parent report and child notice. Use the existing report's Catalog title lookup, and add the new collection to
-Shelf's child-deletion contract in the same build. This is a dependency of enabling request storage in #82, even if
-the producer UI lands before the parent queue.
+**Shelf request child notices (proposed).** Extend the `childNotices` validator and its discriminated union with `shelf-request-approved`, `shelf-request-declined`, `shelf-request-unavailable` and `shelf-request-already-satisfied`. Store the existing child reference and created/seen times. `shelfRequestBookId` holds the Catalog ID on approved, ordinary declined and already-satisfied notices. It is absent on unavailable notices, including a request closed by a Report if `OI-97` permits it. No copied book fields, parent ID, request ID or reason are stored in the notice. The child reader maps a permitted reference through the current Catalog and exclusion filters; the parent data reader may project the stored reference as `bookId` without exposing an unavailable notice’s book. Existing notice cleanup and child-deletion rules apply.
+
+Before the producer starts storing requests, ship a family-scoped reader for #63 using the same snapshot transaction. Project book reference, category, state and request/close times. Keep acting parent IDs and internal request IDs out of the parent report and child notice. Use the existing report's Catalog title lookup, and add the new collection to Shelf's child-deletion contract in the same build. This is a dependency of enabling request storage in #82, even if the producer UI lands before the parent queue.
 
 ## Reuse & cross-cutting
 
@@ -2078,7 +2048,10 @@ After implementation, manually choose the younger sibling, mistype the password,
 | 6b | Integration | Global block, draft status and per-child exclusion each refuse addition and close the request without disclosing unavailable book details to the child. Race a block and report against approval using the existing locks. |
 | 6c | Integration | An existing entry keeps its category and is not duplicated. Race an allowed recommendation add against approval to verify the same result. |
 | 6e | Integration | Forced notice or audit failure rolls back the request and shelf writes. Unknown commit can be resolved by read-back, and replay adds no duplicate outcome. |
-| Consent, deletion and #63 | Integration | Revocation refuses writes, deletion removes request records, and the review/export reader includes only the selected child's projected request history with book titles. |
+| Notice schema and visibility | Integration + browser | All four outcome kinds validate. Unavailable notices reject a book reference and show no book details. Previously visible notices fall back to neutral text after a block, draft transition or exclusion. Parent review shows only the allowed notice projection. |
+| Consent, deletion and #63 | Integration | After revocation, both decisions refuse without a state change, notice or audit. Review/export can show retained history for only the selected child. Child data or account deletion and inactivity cleanup remove pending and closed requests. |
+| Closed retention and replay | Integration | A fixed clock covers all four terminal statuses on either side of the configured deadline. Expired rows are not reported before purge, and replay after cleanup makes no write. |
+| Logging and errors | Integration | An injected failure returns a neutral error with an error ID. Log a fixed operation and safe error metadata (§8.2.7), without names, identifiers from the request, titles, notes, or raw form data. |
 
 ## Changes to the architecture-of-record
 
@@ -2122,9 +2095,7 @@ For `UC-PAR-revoke-consent`, edited in `architectural-design.md` in this pull re
 - §8.2.8: the revocation (the Consent Record's `revokedAt` and every child session of the family) joins the list of single transactions, with the rule that every write that collects or adds a child's data for the service, child sign-in included, writes the family's Consent Record through `lockConsentForWrite`, and the named exceptions that take no lock (a child account's deletion, safety removals, cleanup purges, `markNoticeSeen`).
 - Revision history: a v0.29 row (v0.28 is on `main`).
 
-**Shelf request proposal (#68).** No architecture change is needed for the base approval flow. It uses Shelf ownership
-in §5.2 and the existing transaction, privacy and audit rules in §8. If `OI-97` is approved, update the report entry
-contract in the specification before building that extension.
+**Shelf request proposal (#68).** No architecture change is needed for the base approval flow. It uses Shelf ownership in §5.2 and the existing transaction, privacy and audit rules in §8. If `OI-97` is approved, update the report entry contract in the specification before building that extension.
 
 ## Open questions & risks
 
@@ -2254,13 +2225,9 @@ Open items and accepted risks for `UC-PAR-suggest-book`:
 
 ### Shelf request decisions required before implementation
 
-- `OI-96` reconciles `FR-SHLF-search-approval` with `BR-parent-ultimate-say`. If the client chooses direct additions,
-  drop this parent approval flow and update #82’s requirements. If approval remains, settle expiry, ordinary-decline
-  retry and notice wording before enabling the producer. Recommendations stay governed by their own use cases.
-- `OI-97` asks whether a request-only book is a valid Report source and what notice applies when the same report also
-  removes an existing shelf entry. This is a distinct decision from approving a shelf addition.
-- #82 supplies the request creation and cancellation flow. The first build that stores any requests supplies the #63
-  reader and child-deletion hook. `OI-27` remains the independent decision about export of flagged parent notes.
+- `OI-96` reconciles `FR-SHLF-search-approval` with `BR-parent-ultimate-say`. If the client chooses direct additions, drop this parent approval flow and update #82’s requirements. If approval remains, settle expiry, ordinary-decline retry, terminal retention, revocation handling and notice wording before enabling the producer. Recommendations stay governed by their own use cases.
+- `OI-97` asks whether a request-only book is a valid Report source and what notice applies when the same report also removes an existing shelf entry. This is a distinct decision from approving a shelf addition.
+- #82 supplies the request creation and cancellation flow. The first build that stores any requests supplies the #63 reader and child-deletion hook. `OI-27` remains the independent decision about export of flagged parent notes.
 
 ### Child-data review dependencies and open decisions
 
@@ -2271,10 +2238,11 @@ Open items and accepted risks for `UC-PAR-suggest-book`:
 - **Integration review.** Shelf/Notification/usage-data (#106), book reporting (#110), parent onboarding (#114) and the child-deletion design (#119) are on `main`. The review reads in a transaction and checks family membership and child existence before returning data or auditing access. The merged rules quiz design (#115) defines the batch fields in the inventory above. It adds a data reader when storage is built.
 - **Notice and Sub Parent scope.** Category/purpose copy must match the supplied privacy notice. The development placeholder is not approval. Both parent roles follow `OI-25`; Sub Parent credential verification stays in scope even though the onboarding sign-in design covers Main Parents only.
 
-### Implementation handoff for the current build
+### Child-data review implementation (#179)
 
-- Replace the shipped JSON serializer/download and its filename with the HTML report builder. Remove the download password field and export-action password input. Keep the review password and the existing projections, family checks, view/export audits and OI-27 gate.
-- In the implementation PR, update the README demo walkthrough to show one password prompt and an HTML download. Add `childDataExportConfirmations` to the README data inventory with its digest-only scope fields, 30-minute TTL and deletion lifecycle.
+- The parent page opens the report in a dialog. The screen and HTML download use the same report model. Each category explains its fields once, and book records open from their titles. Both views show the authorized internal child ID, catalog book titles and empty states.
+- The review password issues the one-use confirmation in Identity & Access. The export action takes the confirmation, and the session write, confirmation consumption, child lock and audits run in one transaction. Closing or leaving the report discards its local state.
+- The existing data readers and OI-27 flagged-note restriction still apply. The shelf-request reader waits on #68, as documented in the source inventory.
 
 ### UC-PAR-revoke-consent risks and changes to other owners' code
 

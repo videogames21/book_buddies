@@ -12,6 +12,7 @@ import {
 } from "../../../../../tests/fixtures/users";
 import { resetDatabase } from "../../../../../tests/integration/db";
 import type { AccountLookupProps } from "./account-lookup";
+import type { AccountDetailProps } from "./[kind]/[accountId]/account-detail";
 
 // UC-ADM-reinstate-account, the admin's pages (design/adm.md, Reinstate-account
 // acceptance cases: 1a, 2a, 2b, 2c, PRE-2, authorization and privacy). Each page returns
@@ -22,6 +23,7 @@ vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
 
 const { auth } = await import("@/server/identity-access/auth");
 const { default: LookupPage } = await import("./page");
+const { default: AccountPage } = await import("./[kind]/[accountId]/page");
 const { getDb } = await import("@/server/lib/db");
 const suspensions = await import("@/server/administration/account-suspensions");
 
@@ -64,6 +66,11 @@ function rendered<P>(result: Outcome<P>): P {
 const lookup = (q?: string | string[]) =>
   outcome<AccountLookupProps>(() =>
     LookupPage({ searchParams: Promise.resolve(q === undefined ? {} : { q }) }),
+  );
+
+const account = (kind: string, accountId: string) =>
+  outcome<AccountDetailProps>(() =>
+    AccountPage({ params: Promise.resolve({ kind, accountId }) }),
   );
 
 /** A consented Main Parent named Robin, a Sub Parent and one child. */
@@ -173,5 +180,129 @@ describe("/admin/accounts, the account lookup (step 1)", () => {
     expect(props.matches).toMatchObject([
       { kind: "parent", accountId: f.sub.userId, status: "suspended" },
     ]);
+  });
+});
+
+describe("/admin/accounts/[kind]/[accountId], the account page (step 2)", () => {
+  it("1a: an unknown kind, an ID that does not fit the kind, or an unknown account is not found", async () => {
+    const f = await family();
+    expect(await account("admin", f.main.userId)).toEqual({ notFound: true });
+    expect(await account("parent", f.child.childId)).toEqual({
+      notFound: true,
+    });
+    expect(await account("child", f.main.userId)).toEqual({ notFound: true });
+    expect(await account("parent", new ObjectId().toHexString())).toEqual({
+      notFound: true,
+    });
+  });
+
+  it("2a: an active account shows its status and no button", async () => {
+    const f = await family();
+    const { status } = rendered(await account("child", f.child.childId));
+    expect(status).toMatchObject({ status: "active", canReinstate: false });
+  });
+
+  it("main: a child's own suspension shows its reason and date and offers Reinstate account, with the suspension's ID", async () => {
+    const f = await family();
+    const id = await insertOwnSuspension(f.child);
+    const { status } = rendered(await account("child", f.child.childId));
+    expect(status).toMatchObject({
+      status: "suspended",
+      own: { suspensionId: id.toHexString(), reason: "conduct" },
+      canReinstate: true,
+    });
+  });
+
+  it("2b: an open escalation reaches the confirmation", async () => {
+    const f = await family();
+    await insertOwnSuspension(f.child, { escalationOpen: true });
+    const { status } = rendered(await account("child", f.child.childId));
+    expect(status.own?.escalationOpen).toBe(true);
+  });
+
+  it("2c, only with the Main Parent: the line, no button; the child's page names no parent, the Sub Parent's links to the Main Parent", async () => {
+    const f = await family();
+    const mainId = await insertOwnSuspension(f.main);
+    await insertWithMainParentSuspension(f.child, mainId);
+    await insertWithMainParentSuspension(f.sub, mainId);
+
+    const child = rendered(await account("child", f.child.childId));
+    expect(child.status).toMatchObject({
+      status: "suspended",
+      withMainParent: { reason: "conduct" },
+      mainParentSuspended: true,
+      canReinstate: false,
+    });
+    expect(JSON.stringify(child)).not.toContain(f.main.userId);
+
+    const sub = rendered(await account("parent", f.sub.userId));
+    expect(sub.status).toMatchObject({
+      mainParentId: f.main.userId,
+      mainParentSuspended: true,
+      canReinstate: false,
+    });
+  });
+
+  it("2c, both ways: both lines and no button", async () => {
+    const f = await family();
+    const mainId = await insertOwnSuspension(f.main);
+    await insertOwnSuspension(f.child);
+    await insertWithMainParentSuspension(f.child, mainId);
+    const { status } = rendered(await account("child", f.child.childId));
+    expect(status.own).not.toBeNull();
+    expect(status.withMainParent).not.toBeNull();
+    expect(status.canReinstate).toBe(false);
+  });
+
+  it("PRE-2: a revoked family's child shows no button; the page says why", async () => {
+    const f = await family();
+    await getDb()
+      .collection("consentRecords")
+      .updateOne(
+        { familyId: new ObjectId(f.familyId) },
+        { $set: { revokedAt: new Date() } },
+      );
+    await insertOwnSuspension(f.child);
+    const { status } = rendered(await account("child", f.child.childId));
+    expect(status).toMatchObject({ consentActive: false, canReinstate: false });
+  });
+
+  it("POST-5: a Main Parent's page shows the counts only", async () => {
+    const f = await family();
+    const mainId = await insertOwnSuspension(f.main);
+    await insertWithMainParentSuspension(f.child, mainId);
+    const { status } = rendered(await account("parent", f.main.userId));
+    expect(status).toMatchObject({
+      parentRole: "main",
+      suspendedWithIt: { accounts: 1, alsoOnTheirOwn: 0 },
+      canReinstate: true,
+    });
+    expect(JSON.stringify(status)).not.toContain(f.child.childId);
+  });
+
+  it("privacy: no read returns a nickname, an age or a grade", async () => {
+    const f = await family();
+    await insertOwnSuspension(f.child);
+    const text = JSON.stringify(
+      rendered(await account("child", f.child.childId)),
+    );
+    for (const word of ["nickname", "age", "grade"]) {
+      expect(text).not.toContain(`"${word}"`);
+    }
+  });
+
+  it("authorization: signed out goes to sign-in; a Main Parent, a Sub Parent and a child are refused", async () => {
+    const f = await family();
+    signInAs(null);
+    expect(await account("child", f.child.childId)).toEqual({
+      redirect: "/sign-in",
+    });
+    const child = await insertUserWithRole("child");
+    for (const userId of [f.main.userId, f.sub.userId, child.userId]) {
+      signInAs(userId);
+      expect(await account("child", f.child.childId)).toEqual({
+        forbidden: true,
+      });
+    }
   });
 });

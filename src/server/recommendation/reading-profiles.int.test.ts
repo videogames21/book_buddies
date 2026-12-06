@@ -171,6 +171,27 @@ describe("saveOnboardingProfile (UC-REC-kid-onboarding)", () => {
     expect(await profiles().countDocuments()).toBe(0);
   });
 
+  it("PRE-4: a family whose consent was never confirmed (no confirmedAt) is CONSENT_NOT_CONFIRMED, and nothing is saved", async () => {
+    const parent = await insertParent({ parentRole: "main" });
+    await insertConsentRecord(parent, false);
+    const session: ParentSession = { ...parent, parentRole: "main" };
+    const childId = await insertChild(parent.familyId);
+
+    expect(
+      await saveOnboardingProfile(session, childId, {
+        interests: ["fantasy"],
+        favoriteBookIds: [],
+      }),
+    ).toEqual({
+      ok: false,
+      error: {
+        code: "CONSENT_NOT_CONFIRMED",
+        message: readingProfiles.SAVE_CONSENT_MESSAGE,
+      },
+    });
+    expect(await profiles().countDocuments()).toBe(0);
+  });
+
   it("PRE-4: a save takes the consent lock: the consent record's consentWriteVersion goes up by one", async () => {
     const { session, childId } = await family();
 

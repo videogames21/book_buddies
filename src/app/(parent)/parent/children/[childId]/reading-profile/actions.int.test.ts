@@ -12,6 +12,7 @@ import { resetDatabase } from "../../../../../../../tests/integration/db";
 vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
 const { auth } = await import("@/server/identity-access/auth");
 const { getDb } = await import("@/server/lib/db");
+const childAccounts = await import("@/server/accounts-family/child-accounts");
 const { saveReadingProfile } = await import("./actions");
 const { onboardingCompletePath } = await import("./paths");
 
@@ -132,11 +133,37 @@ describe("saveReadingProfile (UC-REC-kid-onboarding)", () => {
         interests: [],
         favoriteBookIds: [],
       });
-      expect(result).toMatchObject({
+      expect(result).toEqual({
         ok: false,
-        error: { code: "CONSENT_NOT_CONFIRMED" },
+        error: {
+          code: "CONSENT_NOT_CONFIRMED",
+          // 5b: the parent is told consent may have been withdrawn.
+          message:
+            "Your family's consent is not confirmed or has been withdrawn, so the reading profile was not saved.",
+        },
       });
     }
+    await nothingSaved();
+  });
+
+  it("PRE-2, malformed child ID: a number, an object or 101 characters is CHILD_NOT_FOUND before any lookup", async () => {
+    const family = await consentedFamily();
+    signInAs(family.userId);
+    const lookup = vi.spyOn(childAccounts, "getChildForFamily");
+
+    for (const childId of [42, { $ne: null }, "c".repeat(101)]) {
+      const result = await saveReadingProfile({
+        childId,
+        interests: [],
+        favoriteBookIds: [],
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: "CHILD_NOT_FOUND" },
+      });
+    }
+    expect(lookup).not.toHaveBeenCalled();
+    lookup.mockRestore();
     await nothingSaved();
   });
 

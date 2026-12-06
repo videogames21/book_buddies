@@ -2,8 +2,11 @@
 
 import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { logUnexpectedError } from "@/server/lib/log";
-import { saveOnboardingProfile } from "@/server/recommendation/reading-profiles";
-import { requireOwnChildWithConsent, type SaveAccessCode } from "./access";
+import {
+  SAVE_CONSENT_MESSAGE,
+  saveOnboardingProfile,
+} from "@/server/recommendation/reading-profiles";
+import { requireOwnChildWithConsent, type ConsentAccessCode } from "./access";
 import {
   firstErrorCode,
   READING_PROFILE_MESSAGES,
@@ -12,7 +15,7 @@ import {
 } from "./schema";
 
 export type SaveReadingProfileCode =
-  | SaveAccessCode
+  | ConsentAccessCode
   | ReadingProfileErrorCode
   | "ONBOARDING_ALREADY_COMPLETE"
   | "SAVE_FAILED";
@@ -30,7 +33,10 @@ export async function saveReadingProfile(
       typeof input === "object" && input !== null && "childId" in input
         ? input.childId
         : undefined;
-    const access = await requireOwnChildWithConsent(childId);
+    const access = await requireOwnChildWithConsent(
+      childId,
+      SAVE_CONSENT_MESSAGE,
+    );
     if (!access.ok) return access;
 
     const parsed = readingProfileSchema.safeParse(input);

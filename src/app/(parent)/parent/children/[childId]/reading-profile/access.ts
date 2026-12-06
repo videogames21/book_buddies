@@ -22,33 +22,40 @@ export type ChildAccess = {
 
 export type ChildAccessCode = SessionErrorCode | "CHILD_NOT_FOUND";
 
-/** Session, then the family check. A foreign or unknown child gets the same answer. */
+/** Longer than any child ID; anything longer is refused before a query (design/rec.md). */
+const MAX_CHILD_ID_LENGTH = 100;
+
+/**
+ * Session, then the family check. A foreign, unknown or malformed child gets the same
+ * answer, and a malformed one never reaches a query.
+ */
 export async function requireOwnChild(
   childId: unknown,
 ): Promise<ActionResult<ChildAccess, ChildAccessCode>> {
   const session = await requireParent();
   if (!session.ok) return session;
   const child =
-    typeof childId === "string"
+    typeof childId === "string" && childId.length <= MAX_CHILD_ID_LENGTH
       ? await getChildForFamily(session.data.familyId, childId)
       : null;
   if (!child) return fail("CHILD_NOT_FOUND", "We couldn't find that child.");
   return ok({ session: session.data, child });
 }
 
-export type SaveAccessCode = ChildAccessCode | "CONSENT_NOT_CONFIRMED";
+export type ConsentAccessCode = ChildAccessCode | "CONSENT_NOT_CONFIRMED";
 
-/** Saving also needs the family's consent to be confirmed (BR-kid-data-stored). */
+/**
+ * The family's consent must also be confirmed and not revoked (PRE-4, 5b). Each action
+ * passes its own refusal sentence.
+ */
 export async function requireOwnChildWithConsent(
   childId: unknown,
-): Promise<ActionResult<ChildAccess, SaveAccessCode>> {
+  consentMessage: string,
+): Promise<ActionResult<ChildAccess, ConsentAccessCode>> {
   const access = await requireOwnChild(childId);
   if (!access.ok) return access;
   if (!(await isConsentConfirmed(access.data.session.familyId))) {
-    return fail(
-      "CONSENT_NOT_CONFIRMED",
-      "Your family's consent must be confirmed before saving a reading profile.",
-    );
+    return fail("CONSENT_NOT_CONFIRMED", consentMessage);
   }
   return access;
 }

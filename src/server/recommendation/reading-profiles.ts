@@ -54,6 +54,13 @@ export type OnboardingProfileInput = {
   favoriteBookIds: string[];
 };
 
+/**
+ * The save's consent refusal (PRE-4, 5b), whether the action's check or the transaction's
+ * lock refuses. It says consent may have been withdrawn (design/rec.md).
+ */
+export const SAVE_CONSENT_MESSAGE =
+  "Your family's consent is not confirmed or has been withdrawn, so the reading profile was not saved.";
+
 export type SaveOnboardingProfileCode =
   | "CHILD_NOT_FOUND"
   | "INVALID_BOOK"

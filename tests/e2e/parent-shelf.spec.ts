@@ -270,7 +270,7 @@ test("the back button leads to the parent's home", async ({
   const childId = await insertChild(familyId);
   await page.goto(`/parent/children/${childId}/shelf`);
   await expect(
-    page.getByRole("link", { name: "Back to dashboard" }),
+    page.getByRole("link", { name: "Back to home" }),
   ).toHaveAttribute("href", "/parent");
 });
 

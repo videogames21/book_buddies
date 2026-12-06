@@ -7,7 +7,7 @@
 > **Realizes:** `UC-ADM-add-content`, `UC-ADM-block-content`, `UC-ADM-edit-content`, `UC-ADM-reinstate-account`, `UC-ADM-suspend-parent-account`, `FR-ADM-report-review`, `FR-ADM-catalog`, `FEAT-book-tagging`, `FEAT-admin-catalog`, `FEAT-flag-review`
 > **Depends on:** `DI-book-id`, `DI-book-tags`, `DI-catalog-status`, `DI-field-tables`, `SAF-child-content`, `SEC-role-authorization`, `SEC-pii-boundary`, `AS-seed-catalog-size`, `KD-catalog-import-offline`, `KD-auth-sessions`, `BR-admin-limited-view`, `BR-reading-level-proxy`, `BR-kid-no-metrics`, `BR-parent-report-book`, `UC-PAR-report-book`, Notification (architecture §5.2), `SEC-session-revocation`, `DI-child-credentials`, `UC-ADM-suspend-account`, `UC-ADM-suspend-parent-account`, `UC-ADM-flag-review`, `UC-PAR-revoke-consent`, `UC-ADM-view-usage-stats`, `BR-kid-data-stored`, `OI-47` (resolved 2026-12-02), `BR-parent-account-structure`, `UC-PAR-create-kid-account`, `UC-PAR-create-sub-parent-account`
 > **See:** [use cases, ADM area](../docs/requirements/use-cases.md#uc-adm-add-content-add-a-book-to-the-seed-catalog), [specification](../docs/requirements/software-requirements-specification.md), [business rules](../docs/requirements/business-rules.md), [glossary](../docs/requirements/project-glossary.md), [architecture-of-record](architectural-design.md), [PAR design](par.md), [field values](adm-field-values.md)
-> **Designed against:** `d8beec6` for add-content and `f9b6fa2` for block-content and `8b885bf` for reinstate-account, revised against `097fb7c` (resolved `OI-47`) for the review of #188, and aligned with #191 in its second round; suspend-parent-account designed against `332c84f`, through #188's `6ff342b`. Edit-content was revised against `731c6f4` on `main`, including the page-layout rules in §8.2.12 (#197).
+> **Designed against:** `d8beec6` for add-content and `f9b6fa2` for block-content and `8b885bf` for reinstate-account, revised against `097fb7c` (resolved `OI-47`) for the review of #188, and aligned with #191 in its second round; suspend-parent-account designed against `332c84f`, through #188's `6ff342b`. Edit-content was revised against `97d17d7` on `main`, including the page-layout rules in §8.2.12 (#197 and #202).
 
 ---
 
@@ -475,7 +475,7 @@ the Catalog without saving. For a draft, **Save** and **Publish** are grouped in
 right slot, with Publish styled as the primary action. Pressing Enter in a form field
 uses Save. Publishing requires activating **Publish**. For active and blocked books,
 **Save** is the sole right-hand action. The row follows §8.2.12 at widths below
-360 px, with the main slot first and its buttons wrapping when needed. A
+360 px, with Cancel above the main slot to match the Tab order and the main buttons wrapping when needed. A
 `PUBLISH_INCOMPLETE` result names all missing tags and leaves the form open.
 
 For a stale edit (5a), show a **This book changed** notice above the form. Show the
@@ -758,7 +758,7 @@ erDiagram
 ## Reuse & cross-cutting
 
 - **Authentication and authorization:** `requireAdmin()` on both pages and the action; the role is checked on the server, never by hiding the button (`KD-auth-sessions`, §8.1, `SEC-role-authorization`).
-- **Error handling:** the shared result helper (§8.2.1); the existing book and the error ID go in `message`.
+- **Error handling:** use the shared result helper (§8.2.1). A readable duplicate is a typed `duplicate` outcome under `ok: true`; error messages can carry an error ID, not an existing Book.
 - **Time:** `createdAt` from the clock module, UTC. The year's "not in the future" check compares against the `now` the caller injects: the server's `now()` in the action (the check that counts) and the browser's date in the form (§8.2.2).
 - **API conventions:** a verb-first server action; session, validation, then the owning component (§8.2.3).
 - **Code conventions:** `server-only` on every module under `src/server/`; pure validation under `src/shared/catalog/` with no server import; only the Catalog touches `books` (§8.2.4).

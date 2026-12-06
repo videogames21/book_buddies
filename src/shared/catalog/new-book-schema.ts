@@ -210,7 +210,47 @@ function readCustomTags(value: unknown): string[] | undefined {
   return [...tags];
 }
 
-function parseNewBook(raw: unknown, tags: TagLists, now: Date): NewBook {
+export type RequiredBookTag =
+  | "genres"
+  | "moods"
+  | "format"
+  | "length"
+  | "ageMin"
+  | "ageMax"
+  | "readingChallenge";
+
+type EditableBook = Omit<NewBook, RequiredBookTag> &
+  Partial<Pick<NewBook, RequiredBookTag>>;
+
+function parseBook(raw: unknown, tags: TagLists, now: Date): NewBook;
+function parseBook(
+  raw: unknown,
+  tags: TagLists,
+  now: Date,
+  missing: RequiredBookTag[],
+): EditableBook;
+function parseBook(
+  raw: unknown,
+  tags: TagLists,
+  now: Date,
+  missing?: RequiredBookTag[],
+): EditableBook {
+  // The Add wrapper still stops on the first missing tag. The Edit wrapper
+  // records it and continues, so a later invalid supplied field is not hidden.
+  function required<T>(field: RequiredBookTag, read: () => T): T | undefined {
+    try {
+      return read();
+    } catch (error) {
+      if (
+        !(error instanceof Invalid) ||
+        error.code !== "TAG_REQUIRED" ||
+        !missing
+      )
+        throw error;
+      missing.push(field);
+      return undefined;
+    }
+  }
   const input = (typeof raw === "object" && raw !== null ? raw : {}) as Record<
     string,
     unknown
@@ -219,18 +259,29 @@ function parseNewBook(raw: unknown, tags: TagLists, now: Date): NewBook {
   const author = readText(input.author, "author", LIMITS.authorMaxLength);
   const year = readYear(input.year, now);
   const isbn = readIsbn(input.isbn, input.noIsbn);
-  const genres = readRequiredTagList(input.genres, "genres", tags.genres);
+  const genres = required("genres", () =>
+    readRequiredTagList(input.genres, "genres", tags.genres),
+  );
   const subjects = readTagList(input.subjects, "subjects", tags.subjects);
-  const moods = readRequiredTagList(input.moods, "moods", tags.moods);
-  const format = readSingleTag(input.format, "format", tags.format);
-  const length = readSingleTag(input.length, "length", tags.length);
-  const ageMin = readAge(input.ageMin, "ageMin");
-  const ageMax = readAge(input.ageMax, "ageMax");
-  if (ageMin > ageMax) throw new Invalid("INVALID_AGE_RANGE", "ageMax");
-  const readingChallenge = readSingleTag(
-    input.readingChallenge,
-    "readingChallenge",
-    tags.readingChallenge,
+  const moods = required("moods", () =>
+    readRequiredTagList(input.moods, "moods", tags.moods),
+  );
+  const format = required("format", () =>
+    readSingleTag(input.format, "format", tags.format),
+  );
+  const length = required("length", () =>
+    readSingleTag(input.length, "length", tags.length),
+  );
+  const ageMin = required("ageMin", () => readAge(input.ageMin, "ageMin"));
+  const ageMax = required("ageMax", () => readAge(input.ageMax, "ageMax"));
+  if (ageMin !== undefined && ageMax !== undefined && ageMin > ageMax)
+    throw new Invalid("INVALID_AGE_RANGE", "ageMax");
+  const readingChallenge = required("readingChallenge", () =>
+    readSingleTag(
+      input.readingChallenge,
+      "readingChallenge",
+      tags.readingChallenge,
+    ),
   );
   const readingLevel = readReadingLevel(input.readingLevel);
   const customTags = readCustomTags(input.customTags);
@@ -241,14 +292,14 @@ function parseNewBook(raw: unknown, tags: TagLists, now: Date): NewBook {
     matchKey: buildMatchKey(title, author),
     year,
     ...(isbn !== undefined && { isbn }),
-    genres,
+    ...(genres !== undefined && { genres }),
     ...(subjects && { subjects }),
-    moods,
-    format,
-    length,
-    ageMin,
-    ageMax,
-    readingChallenge,
+    ...(moods !== undefined && { moods }),
+    ...(format !== undefined && { format }),
+    ...(length !== undefined && { length }),
+    ...(ageMin !== undefined && { ageMin }),
+    ...(ageMax !== undefined && { ageMax }),
+    ...(readingChallenge !== undefined && { readingChallenge }),
     ...(readingLevel !== undefined && { readingLevel }),
     ...(customTags && { customTags }),
   };
@@ -262,7 +313,33 @@ function parseNewBook(raw: unknown, tags: TagLists, now: Date): NewBook {
 export function buildNewBookSchema(options: { tags: TagLists; now: Date }) {
   return z.unknown().transform((raw, ctx): NewBook => {
     try {
-      return parseNewBook(raw, options.tags, options.now);
+      return parseBook(raw, options.tags, options.now);
+    } catch (error) {
+      if (!(error instanceof Invalid)) throw error;
+      ctx.issues.push({
+        code: "custom",
+        message: error.code,
+        path: [error.field],
+        input: raw,
+      });
+      return z.NEVER;
+    }
+  });
+}
+
+/**
+ * Validate the edit's base fields and all supplied tags. The Catalog applies
+ * the status and intent policy to missing tags after reading the stored book.
+ */
+export function buildEditableBookSchema(options: {
+  tags: TagLists;
+  now: Date;
+}) {
+  return z.unknown().transform((raw, ctx) => {
+    try {
+      const missing: RequiredBookTag[] = [];
+      const book = parseBook(raw, options.tags, options.now, missing);
+      return { book, missing };
     } catch (error) {
       if (!(error instanceof Invalid)) throw error;
       ctx.issues.push({

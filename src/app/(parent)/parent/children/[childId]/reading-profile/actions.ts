@@ -72,11 +72,11 @@ export type SearchFavoriteBooksCode =
   | "SEARCH_FAILED";
 
 // The sentences for CONSENT_NOT_CONFIRMED and ONBOARDING_ALREADY_COMPLETE are the
-// design's. INVALID_INPUT and SEARCH_FAILED are placeholders the design leaves open.
+// design's; INVALID_INPUT and SEARCH_FAILED are the developer's (design/rec.md, as built).
 const SEARCH_MESSAGES = {
   CONSENT_NOT_CONFIRMED:
     "Your family's consent must be confirmed before you can search for favorite books.",
-  INVALID_INPUT: "Type a book title or author to search.",
+  INVALID_INPUT: "Type 1 to 100 characters to search for a book.",
   ONBOARDING_ALREADY_COMPLETE: "This reading profile is already complete.",
   SEARCH_FAILED: "We couldn't search the books. Please try again.",
 } as const;

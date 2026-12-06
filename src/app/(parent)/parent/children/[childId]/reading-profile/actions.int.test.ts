@@ -493,7 +493,13 @@ describe("searchFavoriteBooks (UC-REC-kid-onboarding step 4, #176)", () => {
     for (const query of ["", "   ", "x".repeat(101), 7, undefined]) {
       expect(
         await searchFavoriteBooks({ childId: family.childId, query }),
-      ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      ).toEqual({
+        ok: false,
+        error: {
+          code: "INVALID_INPUT",
+          message: "Type 1 to 100 characters to search for a book.",
+        },
+      });
     }
     expect(spies.complete).not.toHaveBeenCalled();
     expect(spies.catalog).not.toHaveBeenCalled();

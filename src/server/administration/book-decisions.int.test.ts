@@ -71,6 +71,9 @@ it("blocks a book and cleans every current list without changing retained record
     data: { outcome: "BLOCKED", reason: "content concern" },
   });
   await expect(
+    db.collection<{ _id: string }>("books").findOne({ _id: id }),
+  ).resolves.toMatchObject({ status: "blocked", catalogRevision: 1 });
+  await expect(
     db.collection("shelfEntries").countDocuments({ bookId: id }),
   ).resolves.toBe(0);
   await expect(

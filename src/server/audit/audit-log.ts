@@ -96,7 +96,7 @@ export type AuditEntry =
       recordId: string;
     }
   | {
-      event: "catalog.book_added";
+      event: "catalog.book_added" | "catalog.book_edited";
       actorId: string;
       actorRole: "admin";
       /** The book's UUID. */
@@ -229,7 +229,7 @@ export async function ensureAuditCollection(db: Db): Promise<void> {
           _id: { bsonType: "objectId" },
           actorId: { bsonType: "objectId" },
           actorRole: { enum: ["admin"] },
-          event: { enum: ["catalog.book_added"] },
+          event: { enum: ["catalog.book_added", "catalog.book_edited"] },
           // The book's UUID string.
           recordId: { bsonType: "string" },
           occurredAt: { bsonType: "date" },

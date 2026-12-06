@@ -415,6 +415,7 @@ export async function blockBookInTx(
         blockedBy: adminId,
         blockedAt: now(),
       },
+      $inc: { catalogRevision: 1 },
     },
     { session: tx },
   );

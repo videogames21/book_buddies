@@ -261,6 +261,14 @@ it("keeps each audit event's required shape", async () => {
   };
   await expect(audit.insertOne({ ...note })).resolves.toBeTruthy();
   await expect(audit.insertOne({ ...catalog })).resolves.toBeTruthy();
+  const edit = { ...catalog, event: "catalog.book_edited" };
+  await expect(audit.insertOne(edit)).resolves.toBeTruthy();
+  await expect(
+    audit.insertOne({ ...edit, actorRole: "parent" }),
+  ).rejects.toMatchObject({ code: 121 });
+  await expect(
+    audit.insertOne({ ...edit, recordId: new ObjectId() }),
+  ).rejects.toMatchObject({ code: 121 });
 
   // A note flag must name its child, a parent and an ObjectId record.
   const { childId: _omitted, ...noChild } = note;

@@ -1,0 +1,11 @@
+/*
+ * Block layout, not flex: a page's own centered, max-width content keeps its width, and
+ * a plain <main> keeps the default in globals.css.
+ */
+.shell {
+  min-height: 100dvh;
+}
+/* Children aged 6–11 get larger tap targets on every control. */
+.shell[data-audience="child"] {
+  --control-min-height: 3.5rem;
+}

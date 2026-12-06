@@ -4,7 +4,12 @@ import { readBookTitlesForParentData } from "@/server/catalog/books";
 import { readChildIdentityForParent } from "@/server/child-identity/child-identity";
 import { readChildUsernameForParent } from "@/server/identity-access/child-credentials";
 import { readChildUsageForParent } from "@/server/identity-access/child-sign-ins";
-import type { ParentSession } from "@/server/identity-access/sessions";
+import {
+  consumeChildDataConfirmation,
+  issueChildDataConfirmation,
+  type ChildDataReviewScope,
+} from "@/server/identity-access/child-data-confirmations";
+import { lockParentSessionForChildData } from "@/server/identity-access/sessions";
 import { fail, ok } from "@/server/lib/action-result";
 import { now } from "@/server/lib/clock";
 import { withTransaction } from "@/server/lib/db";
@@ -16,7 +21,7 @@ import { listReactionsForExport } from "@/server/recommendation/reactions";
 import { readShelfForParentData } from "@/server/shelf/shelf-collections";
 import type { ChildDataSnapshot } from "@/shared/accounts-family/child-data";
 import { readReportsForParent } from "./child-report-data";
-import { readChildAccountForParent } from "./child-accounts";
+import { lockChildForWrite, readChildAccountForParent } from "./child-accounts";
 import { readConsentForParent } from "./families";
 import { readParentNotesForParent } from "./parent-notes";
 import { listSuggestionsForExport } from "./suggestions";
@@ -45,28 +50,45 @@ function collectBookReferences(records: readonly unknown[]): string[] {
   return bookIds;
 }
 
+class ChildDataRefusal extends Error {
+  constructor(
+    readonly code: "CHILD_NOT_FOUND" | "REVIEW_REQUIRED" | "EXPORT_UNAVAILABLE",
+  ) {
+    super(code);
+  }
+}
+
+const refusalMessages = {
+  CHILD_NOT_FOUND: "We couldn't find that child.",
+  REVIEW_REQUIRED: "Review the child's data again before downloading a copy.",
+  EXPORT_UNAVAILABLE:
+    "A flagged note prevents this download. You can still review the child's data here.",
+};
+
 export async function readChildData(
-  parent: ParentSession,
-  childId: string,
-  intent: "review" | "export",
+  scope: ChildDataReviewScope,
+  token?: string,
 ) {
+  const { parent, childId, sessionId } = scope;
   const familyId = parent.familyId;
   try {
     return await withTransaction(
       async (tx) => {
         const child = await readChildAccountForParent(familyId, childId, tx);
-        if (!child)
-          return fail("CHILD_NOT_FOUND", "We couldn't find that child.");
+        if (!child || !(await lockChildForWrite(tx, childId))) {
+          throw new ChildDataRefusal("CHILD_NOT_FOUND");
+        }
+        if (
+          token &&
+          (!(await consumeChildDataConfirmation(tx, scope, token)) ||
+            !(await lockParentSessionForChildData(tx, parent, sessionId)))
+        ) {
+          throw new ChildDataRefusal("REVIEW_REQUIRED");
+        }
 
         const notes = await readParentNotesForParent(familyId, childId, tx);
-        if (
-          intent === "export" &&
-          notes.some(({ flag }) => flag === "flagged")
-        ) {
-          return fail(
-            "EXPORT_UNAVAILABLE",
-            "A flagged note prevents this download. You can still review the child's data here.",
-          );
+        if (token && notes.some(({ flag }) => flag === "flagged")) {
+          throw new ChildDataRefusal("EXPORT_UNAVAILABLE");
         }
         const identities = await readChildIdentityForParent(
           familyId,
@@ -215,7 +237,7 @@ export async function readChildData(
             },
           ],
         };
-        const json = JSON.stringify(snapshot, null, 2);
+        const json = JSON.stringify(snapshot);
         const entry = {
           actorId: parent.userId,
           actorRole: "parent" as const,
@@ -223,14 +245,21 @@ export async function readChildData(
           recordId: childId,
         };
         await appendAudit(tx, { ...entry, event: "child-data-viewed" });
-        if (intent === "export")
+        if (token) {
           await appendAudit(tx, { ...entry, event: "child-data-exported" });
-        return ok(json);
+        }
+        const confirmation = token
+          ? null
+          : await issueChildDataConfirmation(tx, scope);
+        return ok({ json, confirmation });
       },
       { readConcern: { level: "snapshot" } },
     );
   } catch (error) {
-    return intent === "export"
+    if (error instanceof ChildDataRefusal) {
+      return fail(error.code, refusalMessages[error.code]);
+    }
+    return token
       ? fail(
           "EXPORT_FAILED",
           "We couldn't prepare the download. Try again.",

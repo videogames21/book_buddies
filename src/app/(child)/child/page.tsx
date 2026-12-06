@@ -22,7 +22,7 @@ import {
   CHILD_SHELF_PATH,
   CHILD_SIGN_IN_PATH,
 } from "./paths";
-import { interestName, RadarChart } from "./radar-chart";
+import { interestName, RadarChart } from "@/app/_components/radar-chart";
 import { StartRecommendationQuizButton } from "./recommendations/quiz/start-button";
 import { SignOutButton } from "./sign-out-button";
 

@@ -69,11 +69,13 @@ export type NewBook = {
 };
 
 class Invalid extends Error {
-  constructor(
-    readonly code: NewBookErrorCode,
-    readonly field: NewBookField,
-  ) {
+  readonly code: NewBookErrorCode;
+  readonly field: NewBookField;
+
+  constructor(code: NewBookErrorCode, field: NewBookField) {
     super(code);
+    this.code = code;
+    this.field = field;
   }
 }
 

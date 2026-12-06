@@ -126,7 +126,7 @@ describe("6a saving fails", () => {
     expect(await audit().countDocuments()).toBe(0);
   });
 
-  it("is SAVE_FAILED, not a thrown error, when the duplicate's lookup itself fails", async () => {
+  it("returns BOOK_ALREADY_EXISTS without a summary when the duplicate lookup fails", async () => {
     hooks.insertError = new MongoServerError({
       message: "E11000 duplicate key",
       code: 11000,
@@ -135,7 +135,10 @@ describe("6a saving fails", () => {
     hooks.findError = new Error("lookup down");
     expect(await addBook(ADMIN, newBook())).toMatchObject({
       ok: false,
-      error: { code: "SAVE_FAILED" },
+      error: {
+        code: "BOOK_ALREADY_EXISTS",
+        message: "This book is already in the catalog.",
+      },
     });
   });
 

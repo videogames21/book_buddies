@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { Db } from "mongodb";
+import { MongoError, MongoServerError, type Db } from "mongodb";
 import { appendAudit } from "@/server/audit/audit-log";
 import type { AdminSession } from "@/server/identity-access/sessions";
 import { fail, ok, type ActionResult } from "@/server/lib/action-result";
@@ -12,7 +12,15 @@ import {
   BLOCK_REASONS,
   type BlockReason,
 } from "@/shared/catalog/block-reasons";
-import type { NewBook } from "@/shared/catalog/new-book-schema";
+import {
+  buildEditableBookSchema,
+  newBookErrorMessage,
+  newBookErrorOf,
+  type NewBook,
+  type NewBookErrorCode,
+  type RequiredBookTag,
+} from "@/shared/catalog/new-book-schema";
+import { TAG_LISTS } from "@/shared/catalog/tags";
 import {
   BOOKS_COLLECTION,
   booksCollection,
@@ -341,12 +349,15 @@ export async function getBooksForReview(
 // blocked books and omits `customTags` and `readingLevel` by projection.
 
 export type AddBookErrorCode = "BOOK_ALREADY_EXISTS" | "SAVE_FAILED";
+export type AddBookOutcome =
+  | { bookId: string }
+  | { kind: "duplicate"; existing: ExistingBook & { id: string } };
 
 /** The book and its audit entry are one transaction; the unique indexes are the duplicate check (5a). */
 export async function addBook(
   session: AdminSession,
   input: NewBook,
-): Promise<ActionResult<{ bookId: string }, AddBookErrorCode>> {
+): Promise<ActionResult<AddBookOutcome, AddBookErrorCode>> {
   const bookId = randomUUID();
   try {
     await withTransaction(
@@ -370,14 +381,22 @@ export async function addBook(
     const outcome = await classifyInsertError(
       error,
       input,
-      async (field, value) =>
-        booksCollection(getDb()).findOne(
+      async (field, value) => {
+        const existing = await booksCollection(getDb()).findOne(
           { [field]: value },
           { projection: { title: 1, author: 1, year: 1, status: 1 } },
-        ),
+        );
+        if (!existing) return null;
+        const { _id: id, title, author, year, status } = existing;
+        return { id, title, author, year, status };
+      },
     ).catch(() => ({ kind: "failed" as const }));
-    if (outcome.kind === "duplicate")
-      return fail("BOOK_ALREADY_EXISTS", duplicateMessage(outcome.existing));
+    if (outcome.kind === "duplicate") return ok(outcome);
+    if (error instanceof MongoServerError && error.code === 11000)
+      return fail(
+        "BOOK_ALREADY_EXISTS",
+        "This book is already in the catalog.",
+      );
     return fail(
       "SAVE_FAILED",
       "We couldn't save the book. Nothing was saved. Please try again.",
@@ -386,12 +405,196 @@ export async function addBook(
   }
 }
 
-function duplicateMessage(book: ExistingBook): string {
-  return `This book is already in the catalog: ${book.title} by ${book.author} (${String(book.year)}), status ${book.status}.`;
+/** Every stored field of a book, as the admin sees it. */
+export type AdminBookRow = Omit<BookDocument, "_id" | RequiredBookTag> &
+  Partial<Pick<BookDocument, RequiredBookTag>> & { id: string };
+
+export type CatalogEditIntent = "save" | "publish" | "confirm-draft";
+
+export type CatalogEditOutcome =
+  | { kind: "saved"; book: AdminBookRow }
+  | { kind: "stale"; current: AdminBookRow }
+  | { kind: "duplicate"; existing: ExistingBook & { id: string } }
+  | { kind: "confirm-draft"; missingTags: RequiredBookTag[]; revision: number };
+
+export type CatalogEditError =
+  | NewBookErrorCode
+  | "INVALID_INTENT"
+  | "BOOK_NOT_FOUND"
+  | "BOOK_ALREADY_EXISTS"
+  | "PUBLISH_INCOMPLETE"
+  | "SAVE_FAILED"
+  | "SAVE_OUTCOME_UNKNOWN";
+
+function adminRow({ _id, ...book }: BookDocument): AdminBookRow {
+  return { id: _id, ...book };
 }
 
-/** Every stored field of a book, as the admin sees it. */
-export type AdminBookRow = Omit<BookDocument, "_id"> & { id: string };
+export async function readBookForAdmin(_session: AdminSession, id: string) {
+  const book = await booksCollection(getDb()).findOne({ _id: id });
+  return book ? adminRow(book) : null;
+}
+
+const OPTIONAL_EDIT_FIELDS = [
+  "isbn",
+  "genres",
+  "subjects",
+  "moods",
+  "format",
+  "length",
+  "ageMin",
+  "ageMax",
+  "readingChallenge",
+  "readingLevel",
+  "customTags",
+] as const;
+
+export async function editBook(
+  session: AdminSession,
+  request: {
+    id: string;
+    revision: number;
+    intent: CatalogEditIntent;
+    fields: unknown;
+  },
+): Promise<ActionResult<CatalogEditOutcome, CatalogEditError>> {
+  let duplicateKey: { isbn?: string; matchKey: string } | undefined;
+  try {
+    return await withTransaction(
+      async (tx) => {
+        duplicateKey = undefined;
+        const collection = booksCollection(getDb());
+        const current = await collection.findOne(
+          { _id: request.id },
+          { session: tx },
+        );
+        if (!current)
+          return fail("BOOK_NOT_FOUND", "We couldn't find that book.");
+        if ((current.catalogRevision ?? 0) !== request.revision)
+          return ok({ kind: "stale" as const, current: adminRow(current) });
+
+        const parsed = buildEditableBookSchema({
+          tags: TAG_LISTS,
+          now: now(),
+        }).safeParse(request.fields);
+        if (!parsed.success) {
+          const { code, field } = newBookErrorOf(parsed.error);
+          return fail(code, newBookErrorMessage(code, field));
+        }
+        const { book, missing } = parsed.data;
+        const invalidIntent = () =>
+          fail("INVALID_INTENT", "That action isn't available for this book.");
+        let status = current.status;
+        if (request.intent === "publish") {
+          if (status !== "draft") return invalidIntent();
+          if (missing.length)
+            return fail(
+              "PUBLISH_INCOMPLETE",
+              missing
+                .map((field) => newBookErrorMessage("TAG_REQUIRED", field))
+                .join(" "),
+            );
+          status = "active";
+        } else if (request.intent === "confirm-draft") {
+          if (status !== "active" || !missing.length) return invalidIntent();
+          status = "draft";
+        } else if (status === "active" && missing.length) {
+          return ok({
+            kind: "confirm-draft" as const,
+            missingTags: missing,
+            revision: request.revision,
+          });
+        }
+
+        const unset = Object.fromEntries(
+          OPTIONAL_EDIT_FIELDS.filter((field) => book[field] === undefined).map(
+            (field) => [field, "" as const],
+          ),
+        );
+        duplicateKey = book;
+        const updated = await collection.findOneAndUpdate(
+          {
+            _id: request.id,
+            ...(request.revision === 0
+              ? {
+                  $or: [
+                    { catalogRevision: 0 },
+                    { catalogRevision: { $exists: false } },
+                  ],
+                }
+              : { catalogRevision: request.revision }),
+          },
+          {
+            $set: {
+              ...book,
+              status,
+              lastEditedBy: session.userId,
+              lastEditedAt: now(),
+            },
+            $inc: { catalogRevision: 1 },
+            ...(Object.keys(unset).length > 0 && { $unset: unset }),
+          },
+          { session: tx, returnDocument: "after" },
+        );
+        if (!updated)
+          return ok({ kind: "stale" as const, current: adminRow(current) });
+        await appendAudit(tx, {
+          event: "catalog.book_edited",
+          actorId: session.userId,
+          actorRole: session.role,
+          recordId: request.id,
+        });
+        return ok({ kind: "saved" as const, book: adminRow(updated) });
+      },
+      { timeoutMS: 5000 },
+    );
+  } catch (error) {
+    if (
+      duplicateKey &&
+      error instanceof MongoServerError &&
+      error.code === 11000
+    ) {
+      try {
+        const collision = await classifyInsertError(
+          error,
+          duplicateKey,
+          async (field, value) => {
+            const existing = await booksCollection(getDb()).findOne(
+              { [field]: value, _id: { $ne: request.id } },
+              { projection: { title: 1, author: 1, year: 1, status: 1 } },
+            );
+            if (!existing) return null;
+            const { _id: id, title, author, year, status } = existing;
+            return { id, title, author, year, status };
+          },
+        );
+        if (collision.kind === "duplicate")
+          return ok({ kind: "duplicate", existing: collision.existing });
+      } catch (lookupError) {
+        logUnexpectedError("editBook duplicate lookup", lookupError);
+      }
+      return fail(
+        "BOOK_ALREADY_EXISTS",
+        "This book is already in the catalog.",
+      );
+    }
+    const id = logUnexpectedError("editBook", error);
+    if (
+      error instanceof MongoError &&
+      error.hasErrorLabel("UnknownTransactionCommitResult")
+    )
+      return fail(
+        "SAVE_OUTCOME_UNKNOWN",
+        "We couldn't confirm the save. Reload and check the book before trying again.",
+        id,
+      );
+    return fail(
+      "SAVE_FAILED",
+      "We couldn't save the book. Nothing was saved. Please try again.",
+      id,
+    );
+  }
+}
 
 export async function getBookForBlock(bookId: string, tx?: Tx) {
   return booksCollection(getDb()).findOne(

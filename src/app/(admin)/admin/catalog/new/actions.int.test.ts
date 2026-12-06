@@ -136,17 +136,22 @@ describe("addCatalogBook (UC-ADM-add-content)", () => {
     expect(past.ok).toBe(true);
   });
 
-  it("5a: a duplicate returns BOOK_ALREADY_EXISTS naming the existing book", async () => {
+  it("5a: a duplicate returns its typed summary without a write", async () => {
     signInAs((await insertUserWithRole("admin")).userId);
     await addCatalogBook(book);
 
     const again = await addCatalogBook({ ...book, title: "the moon garden!" });
 
     expect(again).toMatchObject({
-      ok: false,
-      error: { code: "BOOK_ALREADY_EXISTS" },
+      ok: true,
+      data: {
+        kind: "duplicate",
+        existing: {
+          id: expect.any(String) as unknown,
+          title: "The Moon Garden",
+        },
+      },
     });
-    expect(!again.ok && again.error.message).toContain("The Moon Garden");
     expect(await count("books")).toBe(1);
     expect(revalidatePath).toHaveBeenCalledTimes(1);
   });

@@ -12,8 +12,8 @@ export type ExistingBook = {
   status: BookStatus;
 };
 
-export type InsertOutcome =
-  { kind: "duplicate"; existing: ExistingBook } | { kind: "failed" };
+export type InsertOutcome<Book extends ExistingBook = ExistingBook> =
+  { kind: "duplicate"; existing: Book } | { kind: "failed" };
 
 type MatchField = "isbn" | "matchKey";
 
@@ -23,14 +23,11 @@ type MatchField = "isbn" | "matchKey";
  * found by the field the error's keyPattern names; if it names both fields or neither,
  * the ISBN first (when the new book has one), then the matchKey. No book found is a failure.
  */
-export async function classifyInsertError(
+export async function classifyInsertError<Book extends ExistingBook>(
   error: unknown,
   book: { isbn?: string; matchKey: string },
-  findExisting: (
-    field: MatchField,
-    value: string,
-  ) => Promise<ExistingBook | null>,
-): Promise<InsertOutcome> {
+  findExisting: (field: MatchField, value: string) => Promise<Book | null>,
+): Promise<InsertOutcome<Book>> {
   if (!(error instanceof MongoServerError) || error.code !== 11000)
     return { kind: "failed" };
 

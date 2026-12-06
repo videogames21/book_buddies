@@ -185,18 +185,20 @@ describe("5a both keys disagree", () => {
       hooks.insertError = duplicate(keyPattern);
       const result = await addBook(ADMIN, newBook());
       expect(result).toMatchObject({
-        ok: false,
-        error: { code: "BOOK_ALREADY_EXISTS" },
+        ok: true,
+        data: {
+          kind: "duplicate",
+          existing: { id: expect.any(String) as unknown, title },
+        },
       });
-      if (!result.ok) expect(result.error.message).toContain(title);
     },
   );
 
-  it("is SAVE_FAILED when the duplicate names a book that is not there", async () => {
+  it("is BOOK_ALREADY_EXISTS when the duplicate summary is unavailable", async () => {
     hooks.insertError = duplicate({ isbn: 1 });
     expect(await addBook(ADMIN, newBook())).toMatchObject({
       ok: false,
-      error: { code: "SAVE_FAILED" },
+      error: { code: "BOOK_ALREADY_EXISTS" },
     });
   });
 });

@@ -73,6 +73,15 @@ export async function listEntries(childId: string): Promise<ShelfEntryState[]> {
   });
 }
 
+/** The books with a confirmation record for the child, on the shelf or not. */
+export async function listConfirmedBookIds(childId: string): Promise<string[]> {
+  const confirmations = await getDb()
+    .collection<FinishConfirmationDocument>(FINISH_CONFIRMATIONS)
+    .find({ childId }, { projection: { bookId: 1 } })
+    .toArray();
+  return confirmations.map((confirmation) => confirmation.bookId);
+}
+
 /** All four categories, always in the fixed order, each keeping the entries' order. */
 export function groupByCategory<Entry>(
   entries: readonly { category: ShelfCategory; view: Entry }[],

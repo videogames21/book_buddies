@@ -3,6 +3,7 @@ import { MongoError, MongoErrorLabel } from "mongodb";
 import { appendChildDeletedAudit } from "@/server/audit/audit-log";
 import { deleteChildRecords as deleteChildIdentity } from "@/server/child-identity/child-identity";
 import { deleteChildSignIn } from "@/server/identity-access/child-credentials";
+import { deleteChildDataConfirmations } from "@/server/identity-access/child-data-confirmations";
 import type { ParentSession } from "@/server/identity-access/sessions";
 import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { withTransaction, type Tx } from "@/server/lib/db";
@@ -32,6 +33,7 @@ const DELETE_CHILD_RECORDS: readonly ((
   childId: string,
 ) => Promise<void>)[] = [
   deleteChildSignIn, // Identity & Access: credential, sessions and their end records, throttle rows (POST-1)
+  deleteChildDataConfirmations,
   deleteChildIdentity, // Child Identity Store
   deleteParentNotes, // Accounts & Family
   deleteSuggestions, // Accounts & Family: parent suggestions (UC-PAR-suggest-book)

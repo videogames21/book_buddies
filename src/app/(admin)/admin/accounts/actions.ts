@@ -18,9 +18,7 @@ import {
 import { accountPath } from "../access";
 
 export type ReinstateAccountCode =
-  | AdminSessionErrorCode
-  | ReinstatementInputCode
-  | ReinstateCode;
+  AdminSessionErrorCode | ReinstatementInputCode | ReinstateCode;
 
 const inputMessages: Record<ReinstatementInputCode, string> = {
   ACCOUNT_NOT_FOUND: "No account matches.",

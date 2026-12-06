@@ -1040,6 +1040,7 @@ describe("getAccountStatusForAdmin (step 2)", () => {
       status: "active",
       own: null,
       withMainParent: null,
+      mainParentSuspended: false,
       consentActive: true,
       canReinstate: false,
     });
@@ -1072,6 +1073,7 @@ describe("getAccountStatusForAdmin (step 2)", () => {
     const child = await getAccountStatusForAdmin("child", f.child.childId);
     expect(child).toMatchObject({
       status: "suspended",
+      mainParentSuspended: true,
       own: null,
       withMainParent: { reason: "conduct", suspendedAt: SUSPENDED_AT },
       canReinstate: false,

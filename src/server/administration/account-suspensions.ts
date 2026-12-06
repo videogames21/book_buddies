@@ -246,6 +246,8 @@ export type AccountStatus = {
   status: AccountStatusWord;
   own: OwnSuspension | null;
   withMainParent: WithMainParentSuspension | null;
+  /** For a child or Sub Parent: whether its Main Parent has an open own suspension (2c). */
+  mainParentSuspended?: boolean;
   /** A Sub Parent's Main Parent, for its link; never set for a child (`OI-89`). */
   mainParentId?: string;
   /** For a Main Parent with an open own suspension: accounts suspended with it (POST-5). */
@@ -335,6 +337,7 @@ export async function getAccountStatusForAdmin(
     status: own || mainRecord ? "suspended" : "active",
     own,
     withMainParent,
+    ...(follows && { mainParentSuspended: mainRecord !== null }),
     ...(account.kind === "parent" &&
       account.parentRole === "sub" &&
       mainRecord !== null && { mainParentId: mainRecord.accountId }),

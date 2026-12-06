@@ -67,6 +67,7 @@ describe("period", () => {
       ),
     ).toEqual([
       {
+        batchId: "at-start",
         confirmedAt: start,
         books: [{ bookId: "b1", title: "T", author: "A" }],
       },

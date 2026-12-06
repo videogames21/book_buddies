@@ -29,12 +29,14 @@ const DAY_MS = 86_400_000;
 export type RecapCounts = { finished: number; rated: number; shelved: number };
 
 export type RecapBatch = {
+  batchId: string;
   confirmedAt: Date;
   books: { bookId: string; title: string; author: string }[];
 };
 
 export type Recap = {
   child: { nickname: string; avatar: AvatarKey };
+  period: RecapPeriod;
   counts: RecapCounts;
   interests: Interest[];
   batches: RecapBatch[];
@@ -83,7 +85,8 @@ export function keepBatches(
       ({ confirmedAt, books }) =>
         books.length > 0 && confirmedAt.getTime() >= start.getTime(),
     )
-    .map(({ confirmedAt, books }) => ({
+    .map(({ batchId, confirmedAt, books }) => ({
+      batchId,
       confirmedAt,
       books: books.map(({ id, title, author }) => ({
         bookId: id,
@@ -130,6 +133,7 @@ export async function getRecapForParent(
     const lines = keepLines(history, start);
     return ok({
       child: { nickname: child.nickname, avatar: child.avatar },
+      period,
       counts: countLines(lines),
       interests,
       batches: keepBatches(batches, start),

@@ -122,8 +122,10 @@ describe("getRecapForParent (UC-PAR-view-growth-report)", () => {
       daysAgo(2),
     ]);
     expect(recap.counts).toEqual({ finished: 1, rated: 1, shelved: 1 });
+    expect(recap.period).toBe("week");
     expect(recap.batches).toEqual([
       {
+        batchId: expect.any(String) as string,
         confirmedAt: daysAgo(2),
         books: [expect.objectContaining({ title: "Pick Recent" })],
       },

@@ -1,5 +1,5 @@
 import { ObjectId } from "mongodb";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertBook } from "../../../../../../../tests/fixtures/catalog";
 import { insertChild } from "../../../../../../../tests/fixtures/children";
 import { insertConsentRecord } from "../../../../../../../tests/fixtures/family";
@@ -13,7 +13,11 @@ vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
 const { auth } = await import("@/server/identity-access/auth");
 const { getDb } = await import("@/server/lib/db");
 const childAccounts = await import("@/server/accounts-family/child-accounts");
-const { saveReadingProfile } = await import("./actions");
+const bookReports = await import("@/server/accounts-family/book-reports");
+const catalog = await import("@/server/catalog/books");
+const readingProfilesModule =
+  await import("@/server/recommendation/reading-profiles");
+const { saveReadingProfile, searchFavoriteBooks } = await import("./actions");
 const { onboardingCompletePath } = await import("./paths");
 
 const mockedAuth = vi.mocked(
@@ -293,5 +297,278 @@ describe("saveReadingProfile (UC-REC-kid-onboarding)", () => {
     expect(onboardingCompletePath("abc-123")).toBe(
       "/parent/children/abc-123/onboarding-complete",
     );
+  });
+});
+
+describe("searchFavoriteBooks (UC-REC-kid-onboarding step 4, #176)", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    mockedAuth.mockReset();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const CONSENT_SENTENCE =
+    "Your family's consent must be confirmed before you can search for favorite books.";
+
+  const revoke = (familyId: string) =>
+    getDb()
+      .collection("consentRecords")
+      .updateOne(
+        { familyId: new ObjectId(familyId) },
+        { $set: { revokedAt: new Date("2026-10-02T12:00:00Z") } },
+      );
+
+  const exclude = (childId: string, bookId: string) =>
+    getDb()
+      .collection("childBookExclusions")
+      .insertOne({
+        childId,
+        bookId,
+        reportId: new ObjectId(),
+        createdAt: new Date("2026-10-02T12:00:00Z"),
+      });
+
+  /** Spies on every read that must wait for the preconditions. */
+  const readSpies = () => ({
+    complete: vi.spyOn(readingProfilesModule, "isOnboardingComplete"),
+    excluded: vi.spyOn(bookReports, "listExcludedBookIds"),
+    catalog: vi.spyOn(catalog, "searchPickerBooks"),
+  });
+
+  it("main: a parent of the family gets matching active books, as { books } only, and nothing is written", async () => {
+    const family = await consentedFamily();
+    const bookId = await insertBook("active", "Harbor Cat");
+    await insertBook("draft", "Harbor Draft");
+    signInAs(family.userId);
+    const before = await getDb().collection("readingProfiles").countDocuments();
+    const spies = readSpies();
+
+    const result = await searchFavoriteBooks({
+      childId: family.childId,
+      query: "  harbor ",
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        books: [{ id: bookId, title: "Harbor Cat", author: "A. Writer" }],
+      },
+    });
+    expect(await getDb().collection("readingProfiles").countDocuments()).toBe(
+      before,
+    );
+    // The spies do intercept, so the refusal tests' "not called" means something.
+    expect(spies.complete).toHaveBeenCalledTimes(1);
+    expect(spies.excluded).toHaveBeenCalledWith(family.childId);
+    expect(spies.catalog).toHaveBeenCalledWith("harbor", [], 20);
+  });
+
+  it("4: at most 20 results, and an empty list when none match", async () => {
+    const family = await consentedFamily();
+    await Promise.all(
+      Array.from({ length: 25 }, () => insertBook("active", "Same Title")),
+    );
+    signInAs(family.userId);
+
+    const many = await searchFavoriteBooks({
+      childId: family.childId,
+      query: "s",
+    });
+    const none = await searchFavoriteBooks({
+      childId: family.childId,
+      query: "zebra",
+    });
+
+    expect(many.ok && many.data.books).toHaveLength(20);
+    expect(none).toEqual({ ok: true, data: { books: [] } });
+  });
+
+  it("4, search authorization: signed out, child and admin sessions, another family's and an unknown child are refused before the Catalog; a Sub Parent gets results", async () => {
+    const family = await consentedFamily();
+    const other = await consentedFamily();
+    const bookId = await insertBook("active", "Harbor Cat");
+    const spies = readSpies();
+
+    signInAs(null);
+    expect(
+      await searchFavoriteBooks({ childId: family.childId, query: "harbor" }),
+    ).toMatchObject({ ok: false, error: { code: "NOT_SIGNED_IN" } });
+    for (const role of ["child", "admin"] as const) {
+      signInAs((await insertUserWithRole(role)).userId);
+      expect(
+        await searchFavoriteBooks({ childId: family.childId, query: "harbor" }),
+      ).toMatchObject({ ok: false, error: { code: "NOT_A_PARENT" } });
+    }
+    signInAs(family.userId);
+    for (const childId of [other.childId, "unknown-child"]) {
+      expect(
+        await searchFavoriteBooks({ childId, query: "harbor" }),
+      ).toMatchObject({ ok: false, error: { code: "CHILD_NOT_FOUND" } });
+    }
+    expect(spies.catalog).not.toHaveBeenCalled();
+    expect(spies.excluded).not.toHaveBeenCalled();
+
+    const sub = await insertParent({
+      parentRole: "sub",
+      familyId: new ObjectId(family.familyId),
+    });
+    signInAs(sub.userId);
+    expect(
+      await searchFavoriteBooks({ childId: family.childId, query: "harbor" }),
+    ).toEqual({
+      ok: true,
+      data: {
+        books: [{ id: bookId, title: "Harbor Cat", author: "A. Writer" }],
+      },
+    });
+  });
+
+  it("4, search without consent (PRE-4, 5b): unconfirmed and revoked consent get the search's sentence, and nothing about the child or the Catalog is read", async () => {
+    const unconfirmed = await insertParent({ parentRole: "main" });
+    await insertConsentRecord(unconfirmed, false);
+    const revoked = await insertParent({ parentRole: "main" });
+    await insertConsentRecord(revoked, true);
+    await revoke(revoked.familyId);
+    await insertBook("active", "Harbor Cat");
+    const spies = readSpies();
+
+    for (const parent of [unconfirmed, revoked]) {
+      const childId = await insertChild(parent.familyId);
+      signInAs(parent.userId);
+      expect(await searchFavoriteBooks({ childId, query: "harbor" })).toEqual({
+        ok: false,
+        error: { code: "CONSENT_NOT_CONFIRMED", message: CONSENT_SENTENCE },
+      });
+    }
+    expect(spies.complete).not.toHaveBeenCalled();
+    expect(spies.excluded).not.toHaveBeenCalled();
+    expect(spies.catalog).not.toHaveBeenCalled();
+  });
+
+  it("4, search without consent: another family's child with revoked consent is still CHILD_NOT_FOUND", async () => {
+    const family = await consentedFamily();
+    const other = await consentedFamily();
+    await revoke(other.familyId);
+    signInAs(family.userId);
+
+    expect(
+      await searchFavoriteBooks({ childId: other.childId, query: "harbor" }),
+    ).toMatchObject({ ok: false, error: { code: "CHILD_NOT_FOUND" } });
+  });
+
+  it("4, search after completion (PRE-3, 1a): ONBOARDING_ALREADY_COMPLETE, and neither the exclusions nor the Catalog is read", async () => {
+    const family = await consentedFamily();
+    signInAs(family.userId);
+    expect(
+      (
+        await saveReadingProfile({
+          childId: family.childId,
+          interests: [],
+          favoriteBookIds: [],
+        })
+      ).ok,
+    ).toBe(true);
+    const spies = readSpies();
+
+    expect(
+      await searchFavoriteBooks({ childId: family.childId, query: "harbor" }),
+    ).toEqual({
+      ok: false,
+      error: {
+        code: "ONBOARDING_ALREADY_COMPLETE",
+        message: "This reading profile is already complete.",
+      },
+    });
+    expect(spies.excluded).not.toHaveBeenCalled();
+    expect(spies.catalog).not.toHaveBeenCalled();
+  });
+
+  it("4, search input: an empty, whitespace-only, over-100 or non-string query is INVALID_INPUT, before completion or the Catalog is read", async () => {
+    const family = await consentedFamily();
+    signInAs(family.userId);
+    const spies = readSpies();
+
+    for (const query of ["", "   ", "x".repeat(101), 7, undefined]) {
+      expect(
+        await searchFavoriteBooks({ childId: family.childId, query }),
+      ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    }
+    expect(spies.complete).not.toHaveBeenCalled();
+    expect(spies.catalog).not.toHaveBeenCalled();
+  });
+
+  it("check order: a foreign child with an invalid query is CHILD_NOT_FOUND, and signed out with garbage is NOT_SIGNED_IN", async () => {
+    const family = await consentedFamily();
+    const other = await consentedFamily();
+    signInAs(family.userId);
+    expect(
+      await searchFavoriteBooks({ childId: other.childId, query: "" }),
+    ).toMatchObject({ error: { code: "CHILD_NOT_FOUND" } });
+
+    signInAs(null);
+    expect(await searchFavoriteBooks("not an object")).toMatchObject({
+      error: { code: "NOT_SIGNED_IN" },
+    });
+  });
+
+  it("PRE-2, malformed child ID: a number, an object or 101 characters is CHILD_NOT_FOUND before any lookup", async () => {
+    const family = await consentedFamily();
+    signInAs(family.userId);
+    const lookup = vi.spyOn(childAccounts, "getChildForFamily");
+
+    for (const childId of [42, { $ne: null }, "c".repeat(101)]) {
+      expect(
+        await searchFavoriteBooks({ childId, query: "harbor" }),
+      ).toMatchObject({ ok: false, error: { code: "CHILD_NOT_FOUND" } });
+    }
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("4a, excluded in search: a book reported for this child is not returned; another child of the family still gets it", async () => {
+    const family = await consentedFamily();
+    const sibling = await insertChild(family.familyId);
+    const reported = await insertBook("active", "Fox Den");
+    const kept = await insertBook("active", "Fox Tale");
+    await exclude(family.childId, reported);
+    signInAs(family.userId);
+
+    const ids = async (childId: string) => {
+      const result = await searchFavoriteBooks({ childId, query: "fox" });
+      return result.ok ? result.data.books.map((book) => book.id) : result;
+    };
+
+    expect(await ids(family.childId)).toEqual([kept]);
+    expect(await ids(sibling)).toEqual([reported, kept]);
+  });
+
+  it("4, search failure: a Catalog error is SEARCH_FAILED with an error ID, and the logs hold neither the query nor the child ID", async () => {
+    const family = await consentedFamily();
+    signInAs(family.userId);
+    const query = "Secret Query Text";
+    vi.spyOn(catalog, "searchPickerBooks").mockRejectedValueOnce(
+      new Error(`boom ${query} ${family.childId}`),
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await searchFavoriteBooks({
+      childId: family.childId,
+      query,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: "SEARCH_FAILED",
+        message: "We couldn't search the books. Please try again.",
+        errorId: expect.any(String) as unknown,
+      },
+    });
+    expect(logged).toHaveBeenCalledTimes(1);
+    const output = JSON.stringify(logged.mock.calls);
+    expect(output).not.toContain(query);
+    expect(output).not.toContain(family.childId);
+    expect(JSON.stringify(result)).not.toContain("boom");
   });
 });

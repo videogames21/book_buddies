@@ -63,7 +63,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-12-05]_ | 0.42 | `UC-ADM-edit-content` (#186, `OI-94` resolved): allow incomplete draft and blocked Saves when base fields and supplied tags are valid. Publish and ordinary active Saves require all required tags. Confirm before returning an active book to draft; saving never unblocks a book. `OI-93` tracks re-import overwrites. | _Jayapradeep Jayaraman Srinivas_, _Codex_ |
 | _[2026-12-03]_ | 0.43    | `UC-REC-kid-onboarding`, from issue #176 and its design (`design/rec.md`): step 2 offers a search of catalog books with the favorite books chosen so far instead of a picker of the whole catalog, step 4 says the Parent searches, and 4a also refuses a book the Parent has reported for this child (`BR-parent-report-book`, added to the Business Rules field). Numbered 0.43 because `main` is at 0.41 (#200) and open #186 claims 0.42. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-05]_ | 0.45 | `UC-SHLF-parent-view-shelf`: new 3b, a "Removed confirmed books" list so a parent can reach the note of a confirmed book that is no longer on the shelf (`UC-SHLF-par-finish-book` 4c; developer, 2026-12-05, review of #205). |
-| _[2026-12-05]_ | 0.46 | `UC-PAR-view-growth-report`, from its design (`design/par.md`): the Trigger and steps 1–2 open the recap from the parent home's list of children, since no other per-child parent dashboard exists (the glossary's Parent Dashboard is this recap); 3b is any failed read, as no analytics service exists; the Open Issues cite `OI-98` (interests over time) and `OI-99` (a scheduled recap); the Associated Information drops "Recap text", since the recap shows the child's data and no generated text, and the Recap period defaults to weekly, a rolling 7 days; Related Use Cases add `UC-SHLF-kid-dashboard` and `UC-SHLF-par-finish-book`. Numbered v0.46 on `main` at v0.45. | _McKenzie Mitchell-Richardson_, _Claude_ |
+| _[2026-12-05]_ | 0.46 | `UC-PAR-view-growth-report`, from its design (`design/par.md`): the Trigger and steps 1–2 open the recap from the parent home's list of children, since no other per-child parent dashboard exists (the glossary's Parent Dashboard is this recap); 3b is any failed read, as no analytics service exists; the Open Issues cite `OI-98` (interests over time) and `OI-99` (a scheduled recap); the Associated Information drops "Recap text", since the recap shows the child's data and no generated text, and the Recap period defaults to weekly, a rolling 7 days; Related Use Cases add `UC-SHLF-kid-dashboard` and `UC-SHLF-par-finish-book`. From the review of #204: new 2b refuses the recap after a revocation (`UC-PAR-revoke-consent` POST-3). `UC-SHLF-parent-view-shelf` step 1 starts at "Shelf" beside the child on the parent home and step 6 says "Back to home". Numbered v0.46 on `main` at v0.45; v0.44 was never used. | _McKenzie Mitchell-Richardson_, _Claude_ |
 
 ---
 
@@ -463,6 +463,7 @@ If the account record is created but the invite email fails (4a), the account re
 **Extensions:**
 
 - 2a. The Parent has more than one linked child. The Parent chooses the child in step 2 from the list of children.
+- 2b. Consent for the family has been revoked. The system shows that consent was withdrawn, links to "Review or download child data" (`UC-PAR-review-child-data`), and reads none of the child's data (`UC-PAR-revoke-consent` POST-3). Use case ends.
 - 3a. No activity is recorded for the child in the selected period. The system displays an empty-state message rather than a fabricated report.
 - 3b. The child's data cannot be read. The system displays a retry message and does not show stale, partial or fabricated data.
 
@@ -1234,7 +1235,7 @@ _The shelf is the child's record of what they are reading, want to read, or have
 
 **Main Success Scenario:**
 
-1. The Parent taps "View Shelf" on the child's dashboard.
+1. The Parent taps "Shelf" beside the child in "Your children" on the parent home.
 2. The system loads the child's shelf entries, with their ratings.
 3. The system displays four shelves, Reading Now, Want to Read, Maybe Later, and Finished, all on screen together without scrolling the page. Each book stands on its shelf as its cover; until covers exist (`OI-65`), a rectangle with the first letter of its title stands in. A shelf with more books than fit scrolls sideways. A Finished book awaiting confirmation is a different color.
 4. The Parent taps a book.

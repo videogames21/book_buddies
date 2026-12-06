@@ -12,8 +12,10 @@ import {
 } from "@/server/accounts-family/child-accounts";
 import { lockConsentForWrite } from "@/server/accounts-family/families";
 import {
+  getCurrentFinishNoteId,
   getFinishNote,
   insertParentNote,
+  replaceFinishNoteInTx,
   type NoteState,
 } from "@/server/accounts-family/parent-notes";
 import type { AvatarKey } from "@/server/accounts-family/avatars";
@@ -301,3 +303,103 @@ export async function confirmFinish(
 }
 
 class AlreadyConfirmed extends Error {}
+
+const NOTE_MESSAGES = {
+  CHILD_NOT_FOUND: MESSAGES.CHILD_NOT_FOUND,
+  BOOK_NOT_AVAILABLE:
+    "This book isn't available right now, so your note wasn't saved.",
+  CONSENT_NOT_CONFIRMED: MESSAGES.CONSENT_NOT_CONFIRMED,
+  FINISH_NOT_CONFIRMED:
+    "This book's finish isn't confirmed, so there is no note to edit.",
+  SAVE_FAILED: MESSAGES.SAVE_FAILED,
+  OUTCOME_UNKNOWN: MESSAGES.OUTCOME_UNKNOWN,
+};
+
+export type FinishNoteErrorCode = keyof typeof NOTE_MESSAGES;
+type FinishNoteResult = ActionResult<{ saved: true }, FinishNoteErrorCode>;
+
+class NoteRefusal extends Error {
+  constructor(readonly code: FinishNoteErrorCode) {
+    super(code);
+  }
+}
+
+/**
+ * UC-SHLF-par-finish-book 4c and 8c: change, add or clear a confirmed book's note, in
+ * one transaction (design/shlf.md, Components): the family scope and the child and
+ * consent locks, the book lock (a blocked or draft book is BOOK_NOT_AVAILABLE, OI-77),
+ * the confirmation must exist, then the current note is replaced (or kept for the
+ * admin when flagged) and the new note, if any, is saved with its flag and audit entry.
+ * The shelf entry is not touched: editing a note does not depend on where the book is.
+ */
+export async function saveFinishNote(
+  parent: ParentSession,
+  input: { childId: string; bookId: string; note?: string },
+  screening: ScreenResult | null,
+): Promise<FinishNoteResult> {
+  const { childId, bookId, note } = input;
+  const saved = () => ok({ saved: true as const });
+  // withTransaction can rerun the callback; only the last run's note can have committed.
+  const attempt: { noteId: ObjectId | null } = { noteId: null };
+  try {
+    return await withTransaction(async (tx) => {
+      attempt.noteId = null;
+      if (!(await getChildForFamily(parent.familyId, childId, tx)))
+        throw new NoteRefusal("CHILD_NOT_FOUND");
+      if (!(await lockChildForWrite(tx, childId)))
+        throw new NoteRefusal("CHILD_NOT_FOUND");
+      if (!(await lockConsentForWrite(tx, parent.familyId)))
+        throw new NoteRefusal("CONSENT_NOT_CONFIRMED");
+      if (!(await lockActiveBookForWrite(tx, bookId)))
+        throw new NoteRefusal("BOOK_NOT_AVAILABLE");
+      if (
+        !(await confirmations().findOne(
+          { childId, bookId },
+          { session: tx, projection: { _id: 1 } },
+        ))
+      )
+        throw new NoteRefusal("FINISH_NOT_CONFIRMED");
+
+      await replaceFinishNoteInTx(tx, childId, bookId);
+      if (note) {
+        const noteId = await insertParentNote(
+          tx,
+          childId,
+          note,
+          finishNoteState(screening),
+          bookId,
+        );
+        attempt.noteId = noteId;
+        if (screening?.state === "flagged") {
+          const flagId = await insertNoteFlag(tx, noteId, childId, screening);
+          await appendNoteFlagAudit(tx, parent.userId, childId, flagId);
+        }
+      }
+      return saved();
+    });
+  } catch (err) {
+    if (err instanceof NoteRefusal)
+      return fail(err.code, NOTE_MESSAGES[err.code]);
+    const id = logUnexpectedError("saveFinishNote", err);
+    if (!(
+      err instanceof MongoError &&
+      err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
+    )) {
+      return fail("SAVE_FAILED", NOTE_MESSAGES.SAVE_FAILED, id);
+    }
+    // The book's current note proves this attempt only if it is the note this
+    // attempt's last run inserted, or, for a cleared note, if none remains (8a).
+    try {
+      if (await getChildForFamily(parent.familyId, childId)) {
+        const current = await getCurrentFinishNoteId(childId, bookId);
+        const applied = note
+          ? attempt.noteId !== null && current?.equals(attempt.noteId) === true
+          : current === null;
+        if (applied) return saved();
+      }
+    } catch (readbackError) {
+      logUnexpectedError("saveFinishNote read-back", readbackError);
+    }
+    return fail("OUTCOME_UNKNOWN", NOTE_MESSAGES.OUTCOME_UNKNOWN, id);
+  }
+}

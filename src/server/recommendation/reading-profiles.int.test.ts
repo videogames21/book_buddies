@@ -322,10 +322,8 @@ describe("saveOnboardingProfile (UC-REC-kid-onboarding)", () => {
   it("data boundary: the quiz can read derived weights and no export returns a raw profile", async () => {
     // Admin totals and the parent's export arrive with their own use cases (design/rec.md).
     expect(Object.keys(readingProfiles).sort()).toEqual([
-      "READING_PROFILES",
       "SAVE_CONSENT_MESSAGE", // a sentence, not a read
       "deleteChildRecords",
-      "ensureReadingProfileIndexes",
       "getQuizOnboardingWeights",
       "isOnboardingComplete",
       "saveOnboardingProfile",

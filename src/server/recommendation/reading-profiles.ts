@@ -1,5 +1,5 @@
 import "server-only";
-import { MongoServerError, ObjectId, type Db } from "mongodb";
+import { MongoServerError, ObjectId } from "mongodb";
 import { listExcludedBookIds } from "@/server/accounts-family/book-reports";
 import {
   getChildForFamily,
@@ -14,42 +14,10 @@ import {
 import type { ParentSession } from "@/server/identity-access/sessions";
 import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { now } from "@/server/lib/clock";
-import { ensureCollection } from "@/server/lib/collections";
 import { getDb, withTransaction, type Tx } from "@/server/lib/db";
 import { logUnexpectedError } from "@/server/lib/log";
 import { catalogKeysForInterest, type InterestKey } from "./interests";
-
-// Recommendation's reading profiles: one document per child with a completed
-// onboarding, keyed by the opaque child ID (design/rec.md, Data model). No name, age,
-// grade or reading level lives here (KD-pii-segregation).
-export const READING_PROFILES = "readingProfiles";
-
-export async function ensureReadingProfileIndexes(db: Db): Promise<void> {
-  await ensureCollection(db, READING_PROFILES, {
-    bsonType: "object",
-    required: [
-      "_id",
-      "childId",
-      "interests",
-      "favoriteBookIds",
-      "onboardingComplete",
-      "savedAt",
-    ],
-    additionalProperties: false,
-    properties: {
-      _id: { bsonType: "objectId" },
-      childId: { bsonType: "string", minLength: 1 },
-      interests: { bsonType: "array", items: { bsonType: "string" } },
-      favoriteBookIds: { bsonType: "array", items: { bsonType: "string" } },
-      onboardingComplete: { enum: [true] },
-      savedAt: { bsonType: "date" },
-    },
-  });
-  // The unique index is what makes "already complete" (1a) race-free (§8.2.8).
-  await db
-    .collection(READING_PROFILES)
-    .createIndex({ childId: 1 }, { unique: true, name: "childId_unique" });
-}
+import { READING_PROFILES } from "./reading-profile-schema";
 
 export type OnboardingProfileInput = {
   interests: InterestKey[];

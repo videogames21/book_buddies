@@ -97,13 +97,14 @@ export function FinishPopup({
             />
             {state.nickname}
           </p>
-          {state.kind === "confirmed" && (
+          {details && state.kind === "confirmed" && (
             <>
               <p>This book's finish is confirmed.</p>
               <FinishNoteForm
                 childId={childId}
                 bookId={bookId}
                 note={state.note}
+                readId={details.attemptId}
                 onRefresh={load}
                 onBusyChange={setBusy}
               />

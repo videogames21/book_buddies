@@ -146,6 +146,41 @@ describe("saveReadingProfile (UC-REC-kid-onboarding)", () => {
     await nothingSaved();
   });
 
+  it("5b: a revocation that commits after the action's consent check is refused by the transaction's lock, with the same code and sentence", async () => {
+    const family = await consentedFamily();
+    signInAs(family.userId);
+    const realCheck = childAccounts.isConsentConfirmed;
+    const check = vi
+      .spyOn(childAccounts, "isConsentConfirmed")
+      .mockImplementationOnce(async (familyId, tx) => {
+        const confirmed = await realCheck(familyId, tx);
+        await getDb()
+          .collection("consentRecords")
+          .updateOne(
+            { familyId: new ObjectId(familyId) },
+            { $set: { revokedAt: new Date("2026-11-18T09:00:00Z") } },
+          );
+        return confirmed;
+      });
+
+    const result = await saveReadingProfile({
+      childId: family.childId,
+      interests: ["fantasy"],
+      favoriteBookIds: [],
+    });
+    check.mockRestore();
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: "CONSENT_NOT_CONFIRMED",
+        message:
+          "Your family's consent is not confirmed or has been withdrawn, so the reading profile was not saved.",
+      },
+    });
+    await nothingSaved();
+  });
+
   it("PRE-2, malformed child ID: a number, an object or 101 characters is CHILD_NOT_FOUND before any lookup", async () => {
     const family = await consentedFamily();
     signInAs(family.userId);

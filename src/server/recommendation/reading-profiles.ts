@@ -1,9 +1,11 @@
 import "server-only";
 import { MongoServerError, ObjectId, type Db } from "mongodb";
+import { listExcludedBookIds } from "@/server/accounts-family/book-reports";
 import {
   getChildForFamily,
   lockChildForWrite,
 } from "@/server/accounts-family/child-accounts";
+import { lockConsentForWrite } from "@/server/accounts-family/families";
 import { findActiveBookIds } from "@/server/catalog/books";
 import {
   interestKeys,
@@ -63,9 +65,27 @@ export const SAVE_CONSENT_MESSAGE =
 
 export type SaveOnboardingProfileCode =
   | "CHILD_NOT_FOUND"
+  | "CONSENT_NOT_CONFIRMED"
   | "INVALID_BOOK"
   | "ONBOARDING_ALREADY_COMPLETE"
   | "SAVE_FAILED";
+
+/** The refusals a save can meet inside its transaction; each aborts it. */
+type ProfileRefusalCode =
+  "CHILD_NOT_FOUND" | "CONSENT_NOT_CONFIRMED" | "INVALID_BOOK";
+
+const REFUSAL_MESSAGES: Record<ProfileRefusalCode, string> = {
+  CHILD_NOT_FOUND: "We couldn't find that child.",
+  CONSENT_NOT_CONFIRMED: SAVE_CONSENT_MESSAGE,
+  INVALID_BOOK:
+    "One of the books you chose is not in the catalog. Please choose again.",
+};
+
+class ProfileRefusal extends Error {
+  constructor(readonly code: ProfileRefusalCode) {
+    super(code);
+  }
+}
 
 type ReadingProfileDocument = {
   _id: ObjectId;
@@ -78,15 +98,17 @@ type ReadingProfileDocument = {
 
 const DUPLICATE_KEY = 11000;
 
-class ChildGoneError extends Error {}
-
 /**
- * UC-REC-kid-onboarding step 5. The write is one insert that the unique `childId` index
- * refuses if a completed profile exists, so two simultaneous saves leave one (1a,
- * §8.2.8). The family comes from the session, and the child is checked against it first.
- * The insert runs in a transaction that first calls lockChildForWrite, so a save racing
- * the child's deletion fails instead of leaving a profile behind (§8.2.8,
- * UC-PAR-delete-kid-account).
+ * UC-REC-kid-onboarding step 5. The family comes from the session, and the child is
+ * checked against it first. Then one transaction (§8.2.8, design/rec.md "Order inside
+ * the transaction"):
+ * (1) lockChildForWrite, so a save racing the child's deletion leaves no profile
+ *     (UC-PAR-delete-kid-account);
+ * (2) lockConsentForWrite, so a save racing a revocation saves nothing (PRE-4, 5b);
+ * (3) every chosen book is an active catalog book, and (4) none is excluded for this
+ *     child (4a, KD-book-exclusion), both read after the locks;
+ * (5) one insert that the unique `childId` index refuses if a completed profile exists,
+ *     so two simultaneous saves leave one (1a).
  */
 export async function saveOnboardingProfile(
   session: ParentSession,
@@ -95,19 +117,25 @@ export async function saveOnboardingProfile(
 ): Promise<ActionResult<null, SaveOnboardingProfileCode>> {
   try {
     if (!(await getChildForFamily(session.familyId, childId))) {
-      return fail("CHILD_NOT_FOUND", "We couldn't find that child.");
-    }
-
-    const found = new Set(await findActiveBookIds(input.favoriteBookIds));
-    if (input.favoriteBookIds.some((id) => !found.has(id))) {
-      return fail(
-        "INVALID_BOOK",
-        "One of the books you chose is not in the catalog. Please choose again.",
-      );
+      return fail("CHILD_NOT_FOUND", REFUSAL_MESSAGES.CHILD_NOT_FOUND);
     }
 
     await withTransaction(async (tx) => {
-      if (!(await lockChildForWrite(tx, childId))) throw new ChildGoneError();
+      if (!(await lockChildForWrite(tx, childId))) {
+        throw new ProfileRefusal("CHILD_NOT_FOUND");
+      }
+      if (!(await lockConsentForWrite(tx, session.familyId))) {
+        throw new ProfileRefusal("CONSENT_NOT_CONFIRMED");
+      }
+      const active = new Set(
+        await findActiveBookIds(input.favoriteBookIds, tx),
+      );
+      const excluded = new Set(await listExcludedBookIds(childId, tx));
+      if (
+        input.favoriteBookIds.some((id) => !active.has(id) || excluded.has(id))
+      ) {
+        throw new ProfileRefusal("INVALID_BOOK");
+      }
       await getDb()
         .collection<ReadingProfileDocument>(READING_PROFILES)
         .insertOne(
@@ -124,8 +152,8 @@ export async function saveOnboardingProfile(
     });
     return ok(null);
   } catch (err) {
-    if (err instanceof ChildGoneError) {
-      return fail("CHILD_NOT_FOUND", "We couldn't find that child.");
+    if (err instanceof ProfileRefusal) {
+      return fail(err.code, REFUSAL_MESSAGES[err.code]);
     }
     if (err instanceof MongoServerError && err.code === DUPLICATE_KEY) {
       return fail(

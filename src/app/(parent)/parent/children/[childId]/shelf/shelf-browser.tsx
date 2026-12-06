@@ -19,16 +19,20 @@ import type {
 import type { ShelfCategory } from "@/server/shelf/shelf-collections";
 import { ReportForm } from "../report-book/report-form";
 import reportStyles from "./report-popup.module.css";
+import bar from "../../../../parent-layout.module.css";
+import removedStyles from "./removed-books-popup.module.css";
 import { FinishPopup } from "./[bookId]/finish/finish-popup";
 import { RemoveConfirm } from "./[bookId]/remove/remove-confirm";
 import { loadParentShelf } from "./actions";
+import { RemovedBooksPopup } from "./removed-books-popup";
 
 type Entry = ShelfBookView & { category: ShelfCategory };
 // A copy of the entry: it stays on the pop-up after the shelf has lost it.
 type Open =
   | { kind: "details" | "remove" | "report"; entry: Entry }
   // Only the book: the pop-up reads its finish state fresh, on the shelf or not.
-  | { kind: "finish"; bookId: string };
+  | { kind: "finish"; bookId: string }
+  | { kind: "removed" };
 
 function ReportPopup({
   childId,
@@ -116,6 +120,18 @@ export function ShelfBrowser({
 
   function openPopup() {
     if (!open) return null;
+    if (open.kind === "removed") {
+      return (
+        <RemovedBooksPopup
+          key="removed"
+          childId={childId}
+          onEditNote={(bookId) => {
+            setOpen({ kind: "finish", bookId });
+          }}
+          onClose={close}
+        />
+      );
+    }
     if (open.kind === "finish") {
       return (
         <FinishPopup
@@ -234,6 +250,18 @@ export function ShelfBrowser({
     <main className={board.screen}>
       <div className={`${board.top} ${board.besideBar}`}>
         <h1>{nickname}’s shelf</h1>
+        {/* Looks like the buttons of the parent bar above. */}
+        <div className={removedStyles.opener}>
+          <button
+            type="button"
+            className={bar.barButton}
+            onClick={() => {
+              setOpen({ kind: "removed" });
+            }}
+          >
+            Removed confirmed books
+          </button>
+        </div>
       </div>
       {all.length === 0 && (
         <p className={board.message}>

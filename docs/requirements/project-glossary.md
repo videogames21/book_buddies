@@ -331,7 +331,7 @@ _**Superseded categories:** want-to-read / read / recommend (9/10); want to read
 
 ### Shelf Request
 
-A child's request, made from **Manual Search**, to put a book on their shelf in a chosen category. Nothing is added until a linked parent approves it; the parent may also decline it. Its status is pending, approved, declined, cancelled, or already satisfied (`UC-SHLF-manual-search`, `DI-shelf-requests`).
+A child's request, made from **Manual Search**, to put a book on their shelf. A parent's approval adds it to Maybe Later. Nothing is added until a linked parent approves it; the parent may also decline it. Its status is pending, approved, declined, cancelled, or already satisfied (`UC-SHLF-manual-search`, `DI-shelf-requests`).
 
 _**Open:** no business rule governs the approval yet, no use case covers the parent's side of it, and expiry is undefined (`UC-SHLF-manual-search` Open Issues)._
 

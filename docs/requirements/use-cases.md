@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.46
+**Version:** 0.47
 
 ---
 
@@ -64,6 +64,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-12-03]_ | 0.43    | `UC-REC-kid-onboarding`, from issue #176 and its design (`design/rec.md`): step 2 offers a search of catalog books with the favorite books chosen so far instead of a picker of the whole catalog, step 4 says the Parent searches, and 4a also refuses a book the Parent has reported for this child (`BR-parent-report-book`, added to the Business Rules field). Numbered 0.43 because `main` is at 0.41 (#200) and open #186 claims 0.42. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-05]_ | 0.45 | `UC-SHLF-parent-view-shelf`: new 3b, a "Removed confirmed books" list so a parent can reach the note of a confirmed book that is no longer on the shelf (`UC-SHLF-par-finish-book` 4c; developer, 2026-12-05, review of #205). |
 | _[2026-12-05]_ | 0.46 | `UC-PAR-view-growth-report`, from its design (`design/par.md`): the Trigger and steps 1–2 open the recap from the parent home's list of children, since no other per-child parent dashboard exists (the glossary's Parent Dashboard is this recap); 3b is any failed read, as no analytics service exists; the Open Issues cite `OI-98` (interests over time) and `OI-99` (a scheduled recap); the Associated Information drops "Recap text", since the recap shows the child's data and no generated text, and the Recap period defaults to weekly, a rolling 7 days; Related Use Cases add `UC-SHLF-kid-dashboard` and `UC-SHLF-par-finish-book`. From the review of #204: new 2b refuses the recap after a revocation (`UC-PAR-revoke-consent` POST-3). `UC-SHLF-parent-view-shelf` step 1 starts at "Shelf" beside the child on the parent home and step 6 says "Back to home". Numbered v0.46 on `main` at v0.45; v0.44 was never used. | _McKenzie Mitchell-Richardson_, _Claude_ |
+| _[2026-12-06]_ | 0.47 | `UC-SHLF-manual-search`, from its design (`design/shlf.md`): the Trigger names the "Find a book" search on the "My recommendations" page (developer, 2026-12-06), because the home screen has no search field. The child chooses no category: step 6 is the tap alone, 6b and the Requested category property are removed, and approval (step 9, POST-3) adds the book to Maybe Later (developer, 2026-12-06). | _Claude_ |
 
 ---
 
@@ -1755,7 +1756,7 @@ Quality attributes: `ROB-no-data-loss` (a failed removal leaves the book on the 
 **Date Created:** _2026-10-04_\
 **Primary Actor:** A Child\
 **Secondary Actors:** A Parent (approves or declines the child's shelf request)\
-**Trigger:** The child taps the search field on their home screen and types a keyword.\
+**Trigger:** The child opens "My recommendations" from their home screen, taps the "Find a book" search field there and types a keyword.\
 **Description:** A child searches the active catalog by keyword, without using the recommender. The child may ask to put a book they find on their shelf. The book is added only after a linked parent approves the request. This corresponds to `FEAT-manual-search` and to `FEAT-shelf` ("archive books they're interested in"). The approval requirement comes from the client's direction for this feature and does not yet appear in `business-rules.md` (see Open Issues).
 
 **Preconditions:**
@@ -1767,7 +1768,7 @@ Quality attributes: `ROB-no-data-loss` (a failed removal leaves the book on the 
 
 - POST-1. The child has seen the search results.
 - POST-2. No shelf entry exists for the book unless a parent has approved it.
-- POST-3. If approved, the book is on the child's shelf in the category the child requested.
+- POST-3. If approved, the book is on the child's shelf in Maybe Later.
 - POST-4. The request and its outcome (pending, approved, declined, or cancelled) are recorded.
 
 **Main Success Scenario:**
@@ -1777,10 +1778,10 @@ Quality attributes: `ROB-no-data-loss` (a failed removal leaves the book on the 
 3. The system displays the matching books with covers and titles.
 4. The child taps a result.
 5. The system displays the book's detail page with an "Add to my shelf" action.
-6. The child taps "Add to my shelf" and chooses a shelf category (Reading Now, Want to Read, Maybe Later, or Finished).
+6. The child taps "Add to my shelf".
 7. The system records a pending shelf request for the child's linked parents and tells the child it is waiting for a grown-up to approve.
 8. A linked parent reviews the request and must either confirm or deny adding the book to the child's shelf.
-9. The parent confirms the request. The system adds the book to the child's shelf in the requested category and tells the child in-app. Use case ends.
+9. The parent confirms the request. The system adds the book to the child's shelf in Maybe Later and tells the child in-app. Use case ends.
 
 **Extensions:**
 
@@ -1792,7 +1793,6 @@ Quality attributes: `ROB-no-data-loss` (a failed removal leaves the book on the 
 - 2d. A book excluded for this child by a parent's report matches. The system omits it (`BR-parent-report-book`, `UC-PAR-report-book`).
 - 5a. The book is already on the child's shelf. The system shows its current category and does not create a request.
 - 6a. The child already has a pending request for this book. The system shows that it is pending and does not create a duplicate.
-- 6b. The child closes the category choice without choosing. No request is created.
 - 7a. Recording the request fails. The system shows an error and creates no request; the child may retry.
 - 8a. The parent denies the request. No shelf entry is created. The child is told, in neutral wording (TBD), that the book was not added this time. The request is closed.
 - 8b. No parent responds. The request stays pending, and the child sees that it is still waiting. No expiry is defined (see Open Issues).
@@ -1809,7 +1809,7 @@ Quality attributes: `ROB-no-data-loss` (a failed removal leaves the book on the 
 | Property name      | Data type                                                                    | Validation rule                                                            | Security or access concerns                                                                   | Glossary reference   |
 |--------------------|------------------------------------------------------------------------------|----------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|----------------------|
 | Keyword            | string                                                                       | required; trimmed; 1–100 characters                                        | Child-entered; used only for this search                                                      | —                    |
-| Shelf request      | record: book reference, requested category, status, requested at, decided by | status is one of pending, approved, declined, cancelled, already satisfied | Visible to the child and linked parents; never visible to the admin (`BR-admin-limited-view`) | Shelf (`FEAT-shelf`) |
+| Shelf request      | record: book reference, status, requested at, decided by | status is one of pending, approved, declined, cancelled, already satisfied | Visible to the child and linked parents; never visible to the admin (`BR-admin-limited-view`) | Shelf (`FEAT-shelf`) |
 | Requested category | enum: Reading Now, Want to Read, Maybe Later, Finished                       | required when requesting                                                   | Child-set; the parent may see it                                                              | —                    |
 
 Search matches standard catalog fields only. Whether custom tags (`UC-ADM-add-content`) are searchable is open.
@@ -1821,7 +1821,7 @@ Search matches standard catalog fields only. Whether custom tags (`UC-ADM-add-co
 - **No business rule yet.** The approval requirement is not in `business-rules.md`. It should be added there, with its source, before this use case is built.
 - **Expiry.** Whether a pending request expires, and after how long, is not defined (8b).
 - **Decline.** The wording the child sees, whether a decline reason is given, and whether the child may ask again after a decline are not defined (8a).
-- **Category choice.** Whether a parent can change the requested category when approving is not defined.
+- **Category.** The child chooses no category; approval adds the book to Maybe Later (developer, 2026-12-06).
 - **Recommendations.** Whether accepted recommendations also need parent approval is not specified. Step 9b assumes they do not.
 - **Still planned?** The 2026-09-25 flowchart does not show `FEAT-manual-search`. Confirm it is still in the MVP.
 

@@ -2,10 +2,16 @@ import "server-only";
 import { getChildForFamily } from "@/server/accounts-family/child-accounts";
 import {
   getBookDetailsForShelf,
+  getBooksForShelf,
+  type ShelfBook,
   type ShelfBookDetails,
 } from "@/server/catalog/books";
 import type { RatingValue, ShelfCategory } from "./shelf-collections";
-import { groupByCategory, listEntries } from "./shelf-entries";
+import {
+  groupByCategory,
+  listConfirmedBookIds,
+  listEntries,
+} from "./shelf-entries";
 
 // UC-SHLF-parent-view-shelf (design/shlf.md). Read-only: nothing here writes (POST-2).
 
@@ -57,4 +63,32 @@ export async function getShelfForParent(
       }),
     ),
   };
+}
+
+export type RemovedBook = Pick<ShelfBook, "title" | "author"> & {
+  bookId: string;
+};
+
+/**
+ * UC-SHLF-parent-view-shelf 3b: the books with a confirmed finish that are no longer on
+ * the shelf, by title, so the parent can reach their notes (UC-SHLF-par-finish-book 4c).
+ * Scoped like `getShelfForParent`. A blocked or draft book is left out, because its note
+ * cannot be edited (OI-77). No rating is read (OI-41).
+ */
+export async function listRemovedBooksForParent(
+  familyId: string,
+  childId: string,
+): Promise<RemovedBook[] | null> {
+  if (!(await getChildForFamily(familyId, childId))) return null;
+  const [confirmedIds, entries] = await Promise.all([
+    listConfirmedBookIds(childId),
+    listEntries(childId),
+  ]);
+  const onShelf = new Set(entries.map((entry) => entry.bookId));
+  const books = await getBooksForShelf(
+    confirmedIds.filter((bookId) => !onShelf.has(bookId)),
+  );
+  return books
+    .map(({ id, title, author }) => ({ bookId: id, title, author }))
+    .sort((a, b) => a.title.localeCompare(b.title));
 }

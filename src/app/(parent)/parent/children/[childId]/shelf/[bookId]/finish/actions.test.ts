@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ScreenResult } from "@/server/safety-flagging/screen-note";
-import { confirmFinish, declineFinish } from "./actions";
+import { confirmFinish, declineFinish, saveFinishNote } from "./actions";
 
 const mocks = vi.hoisted(() => ({
   getChildForFamily: vi.fn(),
@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   revalidatePath: vi.fn(),
   saveConfirmation: vi.fn(),
   saveDecline: vi.fn(),
+  saveNote: vi.fn(),
   screenNote: vi.fn(),
 }));
 
@@ -25,6 +26,7 @@ vi.mock("@/server/safety-flagging/screen-note", () => ({
 vi.mock("@/server/shelf/finish", () => ({
   confirmFinish: mocks.saveConfirmation,
   declineFinish: mocks.saveDecline,
+  saveFinishNote: mocks.saveNote,
 }));
 
 const session = {
@@ -161,5 +163,62 @@ describe("declineFinish action (UC-SHLF-par-finish-book 4b)", () => {
       error: { code: "CHILD_NOT_FOUND" },
     });
     expect(mocks.saveDecline).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveFinishNote action (UC-SHLF-par-finish-book 4c)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireParent.mockResolvedValue(session);
+    mocks.getChildForFamily.mockResolvedValue(true);
+    mocks.saveNote.mockResolvedValue({ ok: true, data: { saved: true } });
+  });
+
+  it("screens the trimmed note and passes only the child, book and note", async () => {
+    const screening = {
+      state: "none" as const,
+      version: "unit-test-list",
+      passages: [],
+    };
+    mocks.screenNote.mockReturnValue(screening);
+
+    const result = await saveFinishNote(null, form("  Edited note  "));
+
+    expect(result).toEqual({ ok: true, data: { saved: true } });
+    expect(mocks.screenNote).toHaveBeenCalledWith("Edited note");
+    expect(mocks.saveNote).toHaveBeenCalledWith(
+      session.data,
+      {
+        childId: "child-finish-screening",
+        bookId: "book-finish-screening",
+        note: "Edited note",
+      },
+      screening,
+    );
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      "/parent/children/child-finish-screening/shelf",
+    );
+  });
+
+  it("an empty note clears it without screening", async () => {
+    const result = await saveFinishNote(null, form("   "));
+
+    expect(result.ok).toBe(true);
+    expect(mocks.screenNote).not.toHaveBeenCalled();
+    expect(mocks.saveNote).toHaveBeenCalledWith(
+      session.data,
+      expect.objectContaining({ note: "" }),
+      null,
+    );
+  });
+
+  it("refuses a 251-character note and saves nothing", async () => {
+    const result = await saveFinishNote(null, form("x".repeat(251)));
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
+    expect(mocks.saveNote).not.toHaveBeenCalled();
   });
 });

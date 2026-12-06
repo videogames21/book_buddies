@@ -31,3 +31,10 @@ export const confirmFinishSchema = z.object({
 
 /** "Not finished yet" (4b) sends the same page fields and no note. */
 export const declineFinishSchema = confirmFinishSchema.omit({ note: true });
+
+/** "Edit note" (4c): an empty note after trimming clears it. */
+export const saveFinishNoteSchema = confirmFinishSchema.pick({
+  childId: true,
+  bookId: true,
+  note: true,
+});

@@ -20,6 +20,10 @@ import type { AccountDetailProps } from "./[kind]/[accountId]/account-detail";
 // auth() needs a real Next.js request, so the session is mocked. Invented data only.
 
 vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
+// next.config.ts turns on experimental.authInterrupts, which Next passes to forbidden()
+// through this variable; Vitest does not load next.config.ts, so the test sets it, and
+// requireAdminPage's forbidden() throws its 403 digest as it does in the app.
+vi.stubEnv("__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS", "true");
 
 const { auth } = await import("@/server/identity-access/auth");
 const { default: LookupPage } = await import("./page");

@@ -1,7 +1,9 @@
 import "server-only";
 import { ObjectId } from "mongodb";
 import {
+  countChildrenForFamily,
   getFamilyIdForChild,
+  isConsentConfirmed,
   lockChildForWrite,
 } from "@/server/accounts-family/child-accounts";
 import {
@@ -10,6 +12,7 @@ import {
 } from "@/server/accounts-family/families";
 import { appendAudit } from "@/server/audit/audit-log";
 import {
+  findParentsForAdmin,
   getParentForAdmin,
   listParentIdsForFamily,
 } from "@/server/identity-access/parent-accounts";
@@ -153,6 +156,193 @@ export async function deleteChildRecords(
     { accountKind: "child", accountId: childId },
     { session: tx },
   );
+}
+
+// ---------------------------------------------------------------------------------------
+// The admin's reads (UC-ADM-reinstate-account steps 1 and 2, `BR-admin-limited-view`).
+// They return IDs, statuses, reasons, dates and counts: never a child's nickname, age or
+// grade, and for a child never a parent.
+
+export type AccountStatusWord = "active" | "suspended";
+
+export type AccountMatch =
+  | { kind: "child"; accountId: string; status: AccountStatusWord }
+  | {
+      kind: "parent";
+      accountId: string;
+      parentRole: "main" | "sub";
+      name?: string;
+      email?: string;
+      username?: string;
+      status: AccountStatusWord;
+      childAccounts: number;
+    };
+
+const CHILD_REFERENCE = /^[0-9a-f-]{36}$/;
+
+/**
+ * Step 1. An exact match, ignoring case and surrounding spaces, on a child's account
+ * reference, or on a parent's account reference, email, username or full name. A child
+ * match carries its status only (`OI-89`); a parent match its own details, status and the
+ * family's child-account count, never a child ID. No match is an empty list (1a).
+ */
+export async function findAccountsForAdmin(
+  query: string,
+): Promise<AccountMatch[]> {
+  const q = query.trim();
+  if (!q) return [];
+  const matches: AccountMatch[] = [];
+  const reference = q.toLowerCase();
+  if (CHILD_REFERENCE.test(reference)) {
+    const child = await resolveAccount("child", reference);
+    if (child) {
+      matches.push({
+        kind: "child",
+        accountId: child.accountId,
+        status: (await isSuspended("child", child.accountId))
+          ? "suspended"
+          : "active",
+      });
+    }
+  }
+  for (const parent of await findParentsForAdmin(q)) {
+    const [suspended, childAccounts] = await Promise.all([
+      isSuspended("parent", parent.userId),
+      countChildrenForFamily(parent.familyId),
+    ]);
+    matches.push({
+      kind: "parent",
+      accountId: parent.userId,
+      parentRole: parent.parentRole,
+      ...(parent.name !== undefined && { name: parent.name }),
+      ...(parent.email !== undefined && { email: parent.email }),
+      ...(parent.username !== undefined && { username: parent.username }),
+      status: suspended ? "suspended" : "active",
+      childAccounts,
+    });
+  }
+  return matches;
+}
+
+/** The account's own open suspension, as the page shows it and the action names it. */
+export type OwnSuspension = {
+  suspensionId: string;
+  reason: string;
+  suspendedAt: Date;
+  escalationOpen: boolean;
+};
+
+/** An open suspension with the Main Parent, with the reason and date copied into it. */
+export type WithMainParentSuspension = {
+  reason: string;
+  suspendedAt: Date;
+};
+
+export type AccountStatus = {
+  kind: AccountKind;
+  accountId: string;
+  /** Present for a parent only. */
+  parentRole?: "main" | "sub";
+  status: AccountStatusWord;
+  own: OwnSuspension | null;
+  withMainParent: WithMainParentSuspension | null;
+  /** A Sub Parent's Main Parent, for its link; never set for a child (`OI-89`). */
+  mainParentId?: string;
+  /** For a Main Parent with an open own suspension: accounts suspended with it (POST-5). */
+  suspendedWithIt?: { accounts: number; alsoOnTheirOwn: number };
+  /** For a child: whether the family's consent is confirmed and not revoked (PRE-2). */
+  consentActive?: boolean;
+  /** Whether the page offers Reinstate account (2a, 2c, PRE-2). */
+  canReinstate: boolean;
+};
+
+/**
+ * Step 2: the status and each open suspension shown separately, or null for an unknown
+ * account (1a). The page offers **Reinstate account** only when `canReinstate`; the action
+ * checks every condition again inside its transaction.
+ */
+export async function getAccountStatusForAdmin(
+  kind: AccountKind,
+  accountId: string,
+): Promise<AccountStatus | null> {
+  const account = await resolveAccount(kind, accountId);
+  if (!account) return null;
+  const open = await suspensions()
+    .find(
+      { accountKind: kind, accountId: account.accountId, state: "open" },
+      {
+        projection: {
+          scope: 1,
+          suspensionReason: 1,
+          suspendedAt: 1,
+          escalationOpen: 1,
+          mainParentSuspensionId: 1,
+        },
+      },
+    )
+    .toArray();
+  const ownRecord = open.find((row) => row.scope === "own");
+  const withRecord = open.find((row) => row.scope === "with-main-parent");
+  const own: OwnSuspension | null = ownRecord
+    ? {
+        suspensionId: ownRecord._id.toHexString(),
+        reason: ownRecord.suspensionReason,
+        suspendedAt: ownRecord.suspendedAt,
+        escalationOpen: ownRecord.escalationOpen === true,
+      }
+    : null;
+  const withMainParent: WithMainParentSuspension | null = withRecord
+    ? {
+        reason: withRecord.suspensionReason,
+        suspendedAt: withRecord.suspendedAt,
+      }
+    : null;
+
+  const follows = followsMainParent(account);
+  const mainRecord = follows
+    ? await findOpenMainParentSuspension(account.familyId)
+    : null;
+  const consentActive =
+    account.kind === "child"
+      ? await isConsentConfirmed(account.familyId)
+      : undefined;
+
+  let suspendedWithIt: AccountStatus["suspendedWithIt"];
+  if (account.kind === "parent" && account.parentRole === "main" && ownRecord) {
+    const linked = await suspensions()
+      .find(
+        { mainParentSuspensionId: ownRecord._id, state: "open" },
+        { projection: { accountKind: 1, accountId: 1 } },
+      )
+      .toArray();
+    const alsoOnTheirOwn = linked.length
+      ? await suspensions().countDocuments({
+          scope: "own",
+          state: "open",
+          $or: linked.map((row) => ({
+            accountKind: row.accountKind,
+            accountId: row.accountId,
+          })),
+        })
+      : 0;
+    suspendedWithIt = { accounts: linked.length, alsoOnTheirOwn };
+  }
+
+  return {
+    kind: account.kind,
+    accountId: account.accountId,
+    ...(account.kind === "parent" && { parentRole: account.parentRole }),
+    status: own || mainRecord ? "suspended" : "active",
+    own,
+    withMainParent,
+    ...(account.kind === "parent" &&
+      account.parentRole === "sub" &&
+      mainRecord !== null && { mainParentId: mainRecord.accountId }),
+    ...(suspendedWithIt && { suspendedWithIt }),
+    ...(consentActive !== undefined && { consentActive }),
+    canReinstate:
+      own !== null && mainRecord === null && consentActive !== false,
+  };
 }
 
 const TRANSACTION_TIMEOUT_MS = 5_000;

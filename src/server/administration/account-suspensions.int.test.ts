@@ -23,6 +23,8 @@ import { getDb, withTransaction } from "@/server/lib/db";
 import * as notices from "@/server/notification/parent-warnings";
 import {
   deleteChildRecords,
+  findAccountsForAdmin,
+  getAccountStatusForAdmin,
   isSuspended,
   reinstateAccount,
 } from "./account-suspensions";
@@ -927,4 +929,204 @@ describe("reinstateAccount", () => {
       expect(output).not.toContain(f.child.childId);
     });
   }
+});
+
+// ---------------------------------------------------------------------------------------
+// The admin's reads (UC-ADM-reinstate-account steps 1 and 2, BR-admin-limited-view)
+
+describe("findAccountsForAdmin (step 1)", () => {
+  async function named() {
+    const f = await consentedFamily();
+    await getDb()
+      .collection("users")
+      .updateOne(
+        { _id: new ObjectId(f.main.userId) },
+        { $set: { name: "Robin Example" } },
+      );
+    await getDb()
+      .collection("users")
+      .updateOne(
+        { _id: new ObjectId(f.sub.userId) },
+        { $set: { username: "robin_helper" } },
+      );
+    await insertChild(f.familyId);
+    return f;
+  }
+
+  it("matches a parent by email, username, full name or account reference, ignoring case and surrounding spaces, with the child count and no child ID", async () => {
+    const f = await named();
+    const email = `parent-${f.main.userId}@example.test`;
+    for (const query of [
+      `  ${email.toUpperCase()} `,
+      "robin example",
+      f.main.userId,
+    ]) {
+      const matches = await findAccountsForAdmin(query);
+      expect(matches).toEqual([
+        {
+          kind: "parent",
+          accountId: f.main.userId,
+          parentRole: "main",
+          name: "Robin Example",
+          email,
+          status: "active",
+          childAccounts: 2,
+        },
+      ]);
+      expect(JSON.stringify(matches)).not.toContain(f.child.childId);
+    }
+    const bySub = await findAccountsForAdmin("ROBIN_HELPER");
+    expect(bySub).toMatchObject([
+      { kind: "parent", accountId: f.sub.userId, parentRole: "sub" },
+    ]);
+  });
+
+  it("matches a child by account reference with its status only, never a parent or a nickname", async () => {
+    const f = await named();
+    await insertOwnSuspension(f.child);
+    expect(
+      await findAccountsForAdmin(` ${f.child.childId.toUpperCase()} `),
+    ).toEqual([
+      { kind: "child", accountId: f.child.childId, status: "suspended" },
+    ]);
+  });
+
+  it("1a: a partial or unknown query matches nothing; an admin's email is not a parent", async () => {
+    await named();
+    const admin = await insertUserWithRole("admin");
+    await getDb()
+      .collection("users")
+      .updateOne(
+        { _id: new ObjectId(admin.userId) },
+        { $set: { email: "admin@example.test" } },
+      );
+    for (const query of [
+      "Robin",
+      "example.test",
+      "admin@example.test",
+      admin.userId,
+      "6b0f2c6e-0f3c-4b5e-9d51-0c2d5e1a7b99",
+    ]) {
+      expect(await findAccountsForAdmin(query)).toEqual([]);
+    }
+  });
+
+  it("shows a parent suspended with the Main Parent as suspended", async () => {
+    const f = await named();
+    await insertOwnSuspension(f.main);
+    const [match] = await findAccountsForAdmin("robin_helper");
+    expect(match).toMatchObject({ status: "suspended" });
+  });
+});
+
+describe("getAccountStatusForAdmin (step 2)", () => {
+  it("1a: an unknown account is null", async () => {
+    expect(
+      await getAccountStatusForAdmin(
+        "child",
+        "6b0f2c6e-0f3c-4b5e-9d51-0c2d5e1a7b99",
+      ),
+    ).toBeNull();
+    expect(
+      await getAccountStatusForAdmin("parent", new ObjectId().toHexString()),
+    ).toBeNull();
+  });
+
+  it("2a: an active account has no suspension and cannot be reinstated", async () => {
+    const f = await consentedFamily();
+    expect(await getAccountStatusForAdmin("child", f.child.childId)).toEqual({
+      kind: "child",
+      accountId: f.child.childId,
+      status: "active",
+      own: null,
+      withMainParent: null,
+      consentActive: true,
+      canReinstate: false,
+    });
+  });
+
+  it("main: a child's own suspension, with its ID, reason, date and escalation flag, can be reinstated", async () => {
+    const f = await consentedFamily();
+    const id = await insertOwnSuspension(f.child, { escalationOpen: true });
+    expect(
+      await getAccountStatusForAdmin("child", f.child.childId),
+    ).toMatchObject({
+      status: "suspended",
+      own: {
+        suspensionId: id.toHexString(),
+        reason: "conduct",
+        suspendedAt: SUSPENDED_AT,
+        escalationOpen: true,
+      },
+      withMainParent: null,
+      canReinstate: true,
+    });
+  });
+
+  it("2c, only with the Main Parent: the copied reason and date, no button; a child's read has no parent field, a Sub Parent's names the Main Parent", async () => {
+    const f = await consentedFamily();
+    const mainId = await insertOwnSuspension(f.main);
+    await insertWithMainParentSuspension(f.child, mainId);
+    await insertWithMainParentSuspension(f.sub, mainId);
+
+    const child = await getAccountStatusForAdmin("child", f.child.childId);
+    expect(child).toMatchObject({
+      status: "suspended",
+      own: null,
+      withMainParent: { reason: "conduct", suspendedAt: SUSPENDED_AT },
+      canReinstate: false,
+    });
+    expect(child).not.toHaveProperty("mainParentId");
+    expect(JSON.stringify(child)).not.toContain(f.main.userId);
+
+    expect(
+      await getAccountStatusForAdmin("parent", f.sub.userId),
+    ).toMatchObject({
+      parentRole: "sub",
+      status: "suspended",
+      withMainParent: { reason: "conduct" },
+      mainParentId: f.main.userId,
+      canReinstate: false,
+    });
+  });
+
+  it("2c, both ways: both lines and no button", async () => {
+    const f = await consentedFamily();
+    const mainId = await insertOwnSuspension(f.main);
+    await insertOwnSuspension(f.child);
+    await insertWithMainParentSuspension(f.child, mainId);
+    const status = await getAccountStatusForAdmin("child", f.child.childId);
+    expect(status?.own).not.toBeNull();
+    expect(status?.withMainParent).not.toBeNull();
+    expect(status?.canReinstate).toBe(false);
+  });
+
+  it("POST-5: a Main Parent's page counts the accounts suspended with it and those also suspended on their own", async () => {
+    const f = await consentedFamily();
+    const mainId = await insertOwnSuspension(f.main);
+    await insertWithMainParentSuspension(f.child, mainId);
+    await insertWithMainParentSuspension(f.sub, mainId);
+    await insertOwnSuspension(f.child);
+    expect(
+      await getAccountStatusForAdmin("parent", f.main.userId),
+    ).toMatchObject({
+      parentRole: "main",
+      status: "suspended",
+      suspendedWithIt: { accounts: 2, alsoOnTheirOwn: 1 },
+      canReinstate: true,
+    });
+  });
+
+  it("PRE-2: a revoked family's child cannot be reinstated; its Sub Parent can", async () => {
+    const f = await consentedFamily();
+    await revokeConsent(f.familyId);
+    await insertOwnSuspension(f.child);
+    await insertOwnSuspension(f.sub);
+    expect(
+      await getAccountStatusForAdmin("child", f.child.childId),
+    ).toMatchObject({ consentActive: false, canReinstate: false });
+    expect(
+      await getAccountStatusForAdmin("parent", f.sub.userId),
+    ).toMatchObject({ canReinstate: true });
+  });
 });

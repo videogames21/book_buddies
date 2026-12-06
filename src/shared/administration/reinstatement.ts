@@ -91,3 +91,34 @@ export function parseReinstatement(
     },
   };
 }
+
+/**
+ * Whether the confirmation's Confirm button is enabled (5b, 2b): a reason is chosen and,
+ * when the suspension's escalation is open, its box is ticked. The action checks both
+ * again; this only keeps the button honest.
+ */
+export function canConfirmReinstatement(form: {
+  reason: string | null;
+  escalationOpen: boolean;
+  escalationAcknowledged: boolean;
+}): boolean {
+  if (
+    form.reason === null ||
+    !(REINSTATEMENT_REASONS as readonly string[]).includes(form.reason)
+  ) {
+    return false;
+  }
+  return !form.escalationOpen || form.escalationAcknowledged;
+}
+
+// The suspending use cases' reasons (suspend-parent-account's list; the others are not
+// designed yet). A reason not on it is shown as stored.
+const SUSPENSION_REASON_LABELS: Partial<Record<string, string>> = {
+  "repeated-false-reports": "Repeated false reports",
+  misuse: "Misuse",
+  other: "Other",
+};
+
+export function suspensionReasonLabel(reason: string): string {
+  return SUSPENSION_REASON_LABELS[reason] ?? reason;
+}

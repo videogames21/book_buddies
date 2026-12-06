@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseReinstatement } from "./reinstatement";
+import {
+  canConfirmReinstatement,
+  parseReinstatement,
+  suspensionReasonLabel,
+} from "./reinstatement";
 
 // UC-ADM-reinstate-account 5b and validation (design/adm.md, Tests).
 
@@ -72,5 +76,41 @@ describe("parseReinstatement", () => {
       escalationAcknowledged: "on",
     });
     expect(parsed.ok && parsed.data.escalationAcknowledged).toBe(false);
+  });
+});
+
+describe("canConfirmReinstatement (5b, 2b)", () => {
+  const form = {
+    reason: "other" as string | null,
+    escalationOpen: false,
+    escalationAcknowledged: false,
+  };
+
+  it("is disabled until a reason on the list is chosen", () => {
+    expect(canConfirmReinstatement({ ...form, reason: null })).toBe(false);
+    expect(canConfirmReinstatement({ ...form, reason: "x" })).toBe(false);
+    expect(canConfirmReinstatement(form)).toBe(true);
+  });
+
+  it("with an open escalation, stays disabled until the box is ticked", () => {
+    expect(canConfirmReinstatement({ ...form, escalationOpen: true })).toBe(
+      false,
+    );
+    expect(
+      canConfirmReinstatement({
+        ...form,
+        escalationOpen: true,
+        escalationAcknowledged: true,
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("suspensionReasonLabel", () => {
+  it("labels the suspend-parent-account reasons and shows any other as stored", () => {
+    expect(suspensionReasonLabel("repeated-false-reports")).toBe(
+      "Repeated false reports",
+    );
+    expect(suspensionReasonLabel("conduct")).toBe("conduct");
   });
 });

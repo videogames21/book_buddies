@@ -123,12 +123,37 @@ export async function deleteChildRecords(
   await getDb().collection(COLLECTION).deleteMany({ childId }, { session: tx });
 }
 
-export async function listParentWarnings(parent: ParentSession) {
+/** A notice as the parent's notifications page reads it, newest first. */
+export type StoredParentNotice = {
+  _id: ObjectId;
+  createdAt: Date;
+  /** Absent on a warning stored before the field: a false-report warning. */
+  kind?: (typeof PARENT_NOTICE_KINDS)[number];
+  reason?: ReinstatementReason;
+  childId?: string;
+  subjectParentId?: ObjectId;
+  othersStaySuspended?: true;
+};
+
+/** The signed-in parent's own notices and no one else's (§8.1). */
+export async function listParentWarnings(
+  parent: ParentSession,
+): Promise<StoredParentNotice[]> {
   return getDb()
-    .collection<{ createdAt: Date }>(COLLECTION)
+    .collection<StoredParentNotice>(COLLECTION)
     .find(
       { recipientId: new ObjectId(parent.userId) },
-      { projection: { createdAt: 1 }, sort: { createdAt: -1 } },
+      {
+        projection: {
+          createdAt: 1,
+          kind: 1,
+          reason: 1,
+          childId: 1,
+          subjectParentId: 1,
+          othersStaySuspended: 1,
+        },
+        sort: { createdAt: -1, _id: -1 },
+      },
     )
     .toArray();
 }

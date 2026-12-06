@@ -7,6 +7,7 @@ import {
   createParentNoticeInTx,
   createParentWarningInTx,
   deleteChildRecords,
+  listParentWarnings,
 } from "./parent-warnings";
 
 // The parentWarnings validator after it gained `kind` (design/adm.md, Reinstate-account data).
@@ -140,5 +141,48 @@ describe("notice writes", () => {
       .toArray();
     expect(left).toHaveLength(2);
     expect(left.some((row) => row.childId === "gone")).toBe(false);
+  });
+});
+
+describe("listParentWarnings", () => {
+  it("returns only the parent's own notices, newest first, with kind, reason and subject, and a stored warning without kind as it was", async () => {
+    const me = new ObjectId().toHexString();
+    const other = new ObjectId().toHexString();
+    const parent = {
+      userId: me,
+      familyId: new ObjectId().toHexString(),
+      parentRole: "main" as const,
+    };
+    await getDb()
+      .collection("parentWarnings")
+      .insertOne({
+        recipientId: new ObjectId(me),
+        createdAt: new Date("2026-11-01T00:00:00Z"),
+      });
+    setClock(() => new Date("2026-12-01T00:00:00Z"));
+    await withTransaction(async (tx) => {
+      await createParentNoticeInTx(tx, me, {
+        kind: "account-reinstated",
+        childId: "invented-child",
+        reason: "other",
+      });
+      await createParentNoticeInTx(tx, other, {
+        kind: "account-reinstated",
+        childId: "invented-child",
+        reason: "other",
+      });
+    });
+    resetClock();
+
+    const rows = await listParentWarnings(parent);
+    expect(rows.map((row) => row.kind)).toEqual([
+      "account-reinstated",
+      undefined,
+    ]);
+    expect(rows[0]).toMatchObject({
+      childId: "invented-child",
+      reason: "other",
+    });
+    expect(rows).toHaveLength(2);
   });
 });

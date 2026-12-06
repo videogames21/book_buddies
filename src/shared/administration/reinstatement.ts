@@ -39,12 +39,11 @@ export type ReinstatementInputCode =
   | "SUSPENSION_CHANGED";
 
 const OBJECT_ID = /^[0-9a-f]{24}$/;
-const CHILD_ID = /^[0-9a-f-]{36}$/;
 
 const accountSchema = z.discriminatedUnion("accountKind", [
   z.object({
     accountKind: z.literal("child"),
-    accountId: z.string().regex(CHILD_ID),
+    accountId: z.uuid(),
   }),
   z.object({
     accountKind: z.literal("parent"),

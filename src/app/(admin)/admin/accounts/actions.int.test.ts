@@ -122,4 +122,55 @@ describe("reinstateAccount action", () => {
     expect(await openRecords()).toBe(1);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+  it("never throws: a session lookup that throws is REINSTATE_FAILED with an error ID, nothing changes, and the log holds no account ID", async () => {
+    const { childId, input } = await suspendedChild();
+    mockedAuth.mockRejectedValue(new Error("invented session timeout"));
+    const logged = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    const result = await reinstateAccount(input);
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "REINSTATE_FAILED",
+        errorId: expect.any(String) as unknown,
+      },
+    });
+    if (!result.ok) {
+      expect(result.error.message).toContain(result.error.errorId);
+    }
+    expect(JSON.stringify(result)).not.toContain("invented session timeout");
+    expect(logged).toHaveBeenCalled();
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(childId);
+    expect(await openRecords()).toBe(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
+  it("a revalidation that throws after the commit is logged, and the result is still ok: the account is reinstated", async () => {
+    signInAs((await insertUserWithRole("admin")).userId);
+    const { suspensionId, input } = await suspendedChild();
+    vi.mocked(revalidatePath).mockImplementationOnce(() => {
+      throw new Error("invented revalidation failure");
+    });
+    const logged = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    const result = await reinstateAccount(input);
+
+    expect(result).toEqual({
+      ok: true,
+      data: { status: "active", staySuspendedCount: 0 },
+    });
+    expect(revalidatePath).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalled();
+    const closed = await getDb()
+      .collection<{ state: string }>("accountSuspensions")
+      .findOne({ _id: suspensionId });
+    expect(closed?.state).toBe("closed");
+    logged.mockRestore();
+  });
 });

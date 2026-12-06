@@ -1,4 +1,4 @@
-import { ObjectId } from "mongodb";
+import { ClientSession, MongoNetworkTimeoutError, ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertChild } from "../../../tests/fixtures/children";
 import { insertConsentedMainParent } from "../../../tests/fixtures/family";
@@ -927,4 +927,50 @@ describe("reinstateAccount", () => {
       expect(output).not.toContain(f.child.childId);
     });
   }
+  it("6a, outcome unknown: a commit that applied but reports UnknownTransactionCommitResult is OUTCOME_UNKNOWN, not REINSTATE_FAILED, and a retry is NOT_SUSPENDED", async () => {
+    const f = await consentedFamily();
+    const id = await insertOwnSuspension(f.child);
+    // The driver adds this label when it retried a commit to its time limit without
+    // learning the outcome. Here the real transaction commits first, then the label
+    // arrives, which is the case where "nothing was changed" would be false.
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with apply(this)
+    const original = ClientSession.prototype.withTransaction;
+    const spy = vi
+      .spyOn(ClientSession.prototype, "withTransaction")
+      .mockImplementationOnce(async function (
+        this: ClientSession,
+        ...args: Parameters<ClientSession["withTransaction"]>
+      ) {
+        await original.apply(this, args);
+        const err = new MongoNetworkTimeoutError("commit outcome unknown");
+        err.addErrorLabel("UnknownTransactionCommitResult");
+        throw err;
+      });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const result = await reinstateAccount(admin, request(f.child, id));
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "OUTCOME_UNKNOWN",
+        errorId: expect.any(String) as unknown,
+      },
+    });
+    if (!result.ok) {
+      expect(result.error.message).toContain(result.error.errorId);
+      expect(result.error.message).not.toMatch(/nothing/i);
+      expect(result.error.message).toMatch(/reload/i);
+    }
+    expect(JSON.stringify(result)).not.toContain("commit outcome unknown");
+    expect(await record(id)).toMatchObject({ state: "closed" });
+    expect(await noticeRows()).toHaveLength(2);
+    expect(await auditRows()).toHaveLength(1);
+
+    spy.mockRestore();
+    const retry = await reinstateAccount(admin, request(f.child, id));
+    expect(!retry.ok && retry.error.code).toBe("NOT_SUSPENDED");
+    expect(await noticeRows()).toHaveLength(2);
+    expect(await auditRows()).toHaveLength(1);
+  });
 });

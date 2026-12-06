@@ -43,7 +43,7 @@ export function AccountDetail({ status }: AccountDetailProps) {
         <h1>{heading}</h1>
         <dl className={styles.facts}>
           <dt>Account reference</dt>
-          <dd>{status.accountId}</dd>
+          <dd translate="no">{status.accountId}</dd>
           <dt>Status</dt>
           <dd>{status.status === "active" ? "Active" : "Suspended"}</dd>
         </dl>

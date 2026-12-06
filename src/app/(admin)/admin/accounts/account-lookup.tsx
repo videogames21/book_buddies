@@ -65,17 +65,17 @@ export function AccountLookup({ query, matches, errorId }: AccountLookupProps) {
                   </Link>
                   <dl className={styles.facts}>
                     <dt>Account reference</dt>
-                    <dd>{match.accountId}</dd>
+                    <dd translate="no">{match.accountId}</dd>
                     {match.kind === "parent" && match.email && (
                       <>
                         <dt>Email</dt>
-                        <dd>{match.email}</dd>
+                        <dd translate="no">{match.email}</dd>
                       </>
                     )}
                     {match.kind === "parent" && match.username && (
                       <>
                         <dt>Username</dt>
-                        <dd>{match.username}</dd>
+                        <dd translate="no">{match.username}</dd>
                       </>
                     )}
                     <dt>Status</dt>

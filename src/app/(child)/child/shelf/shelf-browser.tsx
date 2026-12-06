@@ -20,11 +20,7 @@ import type {
   ChildShelfView,
 } from "@/server/shelf/child-shelf";
 import type { ShelfCategory } from "@/server/shelf/shelf-collections";
-import {
-  CHILD_DASHBOARD_PATH,
-  CHILD_HOME_PATH,
-  CHILD_SIGN_IN_PATH,
-} from "../paths";
+import { CHILD_HOME_PATH, CHILD_SIGN_IN_PATH } from "../paths";
 import { moveBook } from "./[bookId]/move/actions";
 import { RateForm } from "./[bookId]/rate/rate-form";
 import { RemoveConfirm } from "./[bookId]/remove/remove-confirm";
@@ -430,15 +426,8 @@ export function ShelfBrowser({
         <h1>My Shelf</h1>
         <nav className={board.links}>
           <SortMenu sort={sort} explain onChange={setSort} />
-          <Link
-            className={board.link}
-            href={CHILD_DASHBOARD_PATH}
-            prefetch={false}
-          >
-            My Dashboard
-          </Link>
           <Link className={board.link} href={CHILD_HOME_PATH} prefetch={false}>
-            Back
+            Home
           </Link>
         </nav>
       </div>

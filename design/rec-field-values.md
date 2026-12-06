@@ -24,7 +24,12 @@ Note: 5 seed books have no Genre; tag them before import.
 | Rule                             | Value                                                                           |
 |----------------------------------|---------------------------------------------------------------------------------|
 | Maximum number of favorite books | (proposed: 10)                                                                  |
-| Book fields shown in the picker  | (proposed: title and author) (`PickerBook = { id, title, author }` in `rec.md`) |
+| Book fields shown in search results | (proposed: title and author) (`PickerBook = { id, title, author }` in `rec.md`) |
+| Most search results shown        | 20 (issue #176; `SEARCH_RESULT_LIMIT`)                                          |
+| Characters before a search       | 1 (issue #176, "once you start typing"; developer, 2026-12-03; `MIN_QUERY_LENGTH`) |
+| Fields a search matches          | (proposed: title and author, any case, anywhere in the text)                    |
+| Longest search text              | (proposed: 100 characters)                                                      |
+| Fields in the book details pop-up | (proposed: title, author and series name, as the child's book details)         |
 
 ## Rules quiz proposal (OI-2)
 

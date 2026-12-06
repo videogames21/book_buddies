@@ -41,16 +41,29 @@ export async function ensureBookIndexes(db: Db): Promise<void> {
       "author",
       "matchKey",
       "year",
-      "genres",
-      "moods",
-      "format",
-      "length",
-      "ageMin",
-      "ageMax",
-      "readingChallenge",
       "status",
       "createdAt",
     ],
+    // Only active books must have every required Catalog tag (OI-94).
+    oneOf: [
+      { properties: { status: { enum: ["draft", "blocked"] } } },
+      {
+        properties: { status: { enum: ["active"] } },
+        required: [
+          "genres",
+          "moods",
+          "format",
+          "length",
+          "ageMin",
+          "ageMax",
+          "readingChallenge",
+        ],
+      },
+    ],
+    dependencies: {
+      lastEditedBy: ["lastEditedAt"],
+      lastEditedAt: ["lastEditedBy"],
+    },
     properties: {
       _id: { bsonType: "string" },
       title: { bsonType: "string" },
@@ -75,6 +88,10 @@ export async function ensureBookIndexes(db: Db): Promise<void> {
       createdAt: { bsonType: "date" },
       // lockActiveBookForWrite's counter; absent means 0 (OI-58).
       writeVersion: { bsonType: ["int", "long"] },
+      // Admin edits and status transitions use a separate revision.
+      catalogRevision: { bsonType: ["int", "long"], minimum: 0 },
+      lastEditedBy: { bsonType: "string" },
+      lastEditedAt: { bsonType: "date" },
     },
   });
   const books = db.collection(BOOKS);

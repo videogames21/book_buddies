@@ -171,9 +171,7 @@ const refusals = {
 } as const;
 
 export type ReinstateCode =
-  | keyof typeof refusals
-  | "REINSTATE_FAILED"
-  | "OUTCOME_UNKNOWN";
+  keyof typeof refusals | "REINSTATE_FAILED" | "OUTCOME_UNKNOWN";
 
 class Refused extends Error {
   constructor(readonly code: keyof typeof refusals) {

@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertBatch } from "../../../../tests/fixtures/batches";
 import { insertBook } from "../../../../tests/fixtures/catalog";
@@ -130,5 +131,49 @@ describe("Recommendations to review on /parent (UC-REC-parent-review step 1)", (
 
     setClock(() => new Date("2026-11-25T12:00:00Z"));
     expect(pendingOf(await ParentHomePage())).toEqual([]);
+  });
+});
+
+describe("Your children on /parent (UC-PAR-view-growth-report steps 1-2, 2a)", () => {
+  it("lists every child of the session's family, oldest first, each with View recap and Shelf links to that child's paths, and none of another family's", async () => {
+    setClock(() => new Date("2026-11-24T18:00:00Z"));
+    const parent = await signedInMain(true);
+    const younger = await insertChild(parent.familyId, {
+      nickname: "Nova",
+      createdAt: new Date("2026-11-02T12:00:00Z"),
+    });
+    const older = await insertChild(parent.familyId, {
+      nickname: "Comet",
+      createdAt: new Date("2026-11-01T12:00:00Z"),
+    });
+    await insertChild(new ObjectId().toHexString(), { nickname: "Theirs" });
+
+    const html = renderToStaticMarkup(await ParentHomePage());
+    expect(html).toContain(">Your children</h2>");
+    const rows = [...html.matchAll(/<li class="[^"]*row[^"]*">(.*?)<\/li>/g)];
+    expect(
+      rows.map(([, row]) => [
+        /<span class="[^"]*nickname[^"]*">([^<]*)</.exec(row)?.[1],
+        [...row.matchAll(/href="([^"]*)"[^>]*>([^<]*)</g)].map(
+          ([, href, text]) => `${text} ${href}`,
+        ),
+      ]),
+    ).toEqual([
+      [
+        "Comet",
+        [
+          `View recap /parent/children/${older}/recap`,
+          `Shelf /parent/children/${older}/shelf`,
+        ],
+      ],
+      [
+        "Nova",
+        [
+          `View recap /parent/children/${younger}/recap`,
+          `Shelf /parent/children/${younger}/shelf`,
+        ],
+      ],
+    ]);
+    expect(html).not.toContain("Theirs");
   });
 });

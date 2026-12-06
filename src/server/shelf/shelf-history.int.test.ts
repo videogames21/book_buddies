@@ -5,7 +5,8 @@ import { insertShelfEntry } from "../../../tests/fixtures/shelf";
 import { resetDatabase } from "../../../tests/integration/db";
 import type { RatingValue } from "./shelf-collections";
 
-const { listShelfHistoryForChild } = await import("./shelf-history");
+const { listShelfHistoryForChild, listTimedShelfHistoryForChild } =
+  await import("./shelf-history");
 const { getDb } = await import("@/server/lib/db");
 const { resetClock, setClock } = await import("@/server/lib/clock");
 
@@ -213,5 +214,50 @@ describe("listShelfHistoryForChild (UC-SHLF-kid-dashboard 6)", () => {
       throw new Error("invented read failure");
     });
     await expect(history()).rejects.toThrow();
+  });
+});
+
+describe("listTimedShelfHistoryForChild (for UC-PAR-view-growth-report)", () => {
+  it("every line with its stored time, newest first and uncapped, under the same rules as the child's history", async () => {
+    for (let n = 0; n < 55; n++) {
+      await insertShelfEntry(
+        CHILD,
+        await insertBook("active", `Book ${String(n).padStart(2, "0")}`),
+        "wantToRead",
+        new Date(Date.UTC(2026, 9, 1 + n, 12)),
+      );
+    }
+    const waiting = await insertBook("active", "Waiting");
+    await insertShelfEntry(CHILD, waiting, "finished", NOW);
+    const done = await insertBook("active", "Done");
+    const finishedAt = new Date("2026-11-30T10:00:00Z");
+    const ratedAt = new Date("2026-11-30T11:00:00Z");
+    await insertShelfEntry(CHILD, done, "finished", finishedAt);
+    await confirm(CHILD, done, finishedAt);
+    await rate(CHILD, done, "likedIt", ratedAt);
+
+    const timed = await listTimedShelfHistoryForChild(CHILD);
+    // 55 shelved lines, and Done's place, finish and rating; Waiting is unconfirmed.
+    expect(timed).toHaveLength(58);
+    expect(timed.slice(0, 3)).toEqual([
+      {
+        at: ratedAt,
+        line: { kind: "rated", bookId: done, title: "Done", rating: "likedIt" },
+      },
+      {
+        at: finishedAt,
+        line: {
+          kind: "shelved",
+          bookId: done,
+          title: "Done",
+          category: "finished",
+        },
+      },
+      {
+        at: finishedAt,
+        line: { kind: "finished", bookId: done, title: "Done" },
+      },
+    ]);
+    expect(timed.at(-1)?.line.title).toBe("Book 00");
   });
 });

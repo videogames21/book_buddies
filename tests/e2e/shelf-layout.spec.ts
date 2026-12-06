@@ -128,7 +128,7 @@ async function checkParentBar(
   const boxes = [];
   for (const item of [
     bar.getByRole("button", { name: /^Sort/ }),
-    bar.getByRole("link", { name: "Back to dashboard" }),
+    bar.getByRole("link", { name: "Back to home" }),
     bar.getByRole("button", { name: "Sign out" }),
   ]) {
     boxes.push((await item.boundingBox())!);

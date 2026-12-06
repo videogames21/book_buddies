@@ -16,6 +16,7 @@ const {
   deleteChildRecords,
   getBatchForReview,
   isInPendingBatch,
+  listConfirmedBatchesForChild,
   listPendingBatchesForFamily,
   listReleasedBatchesForChild,
   readBatchesForParent,
@@ -1298,5 +1299,45 @@ describe("readBatchesForParent (UC-PAR-review-child-data)", () => {
         readBatchesForParent(other.familyId, mine.childId, tx),
       ),
     ).resolves.toEqual([]);
+  });
+});
+
+describe("listConfirmedBatchesForChild, confirmedAt (for UC-PAR-view-growth-report)", () => {
+  it("each confirmed batch carries its stored releasedAt as confirmedAt, newest first; a timed-out batch is not returned", async () => {
+    const { childId } = await family();
+    await withAge(childId, 7);
+    const older = new Date("2026-11-20T09:00:00Z");
+    const newer = new Date("2026-11-22T09:00:00Z");
+    const bookId = await insertBook("active", "Alpha");
+    const first = await insertBatch({
+      childId,
+      bookIds: [bookId],
+      status: "released",
+      handoffDeadline: new Date("2026-11-21T09:00:00Z"),
+      releasedAt: older,
+    });
+    const second = await insertBatch({
+      childId,
+      bookIds: [bookId],
+      status: "released",
+      handoffDeadline: new Date("2026-11-23T09:00:00Z"),
+      releasedAt: newer,
+    });
+    // Released by the deadline itself: no parent confirmed it.
+    await insertBatch({
+      childId,
+      bookIds: [bookId],
+      status: "released",
+      handoffDeadline: FIXTURE_CREATED_AT,
+      releasedAt: FIXTURE_CREATED_AT,
+    });
+
+    const confirmed = await listConfirmedBatchesForChild(childId);
+    expect(
+      confirmed.map(({ batchId, confirmedAt }) => ({ batchId, confirmedAt })),
+    ).toEqual([
+      { batchId: second, confirmedAt: newer },
+      { batchId: first, confirmedAt: older },
+    ]);
   });
 });

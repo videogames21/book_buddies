@@ -1,10 +1,10 @@
 import type { Interest } from "@/server/recommendation/interest-signals";
-import styles from "./dashboard.module.css";
+import styles from "./radar-chart.module.css";
 import { CHART_RADIUS, radarGeometry } from "./radar-geometry";
 
-// The My Interests chart (UC-SHLF-kid-dashboard step 5; design/shlf.md, Components). A
-// server component with no client script: the strengths stop here and the browser gets
-// SVG markup. No gridlines, ticks, scale labels or numbers (BR-kid-no-metrics, §8.2.11).
+// The interests chart (UC-SHLF-kid-dashboard step 5; design/shlf.md, Components), shared
+// with the parent recap (design/par.md, Parent Dashboard components). A server component
+// with no client script: the strengths stop here and the browser gets SVG markup. No gridlines, ticks, scale labels or numbers (BR-kid-no-metrics, §8.2.11).
 // The visually hidden list says the same in words, strongest first.
 
 /** Labels are wrapped at about this many characters, so long ones fit beside the chart. */

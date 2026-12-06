@@ -146,7 +146,7 @@ function RecapView({ recap, childId }: { recap: Recap; childId: string }) {
         ) : null}
         <p>
           {interests.length > 0
-            ? `These are ${child.nickname}'s interests today.`
+            ? `These are ${child.nickname}’s interests today.`
             : `${child.nickname} has no reading interests yet.`}
         </p>
       </section>

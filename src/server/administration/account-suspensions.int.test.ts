@@ -9,7 +9,10 @@ import {
   SUSPENDING_ADMIN,
   type SuspendableAccount,
 } from "../../../tests/fixtures/suspensions";
-import { insertParent } from "../../../tests/fixtures/users";
+import {
+  insertParent,
+  insertUserWithRole,
+} from "../../../tests/fixtures/users";
 import { resetDatabase } from "../../../tests/integration/db";
 import * as childAccounts from "@/server/accounts-family/child-accounts";
 import { deleteChild } from "@/server/accounts-family/child-deletion";
@@ -284,6 +287,26 @@ describe("isSuspended, derived access (OI-47)", () => {
   it("is false for an unknown account or a malformed parent ID", async () => {
     expect(await isSuspended("child", "no-such-child")).toBe(false);
     expect(await isSuspended("parent", "not-an-id")).toBe(false);
+  });
+
+  it("is false for an admin or a child's user asked about as a parent, whatever records name them", async () => {
+    for (const role of ["admin", "child"] as const) {
+      const user = await insertUserWithRole(role);
+      expect(await isSuspended("parent", user.userId)).toBe(false);
+    }
+  });
+
+  it("with a caller's transaction, reads that transaction's snapshot: the Main Parent's record written in it counts before it commits, and is gone after it aborts", async () => {
+    const { main, child } = await withSub();
+    await expect(
+      withTransaction(async (tx) => {
+        await insertOwnSuspension(main, { session: tx });
+        expect(await isSuspended("child", child.childId, tx)).toBe(true);
+        expect(await isSuspended("child", child.childId)).toBe(false);
+        throw new Error("invented abort");
+      }),
+    ).rejects.toThrow("invented abort");
+    expect(await isSuspended("child", child.childId)).toBe(false);
   });
 });
 

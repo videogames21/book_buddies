@@ -122,20 +122,23 @@ export function followsMainParent(account: ResolvedAccount): boolean {
 /**
  * The one read every sign-in check calls (the suspend designs add it to them). True while
  * the account has an open own record, or it is a child or Sub Parent and its Main Parent
- * has one. A Sub Parent's own suspension does not suspend the children.
+ * has one. A Sub Parent's own suspension does not suspend the children. A caller inside
+ * its own transaction passes its `tx`, so every read sees the snapshot of the family
+ * suspension lock it conflicts with (design/adm.md, suspend-parent-account).
  */
 export async function isSuspended(
   kind: AccountKind,
   accountId: string,
+  tx?: Tx,
 ): Promise<boolean> {
   const own = await suspensions().findOne(
     { accountKind: kind, accountId, scope: "own", state: "open" },
-    { projection: { _id: 1 } },
+    { projection: { _id: 1 }, session: tx },
   );
   if (own) return true;
-  const account = await resolveAccount(kind, accountId);
+  const account = await resolveAccount(kind, accountId, tx);
   if (!account || !followsMainParent(account)) return false;
-  return (await findOpenMainParentSuspension(account.familyId)) !== null;
+  return (await findOpenMainParentSuspension(account.familyId, tx)) !== null;
 }
 
 /**

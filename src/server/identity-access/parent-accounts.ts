@@ -143,8 +143,9 @@ export type ParentAccount = {
 /**
  * One parent by user ID: the family and Main or Sub, nothing else. For the suspension
  * checks and the admin's account page (UC-ADM-reinstate-account), which need the
- * family before anything else is read. Any other role, or an ID that is not a user ID,
- * is null.
+ * family before anything else is read. Only a user whose role is "parent" and whose
+ * parent role is "main" or "sub" is returned; anything else (an admin, a child's user,
+ * an ID that is not a user ID) is null (design/adm.md, suspend-parent-account).
  */
 export async function getParentForAdmin(
   userId: string,
@@ -154,7 +155,11 @@ export async function getParentForAdmin(
   const user = await getDb()
     .collection<ParentUser>(USERS)
     .findOne(
-      { _id: new ObjectId(userId), role: "parent" },
+      {
+        _id: new ObjectId(userId),
+        role: "parent",
+        parentRole: { $in: ["main", "sub"] },
+      },
       { projection: { familyId: 1, parentRole: 1 }, session: tx },
     );
   if (!user) return null;
@@ -167,11 +172,12 @@ export async function getParentForAdmin(
 
 /**
  * Every parent of the family, by ID and role only, for the reinstatement notices
- * (UC-ADM-reinstate-account step 7). Joins the caller's transaction.
+ * (UC-ADM-reinstate-account step 7) and the suspension page. Joins the caller's
+ * transaction when given one.
  */
 export async function listParentIdsForFamily(
   familyId: string,
-  tx: Tx,
+  tx?: Tx,
 ): Promise<{ userId: string; parentRole: "main" | "sub" }[]> {
   const parents = await getDb()
     .collection<ParentUser>(USERS)

@@ -7,6 +7,7 @@ import {
   createParentNoticeInTx,
   createParentWarningInTx,
   deleteChildRecords,
+  listParentWarnings,
 } from "./parent-warnings";
 
 // The parentWarnings validator after it gained `kind` (design/adm.md, Reinstate-account data).
@@ -140,5 +141,37 @@ describe("notice writes", () => {
       .toArray();
     expect(left).toHaveLength(2);
     expect(left.some((row) => row.childId === "gone")).toBe(false);
+  });
+});
+
+describe("listParentWarnings", () => {
+  it("lists false-report warnings, old ones without a kind included, and no reinstatement notice", async () => {
+    const recipient = new ObjectId();
+    const parent = {
+      userId: recipient.toHexString(),
+      familyId: new ObjectId().toHexString(),
+      parentRole: "main" as const,
+    };
+    const legacy = await insert({
+      recipientId: recipient,
+      createdAt: new Date("2026-11-01T00:00:00Z"),
+    });
+    const warning = await insert({
+      recipientId: recipient,
+      kind: "false-report-warning",
+      createdAt: new Date("2026-11-02T00:00:00Z"),
+    });
+    await insert({
+      recipientId: recipient,
+      kind: "account-reinstated",
+      reason: "other",
+      childId: "invented-child",
+      createdAt: new Date("2026-11-03T00:00:00Z"),
+    });
+    const listed = await listParentWarnings(parent);
+    expect(listed.map((row) => row._id)).toEqual([
+      warning.insertedId,
+      legacy.insertedId,
+    ]);
   });
 });

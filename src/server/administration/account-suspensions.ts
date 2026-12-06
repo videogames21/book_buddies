@@ -1,5 +1,10 @@
 import "server-only";
-import { MongoError, MongoErrorLabel, ObjectId } from "mongodb";
+import {
+  MongoError,
+  MongoErrorLabel,
+  MongoOperationTimeoutError,
+  ObjectId,
+} from "mongodb";
 import {
   getFamilyIdForChild,
   lockChildForWrite,
@@ -171,7 +176,9 @@ const refusals = {
 } as const;
 
 export type ReinstateCode =
-  keyof typeof refusals | "REINSTATE_FAILED" | "OUTCOME_UNKNOWN";
+  | keyof typeof refusals
+  | "REINSTATE_FAILED"
+  | "OUTCOME_UNKNOWN";
 
 class Refused extends Error {
   constructor(readonly code: keyof typeof refusals) {
@@ -196,6 +203,10 @@ export type Reinstated = {
  * reruns the whole callback with a fresh snapshot (design/adm.md, Key decisions). A commit
  * whose outcome is unknown may have applied, notices and audit entries included, so it is
  * OUTCOME_UNKNOWN, which asks the admin to reload the page, never "nothing was changed".
+ * With `timeoutMS` set, the driver keeps retrying such a commit until the time runs out
+ * and then throws `MongoOperationTimeoutError` without the label (review of #206), so a
+ * timeout is OUTCOME_UNKNOWN too; when it came before the commit, reloading is only
+ * careful.
  */
 export async function reinstateAccount(
   admin: AdminSession,
@@ -211,8 +222,9 @@ export async function reinstateAccount(
     if (err instanceof Refused) return fail(err.code, refusals[err.code]);
     const errorId = logUnexpectedError("reinstateAccount", err);
     if (
-      err instanceof MongoError &&
-      err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult)
+      err instanceof MongoOperationTimeoutError ||
+      (err instanceof MongoError &&
+        err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult))
     ) {
       return fail(
         "OUTCOME_UNKNOWN",

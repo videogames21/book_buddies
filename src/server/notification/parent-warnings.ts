@@ -123,11 +123,19 @@ export async function deleteChildRecords(
   await getDb().collection(COLLECTION).deleteMany({ childId }, { session: tx });
 }
 
+/**
+ * The parent's false-report warnings, newest first: those marked with their kind and
+ * those stored before `kind` existed. A reinstatement notice is not a warning, so it is
+ * left out until the notifications page can show it (review of #206).
+ */
 export async function listParentWarnings(parent: ParentSession) {
   return getDb()
     .collection<{ createdAt: Date }>(COLLECTION)
     .find(
-      { recipientId: new ObjectId(parent.userId) },
+      {
+        recipientId: new ObjectId(parent.userId),
+        kind: { $in: ["false-report-warning", null] },
+      },
       { projection: { createdAt: 1 }, sort: { createdAt: -1 } },
     )
     .toArray();

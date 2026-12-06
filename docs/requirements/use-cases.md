@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.41
+**Version:** 0.42
 
 ---
 
@@ -60,6 +60,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-12-02]_ | 0.37 | `UC-PAR-review-child-data` presents field explanations in readable tables and offers a matching self-contained HTML file. One password confirmation covers review and one download (`OI-64` resolved for now). | _Jayapradeep Jayaraman Srinivas_ |
 | _[2026-12-01]_ | 0.40 | `UC-ADM-reinstate-account`, from its design (`design/adm.md`): step 7 notifies the family's parents, as POST-3 says; 7a is folded into 6a, because the reinstatement and its notices are saved together. Numbered v0.40; open pull requests claim v0.32 and v0.34 (#190), v0.37 (#183) and v0.39 (#199). | _Ethan Paredez_, _Claude_ |
 | _[2026-12-03]_ | 0.41 | `UC-ADM-suspend-parent-account`, from its design (`design/adm.md`): the suspension, the ended sessions and the notices are one save, so 6a (ending the sessions fails and is retried) and 7a (a notice fails and is retried) are folded into 6b, renumbered 6a, and step 7 says the notices are saved with step 6. The project has no retry mechanism, and architecture §8.2.8 already pairs a suspension with its session deletion. Numbered v0.41 on `main` at v0.40 (first drafted as v0.38, renumbered when #188 merged as v0.40); open pull requests claim v0.32 and v0.34 (#190), v0.37 (#183) and v0.39 (#199). | _Tam Nguyen_, _Claude_ |
+| _[2026-12-05]_ | 0.42 | `UC-ADM-edit-content` (#186, `OI-94` resolved): allow incomplete draft and blocked Saves when base fields and supplied tags are valid. Publish and ordinary active Saves require all required tags. Confirm before returning an active book to draft; saving never unblocks a book. `OI-93` tracks re-import overwrites. | _Jayapradeep Jayaraman Srinivas_, _Codex_ |
 
 ---
 
@@ -1928,7 +1929,7 @@ Only the admin role may write catalog data (`SEC-role-authorization`). A failed 
 **Postconditions:**
 
 - POST-1. The book's details and tags are the edited values, with the admin and the time recorded.
-- POST-2. A draft book becomes active only when the admin explicitly publishes it, and only if it has all required tags. An active book that loses a required tag returns to draft. A blocked book stays blocked. Saving an edit changes the status in no other way.
+- POST-2. A draft book becomes active only when the admin explicitly publishes it with all required tags. Saving an active book normally requires all required tags. If a required tag is missing, the active book returns to draft only after the admin confirms (4c). A blocked book stays blocked. Saving an edit changes the status in no other way.
 - POST-3. Shelf entries, ratings and per-child exclusions that refer to the book are unchanged; they refer to the book, not to its details.
 - POST-4. The edit is recorded in the audit log (architecture §8.2.9).
 
@@ -1937,8 +1938,8 @@ Only the admin role may write catalog data (`SEC-role-authorization`). A failed 
 1. The admin opens a book and taps "Edit."
 2. The system displays the same form as `UC-ADM-add-content`, filled in with the book's current title, author, year, ISBN, standard tags (genre, subjects, mood, format, length, suggested ages, reading challenge and reading level) and custom tags, and shows its status.
 3. The admin changes one or more values and, for a draft book with all required tags, may choose "Publish".
-4. The system validates them as in `UC-ADM-add-content` steps 4–5: required fields, standard tags against their approved lists, normalized custom tags, and no duplicate of another book.
-5. The system saves the changes. If the admin chose "Publish", it sets the status by POST-2.
+4. The system validates the required base fields and every supplied tag as in `UC-ADM-add-content` steps 4–5, and checks for duplicates. A draft or blocked book can be saved with missing required tags. An ordinary Save of an active book requires all required tags (see 4c), and Publish requires all required tags (see 4d).
+5. The system saves the changes and sets the status by POST-2 if the admin chose "Publish" or confirmed a return to draft.
 6. The system shows the updated book and its status. Use case ends.
 
 **Extensions:**
@@ -1946,7 +1947,7 @@ Only the admin role may write catalog data (`SEC-role-authorization`). A failed 
 - 3a. The admin cancels. No change.
 - 4a. A value fails validation. The system shows the error as in `UC-ADM-add-content` 4a–4e and returns to step 3.
 - 4b. The changed title and author, or the ISBN, now match another catalog book. The system shows that book and does not save; merging duplicates is not covered.
-- 4c. The edit removes a required tag from an active book. The system warns that the book will return to draft and stop appearing in recommendations and search until the tag is supplied, and asks the admin to confirm.
+- 4c. The edit removes a required tag from an active book. The system warns that the book will return to draft and stop appearing in recommendations and search until all required tags are supplied and the admin publishes it again, and asks the admin to confirm.
 - 5a. Another admin changed the book after this form was opened. The system shows the newer values and does not overwrite them; the admin may edit again.
 - 4d. The admin chooses "Publish" on a book that lacks a required tag. The system names the missing tags, does not publish, and returns to step 3.
 - 5b. Saving fails. The book is unchanged; the system shows an error and the admin may retry.
@@ -1969,7 +1970,7 @@ A change to a book's tags affects only future recommendations. Batches already g
 **Related Use Cases:** `UC-ADM-add-content` (the form and its rules); `UC-ADM-block-content` and `UC-ADM-unblock-content` (the other status changes); `UC-ADM-view-audit-log` (where edits are recorded)\
 **Assumptions:** A book becomes active only through "Publish" here, never automatically and never at add; a book with a missing required tag cannot be published. Editing a blocked book does not unblock it. The internal book ID never changes.\
 **Open Issues:**
-- Whether the next catalog import may overwrite an admin's edits is not specified (`KD-catalog-import-offline`).
+- `OI-93` asks whether the next catalog import may overwrite an admin's edits (`KD-catalog-import-offline`).
 - Renaming or deleting a custom tag across the whole catalog is not covered (`UC-ADM-add-content` Open Issues).
 
 ---

@@ -60,6 +60,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-12-02]_ | 0.37 | `UC-PAR-review-child-data` presents field explanations in readable tables and offers a matching self-contained HTML file. One password confirmation covers review and one download (`OI-64` resolved for now). | _Jayapradeep Jayaraman Srinivas_ |
 | _[2026-12-01]_ | 0.40 | `UC-ADM-reinstate-account`, from its design (`design/adm.md`): step 7 notifies the family's parents, as POST-3 says; 7a is folded into 6a, because the reinstatement and its notices are saved together. Numbered v0.40; open pull requests claim v0.32 and v0.34 (#190), v0.37 (#183) and v0.39 (#199). | _Ethan Paredez_, _Claude_ |
 | _[2026-12-03]_ | 0.41 | `UC-ADM-suspend-parent-account`, from its design (`design/adm.md`): the suspension, the ended sessions and the notices are one save, so 6a (ending the sessions fails and is retried) and 7a (a notice fails and is retried) are folded into 6b, renumbered 6a, and step 7 says the notices are saved with step 6. The project has no retry mechanism, and architecture §8.2.8 already pairs a suspension with its session deletion. Numbered v0.41 on `main` at v0.40 (first drafted as v0.38, renumbered when #188 merged as v0.40); open pull requests claim v0.32 and v0.34 (#190), v0.37 (#183) and v0.39 (#199). | _Tam Nguyen_, _Claude_ |
+| _[2026-12-03]_ | 0.43    | `UC-REC-kid-onboarding`, from issue #176 and its design (`design/rec.md`): step 2 offers a search of catalog books with the favorite books chosen so far instead of a picker of the whole catalog, step 4 says the Parent searches, and 4a also refuses a book the Parent has reported for this child (`BR-parent-report-book`, added to the Business Rules field). Numbered 0.43 because `main` is at 0.41 (#200) and open #186 claims 0.42. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-05]_ | 0.45 | `UC-SHLF-parent-view-shelf`: new 3b, a "Removed confirmed books" list so a parent can reach the note of a confirmed book that is no longer on the shelf (`UC-SHLF-par-finish-book` 4c; developer, 2026-12-05, review of #205). |
 
 ---
@@ -922,22 +923,22 @@ _The two quiz use cases are mutually exclusive. Which one a request enters is de
 **Main Success Scenario:**
 
 1. The Parent starts onboarding for the new child profile.
-2. The system displays a set of reading-interest options, a picker of catalog books, and a link to the online privacy notice (`BR-coppa-notice`).
+2. The system displays a set of reading-interest options, a search of catalog books with the favorite books chosen so far (none at first), and a link to the online privacy notice (`BR-coppa-notice`).
 3. The Parent selects zero or more reading interests.
-4. The Parent selects zero or more favorite books the child has already read.
+4. The Parent searches the catalog and selects zero or more favorite books the child has already read.
 5. The system saves the onboarding profile and marks onboarding complete.
 6. If this use case was started from `UC-PAR-create-kid-account` step 9, the system returns the Parent there, which shows the onboarding-complete message (step 10). Use case ends.
 
 **Extensions:**
 
 - 1a. If onboarding is already complete, raise an error to the parent. The kid should still be able to access their account like normal.
-- 4a. The Parent tries to add a favorite book that is not in the seed catalog. The system does not accept it; the picker only offers catalog books, so the recommender can use the entry.
+- 4a. The Parent tries to add a favorite book that is not in the seed catalog, or one the Parent has reported for this child (`BR-parent-report-book`). The system does not accept it; the search only offers active catalog books that are not reported for this child, so the recommender can use the entry.
 - 5a. The system fails to save the onboarding profile. The system displays an error and keeps every selection the Parent has made so far in the form; onboarding is not marked complete.
 - 5b. The family's consent was revoked before the save (`UC-PAR-revoke-consent`). The system saves nothing, does not mark onboarding complete, and tells the Parent that consent was withdrawn.
 
 **Priority:** High — the recommender's starting profile depends on it, and `FR-ONB-profile` in the SRS places its collection at child account creation.\
 **Frequency of Use:** Once per child profile, at setup; rare after that.\
-**Business Rules:** `BR-parent-creates-kid-account`, `BR-kid-data-stored`, `BR-reading-level-proxy`, `BR-no-reading-level-assessment`, `BR-child-structured-responses`, `BR-coppa-notice`, `BR-coppa-parent-rights`, `BR-coppa-retention`
+**Business Rules:** `BR-parent-creates-kid-account`, `BR-kid-data-stored`, `BR-reading-level-proxy`, `BR-no-reading-level-assessment`, `BR-child-structured-responses`, `BR-coppa-notice`, `BR-coppa-parent-rights`, `BR-coppa-retention`, `BR-parent-report-book`
 
 **Associated Information:**
 

@@ -575,6 +575,8 @@ export async function listReleasedBatchesForChild(
 
 export type ConfirmedBatch = {
   batchId: string;
+  /** The stored `releasedAt`, for the parent recap only; never passed to a child's screen. */
+  confirmedAt: Date;
   /** The remaining books, in ranked order. */
   books: ReviewBook[];
 };
@@ -603,7 +605,7 @@ export async function listConfirmedBatchesForChild(
         releasedAt: { $type: "date" },
         $expr: { $lt: ["$releasedAt", "$handoffDeadline"] },
       },
-      { projection: { bookIds: 1 }, session: tx },
+      { projection: { bookIds: 1, releasedAt: 1 }, session: tx },
     )
     .sort({ releasedAt: -1, _id: -1 })
     .toArray();
@@ -618,6 +620,8 @@ export async function listConfirmedBatchesForChild(
   );
   return confirmed.map((batch) => ({
     batchId: batch._id.toHexString(),
+    // Required by the query's filter, so always a date here.
+    confirmedAt: batch.releasedAt as Date,
     books: batch.bookIds.flatMap((id) => {
       const book = remaining.get(id);
       return book ? [book] : [];

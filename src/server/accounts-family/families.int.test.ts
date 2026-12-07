@@ -9,6 +9,7 @@ import { getDb, withTransaction } from "@/server/lib/db";
 import {
   getOnboardingStep,
   hashConfirmationToken,
+  lockFamilyForSuspension,
   newConfirmationToken,
   removeExpiredUnconfirmedFamily,
 } from "./families";
@@ -81,13 +82,16 @@ describe("admin boundary (DI-consent-record)", () => {
     // createFamily and resendConsentEmailFor return whether an email was sent;
     // confirmConsentByToken the family ID; getOnboardingStep a step name; lockConsentForWrite
     // whether consent matched (UC-PAR-report-book); markChildRemoved only writes
-    // (UC-PAR-delete-kid-account POST-4). None is reachable from an admin page or action.
+    // (UC-PAR-delete-kid-account POST-4). Only the two locks are reachable from an admin
+    // action, the reinstatement (UC-ADM-reinstate-account), and each returns only whether
+    // a record matched, never consent data.
     expect(Object.keys(families).sort()).toEqual([
       "confirmConsentByToken",
       "createFamily",
       "getOnboardingStep",
       "hashConfirmationToken",
       "lockConsentForWrite",
+      "lockFamilyForSuspension",
       "markChildRemoved",
       "newConfirmationToken",
       "purgeExpiredUnconfirmed",
@@ -226,5 +230,44 @@ describe("removeExpiredUnconfirmedFamily", () => {
     ).rejects.toThrow("invented failure");
     expect(await remaining(family)).toEqual(all);
     expect(await getDb().collection("auditLog").countDocuments()).toBe(0);
+  });
+});
+
+describe("lockFamilyForSuspension (UC-ADM-reinstate-account 2c)", () => {
+  beforeEach(resetDatabase);
+
+  it("increments suspensionWriteVersion on a confirmed, an unconfirmed and a revoked family, and changes nothing else", async () => {
+    const confirmed = await insertParent({ parentRole: "main" });
+    await insertConsentRecord(confirmed, true);
+    const unconfirmed = await insertParent({ parentRole: "main" });
+    await insertConsentRecord(unconfirmed, false);
+    const revoked = await insertParent({ parentRole: "main" });
+    await insertConsentRecord(revoked, true);
+    const records = getDb().collection("consentRecords");
+    await records.updateOne(
+      { familyId: new ObjectId(revoked.familyId) },
+      { $set: { revokedAt: new Date(), consentWriteVersion: 3 } },
+    );
+
+    for (const family of [confirmed, unconfirmed, revoked]) {
+      const before = await records.findOne({
+        familyId: new ObjectId(family.familyId),
+      });
+      await expect(
+        withTransaction((tx) => lockFamilyForSuspension(tx, family.familyId)),
+      ).resolves.toBe(true);
+      const after = await records.findOne({
+        familyId: new ObjectId(family.familyId),
+      });
+      expect(after).toEqual({ ...before, suspensionWriteVersion: 1 });
+    }
+  });
+
+  it("returns false for a family with no Consent Record", async () => {
+    await expect(
+      withTransaction((tx) =>
+        lockFamilyForSuspension(tx, new ObjectId().toHexString()),
+      ),
+    ).resolves.toBe(false);
   });
 });

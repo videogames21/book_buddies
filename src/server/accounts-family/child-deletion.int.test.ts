@@ -16,6 +16,7 @@ import {
   insertShelfEntry,
 } from "../../../tests/fixtures/shelf";
 import { insertReaction } from "../../../tests/fixtures/reactions";
+import { insertOwnSuspension } from "../../../tests/fixtures/suspensions";
 import { insertParent } from "../../../tests/fixtures/users";
 import { resetDatabase } from "../../../tests/integration/db";
 import { issueChildDataConfirmation } from "@/server/identity-access/child-data-confirmations";
@@ -60,6 +61,8 @@ const { createDatabaseSession } =
   await import("@/server/identity-access/sessions");
 const { claimSignInAttempt } =
   await import("@/server/identity-access/sign-in-throttle");
+const { createParentNoticeInTx } =
+  await import("@/server/notification/parent-warnings");
 const { getDb, getMongoClient, withTransaction } =
   await import("@/server/lib/db");
 const { now, resetClock, setClock } = await import("@/server/lib/clock");
@@ -181,6 +184,21 @@ async function seedChild(
     suggestAnyway: false,
   });
   if (!suggested.ok) throw new Error(`seed failed: ${suggested.error.code}`);
+  // A suspension record (a fixture until a suspend use case exists) and a parent's
+  // reinstatement notice through its real write, both carrying the child's ID
+  // (UC-ADM-reinstate-account).
+  await insertOwnSuspension({
+    kind: "child",
+    childId,
+    familyId: session.familyId,
+  });
+  await withTransaction((tx) =>
+    createParentNoticeInTx(tx, session.userId, {
+      kind: "account-reinstated",
+      childId,
+      reason: "other",
+    }),
+  );
   return {
     childId,
     userId,
@@ -356,8 +374,6 @@ describe("deleteChild (UC-PAR-delete-kid-account)", () => {
         "per family; gains the child ID only on deletion (POST-4)",
       auditLog: "append-only, IDs only; it may keep the child ID (§8.2.9)",
       passwordResets: "parents' reset links only",
-      parentWarnings:
-        "indexed by recipient parent; holds no child or report references",
     };
     const before = await dumpDatabase();
     for (const [name, rows] of Object.entries(before)) {

@@ -131,6 +131,27 @@ export async function lockConsentForWrite(
   return result.matchedCount === 1;
 }
 
+/**
+ * UC-ADM-reinstate-account 2c: increments `suspensionWriteVersion` on the family's
+ * Consent Record whatever its consent state, unlike lockConsentForWrite. A child's or
+ * Sub Parent's reinstatement and the Main Parent's suspension both write it first, so
+ * the two always conflict and MongoDB reruns one with a fresh snapshot (design/adm.md).
+ * Returns whether the family has a Consent Record.
+ */
+export async function lockFamilyForSuspension(
+  tx: Tx,
+  familyId: string,
+): Promise<boolean> {
+  const result = await getDb()
+    .collection(CONSENT_RECORDS)
+    .updateOne(
+      { familyId: new ObjectId(familyId) },
+      { $inc: { suspensionWriteVersion: 1 } },
+      { session: tx },
+    );
+  return result.matchedCount === 1;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type NewParent = {

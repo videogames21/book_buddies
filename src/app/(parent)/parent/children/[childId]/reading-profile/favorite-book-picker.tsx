@@ -140,6 +140,7 @@ export function FavoriteBookPicker({
       <input
         ref={searchBox}
         id={`${ids}-search`}
+        name="favoriteBookSearch"
         className={styles.searchBox}
         type="search"
         autoComplete="off"
@@ -172,9 +173,9 @@ export function FavoriteBookPicker({
         />
       </div>
 
-      <h3 className={styles.listHeading} id={`${ids}-chosen`}>
+      <h2 className={styles.listHeading} id={`${ids}-chosen`}>
         Favorite books
-      </h3>
+      </h2>
       <div
         className={styles.chosen}
         role="region"

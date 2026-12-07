@@ -1,0 +1,78 @@
+/*
+ * The account lookup and account pages (UC-ADM-reinstate-account). Content layout only:
+ * colors, buttons, the back link and the action row come from the shared components and
+ * the tokens in globals.css (§8.2.12).
+ */
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.field {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--space-1);
+}
+.field input {
+  min-height: var(--control-min-height);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-control) solid var(--color-border-muted);
+  border-radius: var(--radius-control);
+  font: inherit;
+}
+.results {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.result {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-control) solid var(--color-border-muted);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-4) 0;
+}
+.facts dt {
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.suspension {
+  margin-top: var(--space-6);
+}
+.choices {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choices legend {
+  margin-bottom: var(--space-2);
+  font-weight: 700;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-min-height);
+}
+.popupBody {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+.popupBody h2 {
+  margin: 0;
+}

@@ -7,7 +7,7 @@ import {
   createParentNoticeInTx,
   createParentWarningInTx,
   deleteChildRecords,
-  listParentWarnings,
+  listParentNotices,
 } from "./parent-warnings";
 
 // The parentWarnings validator after it gained `kind` (design/adm.md, Reinstate-account data).
@@ -144,8 +144,49 @@ describe("notice writes", () => {
   });
 });
 
-describe("listParentWarnings", () => {
-  it("lists false-report warnings, old ones without a kind included, and no reinstatement notice", async () => {
+describe("listParentNotices", () => {
+  it("returns only the parent's own notices, newest first, with kind, reason and subject, and a stored warning without kind as it was", async () => {
+    const me = new ObjectId().toHexString();
+    const other = new ObjectId().toHexString();
+    const parent = {
+      userId: me,
+      familyId: new ObjectId().toHexString(),
+      parentRole: "main" as const,
+    };
+    await getDb()
+      .collection("parentWarnings")
+      .insertOne({
+        recipientId: new ObjectId(me),
+        createdAt: new Date("2026-11-01T00:00:00Z"),
+      });
+    setClock(() => new Date("2026-12-01T00:00:00Z"));
+    await withTransaction(async (tx) => {
+      await createParentNoticeInTx(tx, me, {
+        kind: "account-reinstated",
+        childId: "invented-child",
+        reason: "other",
+      });
+      await createParentNoticeInTx(tx, other, {
+        kind: "account-reinstated",
+        childId: "invented-child",
+        reason: "other",
+      });
+    });
+    resetClock();
+
+    const rows = await listParentNotices(parent);
+    expect(rows.map((row) => row.kind)).toEqual([
+      "account-reinstated",
+      undefined,
+    ]);
+    expect(rows[0]).toMatchObject({
+      childId: "invented-child",
+      reason: "other",
+    });
+    expect(rows).toHaveLength(2);
+  });
+
+  it("lists every kind newest first: a reinstatement notice, a false-report warning, and an old warning without a kind", async () => {
     const recipient = new ObjectId();
     const parent = {
       userId: recipient.toHexString(),
@@ -161,15 +202,16 @@ describe("listParentWarnings", () => {
       kind: "false-report-warning",
       createdAt: new Date("2026-11-02T00:00:00Z"),
     });
-    await insert({
+    const reinstated = await insert({
       recipientId: recipient,
       kind: "account-reinstated",
       reason: "other",
       childId: "invented-child",
       createdAt: new Date("2026-11-03T00:00:00Z"),
     });
-    const listed = await listParentWarnings(parent);
+    const listed = await listParentNotices(parent);
     expect(listed.map((row) => row._id)).toEqual([
+      reinstated.insertedId,
       warning.insertedId,
       legacy.insertedId,
     ]);

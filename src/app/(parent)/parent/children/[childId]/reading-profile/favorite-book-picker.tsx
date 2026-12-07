@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { BookDetails } from "@/app/_shelf/book-details";
-import { Popup } from "@/app/_shelf/popup";
-import popup from "@/app/_shelf/popup.module.css";
+import { Popup } from "@/app/_components/popup";
+import popup from "@/app/_components/popup.module.css";
 import type { PickerBook } from "@/server/catalog/books";
 import { searchFavoriteBooks } from "./actions";
 import {

@@ -15,13 +15,13 @@ import {
 import { requireParent } from "@/server/identity-access/sessions";
 import { LocalTime } from "../../../local-time";
 import { SIGN_IN_PATH } from "../../../onboarding/paths";
-import { lineWording, summarySentence } from "./recap-wording";
+import { emptyMessage, lineWording, summarySentence } from "./recap-wording";
 import styles from "./recap.module.css";
 import { recapParamsSchema } from "./schema";
 
-// UC-PAR-view-growth-report steps 3-4 and 2b (design/par.md, Parent Dashboard components
-// and screens). Read on every load. The layout's parent bar is the header bar with Sign
-// out, so the shell gets no second header.
+// UC-PAR-view-growth-report steps 3-4, 2b and 3a (design/par.md, Parent Dashboard
+// components and screens). Read on every load. The layout's parent bar is the header bar
+// with Sign out, so the shell gets no second header.
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Recap · BookBuddies" };
 
@@ -112,6 +112,9 @@ function ConsentWithdrawn() {
 
 function RecapView({ recap, childId }: { recap: Recap; childId: string }) {
   const { child, period, counts, interests, batches, lines } = recap;
+  // 3a: one message in place of the summary and the two dated sections; the
+  // interests are today's, so they still show.
+  const empty = lines.length === 0 && batches.length === 0;
   return (
     <>
       <Heading child={child} />
@@ -128,10 +131,14 @@ function RecapView({ recap, childId }: { recap: Recap; childId: string }) {
         ))}
       </nav>
 
-      <section aria-labelledby="summary">
-        <h2 id="summary">Summary</h2>
-        <p>{summarySentence(child.nickname, period, counts)}</p>
-      </section>
+      {empty ? (
+        <p>{emptyMessage(child.nickname, period)}</p>
+      ) : (
+        <section aria-labelledby="summary">
+          <h2 id="summary">Summary</h2>
+          <p>{summarySentence(child.nickname, period, counts)}</p>
+        </section>
+      )}
 
       <section aria-labelledby="interests">
         <h2 id="interests">Reading interests</h2>
@@ -151,35 +158,39 @@ function RecapView({ recap, childId }: { recap: Recap; childId: string }) {
         </p>
       </section>
 
-      <section aria-labelledby="batches">
-        <h2 id="batches">Recommendations you confirmed</h2>
-        <ul className={styles.dated}>
-          {batches.map(({ batchId, confirmedAt, books }) => (
-            <li key={batchId}>
-              <LocalTime iso={confirmedAt.toISOString()} />
-              <ul>
-                {books.map(({ bookId, title, author }) => (
-                  <li key={bookId}>
-                    {title}, {author}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {empty ? null : (
+        <>
+          <section aria-labelledby="batches">
+            <h2 id="batches">Recommendations you confirmed</h2>
+            <ul className={styles.dated}>
+              {batches.map(({ batchId, confirmedAt, books }) => (
+                <li key={batchId}>
+                  <LocalTime iso={confirmedAt.toISOString()} />
+                  <ul>
+                    {books.map(({ bookId, title, author }) => (
+                      <li key={bookId}>
+                        {title}, {author}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-      <section aria-labelledby="activity">
-        <h2 id="activity">Bookshelf activity</h2>
-        <ul className={styles.dated}>
-          {lines.map(({ at, line }) => (
-            <li key={`${line.kind}:${line.bookId}`}>
-              <LocalTime iso={at.toISOString()} />
-              <span>{lineWording(line, child.nickname)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+          <section aria-labelledby="activity">
+            <h2 id="activity">Bookshelf activity</h2>
+            <ul className={styles.dated}>
+              {lines.map(({ at, line }) => (
+                <li key={`${line.kind}:${line.bookId}`}>
+                  <LocalTime iso={at.toISOString()} />
+                  <span>{lineWording(line, child.nickname)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
     </>
   );
 }

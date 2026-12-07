@@ -175,6 +175,36 @@ describe("/parent/children/[childId]/recap (UC-PAR-view-growth-report)", () => {
     expect(page).not.toContain("<h2");
   });
 
+  it("3a: with nothing in the period, the week or month empty-state message replaces the summary and the two dated sections, and reading interests still show", async () => {
+    const { childId } = await signedInFamily();
+    // Move Starfish's only shelf line outside both periods.
+    await getDb()
+      .collection("shelfEntries")
+      .updateMany(
+        { childId },
+        { $set: { movedAt: new Date(NOW.getTime() - 40 * 86_400_000) } },
+      );
+    for (const [period, name] of [
+      ["week", "past week"],
+      ["month", "past month"],
+    ] as const) {
+      const page = await html(childId, period);
+      expect(page).toContain(
+        `Nothing new for Starfish in the ${name}. Their activity will show here.`,
+      );
+      expect(page).toContain(">Reading interests</h2>");
+      for (const heading of [
+        "Summary",
+        "Recommendations you confirmed",
+        "Bookshelf activity",
+      ]) {
+        expect(page).not.toContain(`>${heading}</h2>`);
+      }
+      expect(page).not.toContain("Owl Night");
+      expect(page).not.toContain("<time");
+    }
+  });
+
   it("3b: a failed read throws to the route's error page, so nothing partial is rendered", async () => {
     const { childId } = await signedInFamily();
     vi.spyOn(console, "error").mockImplementation(() => {});

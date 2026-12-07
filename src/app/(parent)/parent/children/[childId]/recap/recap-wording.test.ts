@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { booksPhrase, lineWording, summarySentence } from "./recap-wording";
+import {
+  booksPhrase,
+  emptyMessage,
+  lineWording,
+  summarySentence,
+} from "./recap-wording";
 
-// UC-PAR-view-growth-report (design/par.md, Tests "counts" and "wording").
+// UC-PAR-view-growth-report (design/par.md, Tests "counts", "wording" and "3a").
 
 describe("summary", () => {
   it("says zero as no books, one as 1 book, more as <n> books", () => {
@@ -47,5 +52,16 @@ describe("wording", () => {
     expect(
       lineWording({ ...base, kind: "rated", rating: "lovedIt" }, "Sam"),
     ).toBe("Sam rated Owl Night: Loved it");
+  });
+});
+
+describe("3a, empty state", () => {
+  it("names the child and the period, in the design's words", () => {
+    expect(emptyMessage("Starfish", "week")).toBe(
+      "Nothing new for Starfish in the past week. Their activity will show here.",
+    );
+    expect(emptyMessage("Starfish", "month")).toBe(
+      "Nothing new for Starfish in the past month. Their activity will show here.",
+    );
   });
 });

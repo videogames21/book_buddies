@@ -41,13 +41,6 @@
   gap: 0.6rem;
   padding: 0.4rem 0;
 }
-.books {
-  max-height: 22rem;
-  overflow-y: auto;
-  border: 1px solid #c1cbbd;
-  border-radius: 4px;
-  padding: 0.5rem 0.8rem;
-}
 .notice {
   border-left: 3px solid #aab8a5;
   padding-left: 1rem;
@@ -73,7 +66,8 @@
   margin-top: 1rem;
   border-top: 1px solid #c6cec2;
 }
-.form button {
+/* The Save button only: the picker and its pop-up style their own. */
+.actions button {
   background: #225e54;
   color: white;
   border: 0;
@@ -81,7 +75,7 @@
   padding: 0.8rem 1.6rem;
   font-weight: 600;
 }
-.form button:disabled {
+.actions button:disabled {
   opacity: 0.65;
   cursor: not-allowed;
 }

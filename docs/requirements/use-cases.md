@@ -3,7 +3,7 @@
 **Project:** Book Buddies\
 **Team:** Team 5\
 **Client:** Yang Yang, Research Scientist IBR/Knight D Research\
-**Version:** 0.45
+**Version:** 0.46
 
 ---
 
@@ -63,6 +63,7 @@ _Within one use case, `PRE-1`, `POST-1`, and the step numbers are local and may 
 | _[2026-12-05]_ | 0.42 | `UC-ADM-edit-content` (#186, `OI-94` resolved): allow incomplete draft and blocked Saves when base fields and supplied tags are valid. Publish and ordinary active Saves require all required tags. Confirm before returning an active book to draft; saving never unblocks a book. `OI-93` tracks re-import overwrites. | _Jayapradeep Jayaraman Srinivas_, _Codex_ |
 | _[2026-12-03]_ | 0.43    | `UC-REC-kid-onboarding`, from issue #176 and its design (`design/rec.md`): step 2 offers a search of catalog books with the favorite books chosen so far instead of a picker of the whole catalog, step 4 says the Parent searches, and 4a also refuses a book the Parent has reported for this child (`BR-parent-report-book`, added to the Business Rules field). Numbered 0.43 because `main` is at 0.41 (#200) and open #186 claims 0.42. | _Tam Nguyen_, _Claude_ |
 | _[2026-12-05]_ | 0.45 | `UC-SHLF-parent-view-shelf`: new 3b, a "Removed confirmed books" list so a parent can reach the note of a confirmed book that is no longer on the shelf (`UC-SHLF-par-finish-book` 4c; developer, 2026-12-05, review of #205). |
+| _[2026-12-05]_ | 0.46 | `UC-PAR-view-growth-report`, from its design (`design/par.md`): the Trigger and steps 1–2 open the recap from the parent home's list of children, since no other per-child parent dashboard exists (the glossary's Parent Dashboard is this recap); 3b is any failed read, as no analytics service exists; the Open Issues cite `OI-98` (interests over time) and `OI-99` (a scheduled recap); the Associated Information drops "Recap text", since the recap shows the child's data and no generated text, and the Recap period defaults to weekly, a rolling 7 days; Related Use Cases add `UC-SHLF-kid-dashboard` and `UC-SHLF-par-finish-book`. From the review of #204: new 2b refuses the recap after a revocation (`UC-PAR-revoke-consent` POST-3). `UC-SHLF-parent-view-shelf` step 1 starts at "Shelf" beside the child on the parent home and step 6 says "Back to home". Numbered v0.46 on `main` at v0.45; v0.44 was never used. | _McKenzie Mitchell-Richardson_, _Claude_ |
 
 ---
 
@@ -440,7 +441,7 @@ If the account record is created but the invite email fails (4a), the account re
 **Date Created:** _2026-10-01_\
 **Primary Actor:** A Parent\
 **Secondary Actors:** none\
-**Trigger:** The Parent taps "View Recap" from the child's dashboard, or opens a scheduled weekly/monthly notification.\
+**Trigger:** The Parent taps "View recap" beside the child on the parent home. A scheduled weekly/monthly notification is not sent in V1 (`OI-99`); the weekly check-in (`FR-NOT-weekly-reminder`) will open this recap when it is built (`OI-30`).\
 **Description:** A parent views a weekly dashboard of their child's reading journey: changing interests, shelf activity, and progress over time, built from the child's data under the internal child ID. The client wants it as an engagement feature (client answers 2026-10-28, Q10). This corresponds to `FEAT-recap-adult`, which is in the MVP (team decision 2026-10-29, following the client's answer).
 
 **Preconditions:**
@@ -454,16 +455,17 @@ If the account record is created but the invite email fails (4a), the account re
 
 **Main Success Scenario:**
 
-1. The Parent navigates to the child's dashboard.
-2. The Parent taps "View Recap."
-3. The system generates or retrieves the child's reading journey, interests and activity for the period, per `BR-recap-qualitative-only`.
+1. The Parent opens the parent home, which lists the family's children.
+2. The Parent taps "View recap" beside the child.
+3. The system reads the child's reading journey, interests and activity for the period, per `BR-recap-qualitative-only`.
 4. The system displays the recap to the Parent.
 
 **Extensions:**
 
-- 2a. The Parent has more than one linked child. The system asks which child's recap to view before step 3.
+- 2a. The Parent has more than one linked child. The Parent chooses the child in step 2 from the list of children.
+- 2b. Consent for the family has been revoked. The system shows that consent was withdrawn, links to "Review or download child data" (`UC-PAR-review-child-data`), and reads none of the child's data (`UC-PAR-revoke-consent` POST-3). Use case ends.
 - 3a. No activity is recorded for the child in the selected period. The system displays an empty-state message rather than a fabricated report.
-- 3b. Recap generation fails (e.g., the underlying analytics service is unavailable). The system displays a retry message and does not show stale or fabricated data.
+- 3b. The child's data cannot be read. The system displays a retry message and does not show stale, partial or fabricated data.
 
 **Priority:** Medium — the client asked for a weekly dashboard on 2026-10-28 (Q10), which put it in the MVP (team decision 2026-10-29; it was post-MVP in `vision-and-scope.md` before that). It is an engagement feature, not a blocking gate.\
 **Frequency of Use:** Periodic; weekly or monthly per the recap's own cadence.\
@@ -473,14 +475,15 @@ If the account record is created but the invite email fails (4a), the account re
 
 | Property name | Data type               | Validation rule                                                                                                | Security or access concerns                                                                  | Glossary reference |
 |---------------|-------------------------|----------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|--------------------|
-| Recap period  | enum (weekly, monthly)  | required                                                                                                       | Parent-only                                                                                  | —                  |
-| Recap text    | system-generated string | must not include peer comparisons or performance summaries, per `BR-recap-qualitative-only` | Parent-only; never shown to the child; never visible to the system admin (`BR-admin-limited-view`) | —                  |
+| Recap period  | enum (weekly, monthly)  | defaults to weekly; weekly means the rolling 7 days ending now, and monthly the rolling 30 days | Parent-only; never shown to the child; never visible to the system admin (`BR-admin-limited-view`) | Recap |
 
-**Related Use Cases:** `UC-SHLF-parent-view-shelf` (the everyday shelf view, not this recap)\
+**Related Use Cases:** `UC-SHLF-parent-view-shelf` (the everyday shelf view, not this recap, also linked from the parent home's list of children); `UC-SHLF-kid-dashboard` (the child's counterpart, whose data this recap reads); `UC-SHLF-par-finish-book` (the confirmed finishes it shows)\
 **Assumptions:** none beyond what's listed in Open Issues.\
 **Open Issues:**
-- **Qualitative only vs. a dashboard (answered 2026-12-01).** `BR-recap-qualitative-only` now lets the parent see the child's reading journey, interests and activity over time (client answers 2026-10-28, Q10), as a parent may review their child's data (`BR-coppa-parent-rights`). It still bars peer comparisons and performance summaries (`OI-31`).
+- **Qualitative only vs. a dashboard (answered 2026-12-01).** `BR-recap-qualitative-only` now lets the parent see the child's reading journey, interests and activity over time (client answers 2026-10-28, Q10), as a parent may review their child's data (`BR-coppa-parent-rights`). It still bars peer comparisons and performance summaries (`OI-31`). What counts as a performance summary, which lets a parent see counts of the child's own activity, is a team decision (2026-12-06, business rules v0.11).
 - **Child view.** The child's version is `UC-SHLF-kid-dashboard` (recommended books, a radar chart of interests, shelf activity and history; badges are left out until `OI-14` is settled). `BR-kid-no-metrics` allows it (team decision 2026-12-01), and also allows a count of books read, badges and progress, which that screen does not show yet.
+- **Changing interests over time.** No history of the child's interests is kept, so V1 shows the current interests only; keeping one is `OI-98`.
+- **A scheduled recap.** Whether the recap is also sent weekly or monthly, and how, is `OI-99`.
 
 ### UC-PAR-report-book: Report a Book for a Child
 
@@ -1232,12 +1235,12 @@ _The shelf is the child's record of what they are reading, want to read, or have
 
 **Main Success Scenario:**
 
-1. The Parent taps "View Shelf" on the child's dashboard.
+1. The Parent taps "Shelf" beside the child in "Your children" on the parent home.
 2. The system loads the child's shelf entries, with their ratings.
 3. The system displays four shelves, Reading Now, Want to Read, Maybe Later, and Finished, all on screen together without scrolling the page. Each book stands on its shelf as its cover; until covers exist (`OI-65`), a rectangle with the first letter of its title stands in. A shelf with more books than fit scrolls sideways. A Finished book awaiting confirmation is a different color.
 4. The Parent taps a book.
 5. The system displays, in a pop-up over the shelf that needs no scrolling, the book's details (title, author, series name, year published, genres, subjects, moods, format, length, suggested age range, reading challenge, the book's reading level, custom tags and ISBN, leaving out any the book does not have) and its rating if there is one, with the actions the book allows. Closing the pop-up returns to the shelf.
-6. The Parent leaves the shelf view, for example with "Back to dashboard," which opens the parent's home. Use case ends.
+6. The Parent leaves the shelf view, for example with "Back to home," which opens the parent's home. Use case ends.
 
 **Extensions:**
 

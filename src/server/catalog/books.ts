@@ -117,7 +117,12 @@ export async function ensureBookIndexes(db: Db): Promise<void> {
   );
 }
 
-export type PickerBook = { id: string; title: string; author: string };
+export type PickerBook = {
+  id: string;
+  title: string;
+  author: string;
+  seriesName?: string;
+};
 
 type BookFields = {
   _id: string;
@@ -137,6 +142,44 @@ export async function listPickerBooks(): Promise<PickerBook[]> {
     id: book._id,
     title: book.title,
     author: book.author,
+  }));
+}
+
+/** Every character `$regex` treats as syntax, so the query is matched as typed. */
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * UC-REC-kid-onboarding step 4 (issue #176): active books whose title or author holds
+ * `query` anywhere, ignoring case, minus `excludeIds`, sorted by title, then ID, at most
+ * `limit`. The caller validates `query` and supplies the child's exclusions
+ * (KD-book-exclusion); no index, as the seed catalog is small (design/rec.md).
+ */
+export async function searchPickerBooks(
+  query: string,
+  excludeIds: string[],
+  limit: number,
+): Promise<PickerBook[]> {
+  const pattern = { $regex: escapeRegex(query), $options: "i" };
+  const books = await getDb()
+    .collection<BookFields & { seriesName?: string }>(BOOKS)
+    .find(
+      {
+        status: "active",
+        _id: { $nin: excludeIds },
+        $or: [{ title: pattern }, { author: pattern }],
+      },
+      { projection: { title: 1, author: 1, seriesName: 1 } },
+    )
+    .sort({ title: 1, _id: 1 })
+    .limit(limit)
+    .toArray();
+  return books.map((book) => ({
+    id: book._id,
+    title: book.title,
+    author: book.author,
+    ...(book.seriesName && { seriesName: book.seriesName }),
   }));
 }
 

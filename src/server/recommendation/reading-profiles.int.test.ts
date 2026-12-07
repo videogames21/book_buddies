@@ -1,7 +1,8 @@
-import { Collection } from "mongodb";
+import { Collection, ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertBook } from "../../../tests/fixtures/catalog";
 import { insertChild } from "../../../tests/fixtures/children";
+import { insertConsentRecord } from "../../../tests/fixtures/family";
 import { insertParent } from "../../../tests/fixtures/users";
 import { resetDatabase } from "../../../tests/integration/db";
 import type { ParentSession } from "@/server/identity-access/sessions";
@@ -14,14 +15,34 @@ const { saveOnboardingProfile, isOnboardingComplete } = readingProfiles;
 
 const SAVED_AT = new Date("2026-11-18T09:30:00Z");
 
+/** A Main Parent with confirmed consent (PRE-4) and one child. */
 async function family() {
   const parent = await insertParent({ parentRole: "main" });
+  await insertConsentRecord(parent, true);
   const session: ParentSession = { ...parent, parentRole: "main" };
   const childId = await insertChild(parent.familyId);
   return { session, childId };
 }
 
 const profiles = () => getDb().collection("readingProfiles");
+const consentRecords = () => getDb().collection("consentRecords");
+
+const revokeConsent = (familyId: string) =>
+  consentRecords().updateOne(
+    { familyId: new ObjectId(familyId) },
+    { $set: { revokedAt: new Date("2026-11-18T09:00:00Z") } },
+  );
+
+/** A Per-Child Exclusion, as a parent's report of the book for this child leaves it. */
+const exclude = (childId: string, bookId: string) =>
+  getDb()
+    .collection("childBookExclusions")
+    .insertOne({
+      childId,
+      bookId,
+      reportId: new ObjectId(),
+      createdAt: new Date("2026-11-17T09:00:00Z"),
+    });
 
 describe("saveOnboardingProfile (UC-REC-kid-onboarding)", () => {
   beforeEach(async () => {
@@ -110,6 +131,82 @@ describe("saveOnboardingProfile (UC-REC-kid-onboarding)", () => {
       error: { code: "INVALID_BOOK" },
     });
     expect(await profiles().countDocuments()).toBe(0);
+  });
+
+  it("4a, excluded at save: a book reported for this child is INVALID_BOOK and nothing is saved; another child of the family may save it", async () => {
+    const { session, childId } = await family();
+    const sibling = await insertChild(session.familyId);
+    const bookId = await insertBook("active");
+    await exclude(childId, bookId);
+    const input = { interests: [], favoriteBookIds: [bookId] };
+
+    expect(await saveOnboardingProfile(session, childId, input)).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_BOOK" },
+    });
+    expect(await profiles().countDocuments()).toBe(0);
+
+    expect((await saveOnboardingProfile(session, sibling, input)).ok).toBe(
+      true,
+    );
+    expect(await profiles().countDocuments({ childId: sibling })).toBe(1);
+  });
+
+  it("5b: with consent revoked the save is CONSENT_NOT_CONFIRMED with the withdrawn sentence, and nothing is saved", async () => {
+    const { session, childId } = await family();
+    await revokeConsent(session.familyId);
+
+    expect(
+      await saveOnboardingProfile(session, childId, {
+        interests: ["fantasy"],
+        favoriteBookIds: [],
+      }),
+    ).toEqual({
+      ok: false,
+      error: {
+        code: "CONSENT_NOT_CONFIRMED",
+        message: readingProfiles.SAVE_CONSENT_MESSAGE,
+      },
+    });
+    expect(await profiles().countDocuments()).toBe(0);
+  });
+
+  it("PRE-4: a family whose consent was never confirmed (no confirmedAt) is CONSENT_NOT_CONFIRMED, and nothing is saved", async () => {
+    const parent = await insertParent({ parentRole: "main" });
+    await insertConsentRecord(parent, false);
+    const session: ParentSession = { ...parent, parentRole: "main" };
+    const childId = await insertChild(parent.familyId);
+
+    expect(
+      await saveOnboardingProfile(session, childId, {
+        interests: ["fantasy"],
+        favoriteBookIds: [],
+      }),
+    ).toEqual({
+      ok: false,
+      error: {
+        code: "CONSENT_NOT_CONFIRMED",
+        message: readingProfiles.SAVE_CONSENT_MESSAGE,
+      },
+    });
+    expect(await profiles().countDocuments()).toBe(0);
+  });
+
+  it("PRE-4: a save takes the consent lock: the consent record's consentWriteVersion goes up by one", async () => {
+    const { session, childId } = await family();
+
+    await saveOnboardingProfile(session, childId, {
+      interests: [],
+      favoriteBookIds: [],
+    });
+
+    expect(
+      (
+        await consentRecords().findOne({
+          familyId: new ObjectId(session.familyId),
+        })
+      )?.consentWriteVersion,
+    ).toBe(1);
   });
 
   it("5a: a failed write is SAVE_FAILED with an error ID and nothing is saved", async () => {
@@ -225,9 +322,8 @@ describe("saveOnboardingProfile (UC-REC-kid-onboarding)", () => {
   it("data boundary: the quiz can read derived weights and no export returns a raw profile", async () => {
     // Admin totals and the parent's export arrive with their own use cases (design/rec.md).
     expect(Object.keys(readingProfiles).sort()).toEqual([
-      "READING_PROFILES",
+      "SAVE_CONSENT_MESSAGE", // a sentence, not a read
       "deleteChildRecords",
-      "ensureReadingProfileIndexes",
       "getQuizOnboardingWeights",
       "isOnboardingComplete",
       "saveOnboardingProfile",

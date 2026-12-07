@@ -1,0 +1,40 @@
+/* The radar chart of reading interests (UC-SHLF-kid-dashboard 5), drawn on the child and
+   parent dashboards (design/par.md, Parent Dashboard components). */
+.chart {
+  width: 100%;
+  /* Shrinks on a short screen. */
+  max-width: clamp(14rem, 44vh, 26rem);
+  margin: 0 auto;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.axis {
+  stroke: #8e9a90;
+  stroke-width: 1.5;
+}
+.shape {
+  fill: rgb(47 79 69 / 35%);
+  stroke: #2f4f45;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.label {
+  font-size: 12px;
+  font-weight: 700;
+  fill: currentColor;
+}
+/* Read by screen readers, not shown. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

@@ -18,6 +18,7 @@ import {
   listCustomTags,
   listPickerBooks,
   lockActiveBookForWrite,
+  searchPickerBooks,
 } from "./books";
 
 const NOW = new Date("2026-03-01T10:00:00Z");
@@ -321,15 +322,86 @@ describe("Catalog reads", () => {
       readingLevel: "650L",
     });
     const picker = await listPickerBooks();
+    const search = await searchPickerBooks("Tagged", [], 20);
     const found = await findActiveBookIds([id]);
     expect(found).toEqual([id]);
-    expect(JSON.stringify(picker)).not.toMatch(
+    expect(search.map((book) => book.id)).toEqual([id]);
+    expect(JSON.stringify([picker, search])).not.toMatch(
       /secret|650L|customTags|readingLevel/,
     );
     // The admin list is the one read that returns them.
     expect(JSON.stringify(await listBooksForAdmin(ADMIN))).toMatch(
       /secret.*650L|650L.*secret/,
     );
+  });
+});
+
+describe("searchPickerBooks (UC-REC-kid-onboarding step 4, #176)", () => {
+  const ids = (found: { id: string }[]) => found.map((book) => book.id);
+
+  it("4, search: matches the title or the author, any case, anywhere in it; active books only, by title then ID", async () => {
+    const inTitle = await insertBook("active", "The Harbor Cat");
+    const atStart = await insertBook("active", "harbor Lights");
+    const byAuthor = await insertBook("active", "Snow Day", {
+      author: "Mia HARBORSIDE",
+    });
+    await insertBook("active", "Unrelated");
+    await insertBook("draft", "Harbor Draft");
+    await insertBook("blocked", "Harbor Blocked");
+
+    const found = await searchPickerBooks("hArBoR", [], 20);
+
+    // No collation: capitals sort before lowercase (design/rec.md).
+    expect(ids(found)).toEqual([byAuthor, inTitle, atStart]);
+    expect(found[0]).toEqual({
+      id: byAuthor,
+      title: "Snow Day",
+      author: "Mia HARBORSIDE",
+    });
+  });
+
+  it("4, search: ties on the title are in ID order, and 25 matches give 20", async () => {
+    const all = await Promise.all(
+      Array.from({ length: 25 }, () => insertBook("active", "Same Title")),
+    );
+
+    const found = await searchPickerBooks("same", [], 20);
+
+    expect(ids(found)).toEqual([...all].sort().slice(0, 20));
+  });
+
+  it("4, search: returns the series name when the book has one", async () => {
+    const id = await insertBook("active", "Owl Night", {
+      seriesName: "Night Owls",
+    });
+
+    expect(await searchPickerBooks("owl", [], 20)).toEqual([
+      { id, title: "Owl Night", author: "A. Writer", seriesName: "Night Owls" },
+    ]);
+  });
+
+  it("4a: leaves out the IDs it is given and nothing else", async () => {
+    const kept = await insertBook("active", "Fox Tale");
+    const excluded = await insertBook("active", "Fox Den");
+
+    expect(ids(await searchPickerBooks("fox", [excluded], 20))).toEqual([kept]);
+  });
+
+  it("4, literal text: .*, ( and \\ match only books that hold them as typed, and throw nothing", async () => {
+    const dots = await insertBook("active", "Why.* Not");
+    const paren = await insertBook("active", "Cats (and Dogs)");
+    const slash = await insertBook("active", "Back\\slash");
+    await insertBook("active", "Plain Book");
+
+    expect(ids(await searchPickerBooks(".*", [], 20))).toEqual([dots]);
+    expect(ids(await searchPickerBooks("(", [], 20))).toEqual([paren]);
+    expect(ids(await searchPickerBooks("\\", [], 20))).toEqual([slash]);
+  });
+
+  it("4: no match is an empty list", async () => {
+    await insertBook("active", "Moon Garden");
+
+    expect(await searchPickerBooks("zebra", [], 20)).toEqual([]);
   });
 });
 

@@ -134,6 +134,15 @@ export type AuditEntry =
       actorId: string;
       actorRole: "admin";
       recordId: ObjectId;
+    }
+  | {
+      // UC-ADM-reinstate-account: one entry per suspension record closed, own or with the
+      // Main Parent. No reason, name or child detail (§8.2.9).
+      event: "account.reinstated";
+      actorId: string;
+      actorRole: "admin";
+      /** The closed suspension record's ID. */
+      recordId: ObjectId;
     };
 
 /** Appends one entry inside the caller's transaction, so it exists only if the change does. */
@@ -319,6 +328,19 @@ export async function ensureAuditCollection(db: Db): Promise<void> {
           actorId: { bsonType: "objectId" },
           actorRole: { enum: ["admin"] },
           event: { enum: ["report.parent_warned"] },
+          recordId: { bsonType: "objectId" },
+          occurredAt: { bsonType: "date" },
+        },
+      },
+      // UC-ADM-reinstate-account: the closed suspension record's ID only.
+      {
+        required: ["actorId", "actorRole", "event", "recordId", "occurredAt"],
+        additionalProperties: false,
+        properties: {
+          _id: { bsonType: "objectId" },
+          actorId: { bsonType: "objectId" },
+          actorRole: { enum: ["admin"] },
+          event: { enum: ["account.reinstated"] },
           recordId: { bsonType: "objectId" },
           occurredAt: { bsonType: "date" },
         },

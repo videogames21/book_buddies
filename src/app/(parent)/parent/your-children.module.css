@@ -1,0 +1,29 @@
+/* The parent home's "Your children" list (UC-PAR-view-growth-report steps 1-2, 2a). The
+   avatar is the shelf picker's size. */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-muted);
+}
+.nickname {
+  flex: 1 1 8rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.links {
+  display: flex;
+  gap: var(--space-4);
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+}

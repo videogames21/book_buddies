@@ -58,7 +58,7 @@ vi.mock("@/server/audit/audit-log", async (importOriginal) => {
   };
 });
 
-const { addBook } = await import("./books");
+const { addBook, editBook, readBookForAdmin } = await import("./books");
 
 const NOW = new Date("2026-03-01T10:00:00Z");
 const ADMIN = { userId: "64b7f0f0f0f0f0f0f0f0f0f0", role: "admin" } as const;
@@ -204,4 +204,21 @@ describe("5a both keys disagree", () => {
       error: { code: "BOOK_ALREADY_EXISTS" },
     });
   });
+});
+
+it("rolls back both an edit and its audit if the audit append fails", async () => {
+  const id = await insertBook("draft", "Before edit");
+  const before = await readBookForAdmin(ADMIN, id);
+  hooks.auditThenError = new Error("audit append failed");
+  const fields = { ...newBook({ title: "Attempted edit" }), noIsbn: false };
+  expect(
+    await editBook(ADMIN, { id, revision: 0, intent: "save", fields }),
+  ).toMatchObject({
+    ok: false,
+    error: { code: "SAVE_FAILED" },
+  });
+  expect(await readBookForAdmin(ADMIN, id)).toEqual(before);
+  expect(await audit().countDocuments({ event: "catalog.book_edited" })).toBe(
+    0,
+  );
 });

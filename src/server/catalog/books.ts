@@ -459,10 +459,12 @@ export async function editBook(
   },
 ): Promise<ActionResult<CatalogEditOutcome, CatalogEditError>> {
   let duplicateKey: { isbn?: string; matchKey: string } | undefined;
+  let readyToCommit = false;
   try {
     return await withTransaction(
       async (tx) => {
         duplicateKey = undefined;
+        readyToCommit = false;
         const collection = booksCollection(getDb());
         const current = await collection.findOne(
           { _id: request.id },
@@ -536,14 +538,16 @@ export async function editBook(
           },
           { session: tx, returnDocument: "after" },
         );
-        if (!updated)
-          return ok({ kind: "stale" as const, current: adminRow(current) });
+        if (!updated) throw new Error("Catalog update matched no book");
         await appendAudit(tx, {
           event: "catalog.book_edited",
           actorId: session.userId,
           actorRole: session.role,
           recordId: request.id,
         });
+        // An error after the transaction body completed may come from commit.
+        // Say the outcome is unknown even if the driver omitted the label.
+        readyToCommit = true;
         return ok({ kind: "saved" as const, book: adminRow(updated) });
       },
       { timeoutMS: 5000 },
@@ -580,8 +584,9 @@ export async function editBook(
     }
     const id = logUnexpectedError("editBook", error);
     if (
-      error instanceof MongoError &&
-      error.hasErrorLabel("UnknownTransactionCommitResult")
+      readyToCommit ||
+      (error instanceof MongoError &&
+        error.hasErrorLabel("UnknownTransactionCommitResult"))
     )
       return fail(
         "SAVE_OUTCOME_UNKNOWN",

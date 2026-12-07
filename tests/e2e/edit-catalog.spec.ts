@@ -53,10 +53,10 @@ for (const width of [320, 1280]) {
     await page.getByLabel("Title").fill(`Updated editor book ${width}`);
     await page.getByLabel("Title").press("Enter");
     await expect(page.getByRole("status")).toHaveText("Book saved.");
-    await expect(page.getByText("Current status: draft")).toBeVisible();
+    await expect(page.getByText("Status: Draft")).toBeVisible();
     await page.getByRole("button", { name: "Publish" }).click();
     await expect(page.getByRole("status")).toHaveText("Book published.");
-    await expect(page.getByText("Current status: active")).toBeVisible();
+    await expect(page.getByText("Status: Active")).toBeVisible();
     await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
     expect(
       await page.locator("html").evaluate((html) => html.scrollWidth),
@@ -68,7 +68,7 @@ for (const width of [320, 1280]) {
     ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText("Current status: active")).toBeVisible();
+    await expect(page.getByText("Status: Active")).toBeVisible();
   });
 }
 

@@ -25,6 +25,7 @@ import styles from "../new/new-book.module.css";
 import { editCatalogBook } from "./actions";
 
 const catalog = "/admin/catalog";
+const statusLabel = { draft: "Draft", active: "Active", blocked: "Blocked" };
 
 function fill(book: AdminBookRow): FormState {
   return {
@@ -187,7 +188,7 @@ export function CatalogEditor({
     <>
       <h1>Edit a catalog book</h1>
       <p>
-        Current status: <strong>{book.status}</strong>
+        Status: <strong>{statusLabel[book.status]}</strong>
       </p>
       <div ref={notice} tabIndex={-1}>
         {error && (
@@ -227,8 +228,8 @@ export function CatalogEditor({
           <section aria-label="This book changed">
             <h2>This book changed</h2>
             <p>
-              Current status: {stale.status}. Review the newer values before
-              saving your changes.
+              Current status: {statusLabel[stale.status]}. Review the newer
+              values before saving your changes.
             </p>
             <dl>
               {comparison

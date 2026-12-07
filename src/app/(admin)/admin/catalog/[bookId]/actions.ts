@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
   editBook,
@@ -13,7 +12,7 @@ import {
   requireAdmin,
   type AdminSessionErrorCode,
 } from "@/server/identity-access/sessions";
-import { fail, type ActionResult } from "@/server/lib/action-result";
+import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { logUnexpectedError } from "@/server/lib/log";
 
 const requestSchema = z.object({
@@ -56,8 +55,19 @@ export async function editCatalogBook(
   }
 }
 
-export async function signOutCatalogAdmin(): Promise<void> {
-  const admin = await requireAdmin();
-  if (admin.ok) await endCurrentSession();
-  redirect("/sign-in");
+export async function signOutCatalogAdmin(): Promise<
+  ActionResult<null, AdminSessionErrorCode | "SIGN_OUT_FAILED">
+> {
+  try {
+    const admin = await requireAdmin();
+    if (!admin.ok) return admin;
+    await endCurrentSession();
+    return ok(null);
+  } catch (error) {
+    return fail(
+      "SIGN_OUT_FAILED",
+      "We couldn't sign you out. Please try again.",
+      logUnexpectedError("signOutCatalogAdmin", error),
+    );
+  }
 }

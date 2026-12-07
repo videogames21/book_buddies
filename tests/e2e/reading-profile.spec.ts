@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { Document, ObjectId } from "mongodb";
+import { SAVE_OUTCOME_UNKNOWN_MESSAGE } from "../../src/shared/recommendation/reading-profile";
 import { closeE2eDb, e2eDb, signInParent } from "./session-fixture";
 
 // UC-REC-kid-onboarding, end to end, with the favorite-book search of issue #176
@@ -579,7 +580,7 @@ test("1a, saved elsewhere: a save after another tab saved, and a retry after a s
   });
   await page.getByRole("button", { name: "Save" }).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "couldn" }),
+    page.getByRole("alert").filter({ hasText: SAVE_OUTCOME_UNKNOWN_MESSAGE }),
   ).toBeVisible();
   expect(
     await db

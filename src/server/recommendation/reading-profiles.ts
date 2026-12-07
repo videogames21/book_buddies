@@ -16,6 +16,7 @@ import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { now } from "@/server/lib/clock";
 import { getDb, withTransaction, type Tx } from "@/server/lib/db";
 import { logUnexpectedError } from "@/server/lib/log";
+import { SAVE_OUTCOME_UNKNOWN_MESSAGE } from "@/shared/recommendation/reading-profile";
 import { catalogKeysForInterest, type InterestKey } from "./interests";
 import { READING_PROFILES } from "./reading-profile-schema";
 
@@ -138,11 +139,7 @@ export async function saveOnboardingProfile(
       err instanceof MongoError &&
       err.hasErrorLabel("UnknownTransactionCommitResult")
     ) {
-      return fail(
-        "OUTCOME_UNKNOWN",
-        "We couldn't tell whether the reading profile was saved. Save again: if it was saved, you'll be told so.",
-        errorId,
-      );
+      return fail("OUTCOME_UNKNOWN", SAVE_OUTCOME_UNKNOWN_MESSAGE, errorId);
     }
     return fail(
       "SAVE_FAILED",

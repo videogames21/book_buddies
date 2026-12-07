@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type SubmitEvent } from "react";
 import type { PickerBook } from "@/server/catalog/books";
+import { SAVE_OUTCOME_UNKNOWN_MESSAGE } from "@/shared/recommendation/reading-profile";
 import { saveReadingProfile } from "./actions";
 import { FavoriteBookPicker } from "./favorite-book-picker";
 import { onboardingCompletePath, PARENT_HOME_PATH } from "./paths";
@@ -116,8 +117,9 @@ export function ReadingProfileForm({
           : result.error.message,
       );
     } catch {
+      // The call may have failed after the save ran, so this is not "nothing was saved".
       inFlight.current = false;
-      setError("We couldn't save the reading profile. Please try again.");
+      setError(SAVE_OUTCOME_UNKNOWN_MESSAGE);
     } finally {
       setSubmitting(false);
     }

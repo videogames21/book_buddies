@@ -42,6 +42,30 @@ export const READING_PROFILE_MESSAGES: Record<ReadingProfileErrorCode, string> =
     INVALID_INPUT: "Check the reading profile and try again.",
   };
 
+// The favorite-book search (issue #176). The form reads these too: it sends nothing
+// below MIN_QUERY_LENGTH and shows at most SEARCH_RESULT_LIMIT rows.
+
+/** Results come "once you start typing" (developer, 2026-12-03; design/rec.md). */
+export const MIN_QUERY_LENGTH = 1;
+/** The most books one search returns (issue #176). */
+export const SEARCH_RESULT_LIMIT = 20;
+/** Keyword searches are 1–100 characters (architecture §8.2.5). */
+export const MAX_QUERY_LENGTH = 100;
+
+/**
+ * The search's input: the query is trimmed, then must be MIN_QUERY_LENGTH to
+ * MAX_QUERY_LENGTH characters. Anything else is `INVALID_INPUT`. It is search text, not
+ * a stored response (BR-child-structured-responses is untouched).
+ */
+export const favoriteBookSearchSchema = z.object({
+  childId: z.string({ error: "INVALID_INPUT" }).min(1, "INVALID_INPUT"),
+  query: z
+    .string({ error: "INVALID_INPUT" })
+    .trim()
+    .min(MIN_QUERY_LENGTH, "INVALID_INPUT")
+    .max(MAX_QUERY_LENGTH, "INVALID_INPUT"),
+});
+
 /** The first issue's code, or `INVALID_INPUT` for anything unexpected. */
 export function firstErrorCode(error: z.ZodError): ReadingProfileErrorCode {
   const message = error.issues.at(0)?.message;

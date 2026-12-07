@@ -17,7 +17,7 @@ import { ensureAuditCollection } from "@/server/audit/audit-log";
 import { ensureBookIndexes } from "@/server/catalog/books";
 import { ensureRecommendationBatchIndexes } from "@/server/recommendation/batch-schema";
 import { ensureRecommendationReactionIndexes } from "@/server/recommendation/recommendation-reaction-schema";
-import { ensureReadingProfileIndexes } from "@/server/recommendation/reading-profiles";
+import { ensureReadingProfileIndexes } from "@/server/recommendation/reading-profile-schema";
 import { ensureShelfIndexes } from "@/server/shelf/shelf-collections";
 import { ensureChildNoticeIndexes } from "@/server/notification/child-notices";
 

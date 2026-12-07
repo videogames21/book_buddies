@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { avatarSrc } from "@/server/accounts-family/avatars";
-import { listPickerBooks } from "@/server/catalog/books";
 import { getPrivacyNoticeUrl } from "@/server/lib/config";
 import { INTEREST_OPTIONS } from "@/server/recommendation/interests";
 import { isOnboardingComplete } from "@/server/recommendation/reading-profiles";
@@ -43,7 +42,7 @@ export default async function ReadingProfilePage({
     );
   }
 
-  const books = await listPickerBooks();
+  // No book list: the form searches (issue #176), so the catalog never reaches the browser.
   return (
     <main className={styles.page}>
       <header className={styles.child}>
@@ -53,7 +52,6 @@ export default async function ReadingProfilePage({
       <ReadingProfileForm
         childId={childId}
         interests={INTEREST_OPTIONS.map((option) => ({ ...option }))}
-        books={books}
         privacyNoticeUrl={getPrivacyNoticeUrl()}
       />
     </main>

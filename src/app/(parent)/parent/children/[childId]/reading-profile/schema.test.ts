@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  favoriteBookSearchSchema,
   firstErrorCode,
   MAX_FAVORITE_BOOKS,
+  MAX_QUERY_LENGTH,
+  MIN_QUERY_LENGTH,
   readingProfileSchema,
+  SEARCH_RESULT_LIMIT,
 } from "./schema";
 
 const base = { childId: "child-1", interests: [], favoriteBookIds: [] };
@@ -71,5 +75,45 @@ describe("readingProfileSchema (UC-REC-kid-onboarding)", () => {
     });
     expect(parsed).not.toHaveProperty("age");
     expect(parsed).not.toHaveProperty("familyId");
+  });
+});
+
+describe("favoriteBookSearchSchema (UC-REC-kid-onboarding step 4, #176)", () => {
+  const parse = (query: unknown) =>
+    favoriteBookSearchSchema.safeParse({ childId: "child-1", query });
+
+  it("4, minimum length: exactly MIN_QUERY_LENGTH characters after trimming passes, and a shorter query is INVALID_INPUT", () => {
+    const exact = "h".repeat(MIN_QUERY_LENGTH);
+    expect(parse(`  ${exact}  `)).toMatchObject({
+      success: true,
+      data: { query: exact },
+    });
+    const shorter = parse(` ${"h".repeat(MIN_QUERY_LENGTH - 1)} `);
+    expect(shorter.success).toBe(false);
+    if (!shorter.success)
+      expect(firstErrorCode(shorter.error)).toBe("INVALID_INPUT");
+  });
+
+  it("4, search input: an empty or whitespace-only query, one over 100 characters, or a non-string is INVALID_INPUT", () => {
+    for (const query of ["", "   ", "x".repeat(101), 42, null, ["har"]]) {
+      const result = parse(query);
+      expect(result.success).toBe(false);
+      if (!result.success)
+        expect(firstErrorCode(result.error)).toBe("INVALID_INPUT");
+    }
+  });
+
+  it("4, search input: spaces around the text are trimmed, and 100 characters pass", () => {
+    expect(parse("  Harbor Cat \n")).toMatchObject({
+      success: true,
+      data: { query: "Harbor Cat" },
+    });
+    expect(parse("x".repeat(100)).success).toBe(true);
+  });
+
+  it("the limits are the design's: 1 character, 100 characters, 20 results", () => {
+    expect([MIN_QUERY_LENGTH, MAX_QUERY_LENGTH, SEARCH_RESULT_LIMIT]).toEqual([
+      1, 100, 20,
+    ]);
   });
 });

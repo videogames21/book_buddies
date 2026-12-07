@@ -11,7 +11,6 @@ import {
   insertUserWithRole,
 } from "../../../../../tests/fixtures/users";
 import { resetDatabase } from "../../../../../tests/integration/db";
-import type { AccountLookupProps } from "./account-lookup";
 import type { AccountDetailProps } from "./[kind]/[accountId]/account-detail";
 
 // UC-ADM-reinstate-account, the admin's pages (design/adm.md, Reinstate-account
@@ -28,6 +27,14 @@ vi.stubEnv("__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS", "true");
 const { auth } = await import("@/server/identity-access/auth");
 const { default: LookupPage } = await import("./page");
 const { default: AccountPage } = await import("./[kind]/[accountId]/page");
+const { findAccounts, searchAccounts } = await import("./actions");
+const { AdminHeader } = await import("../admin-header");
+
+/** Whether a rendered Shell's header is the admin header, with Sign out (§8.2.12). */
+const hasAdminHeader = (result: Outcome<unknown>) =>
+  "rendered" in result &&
+  (result.rendered as { header?: { type?: unknown } }).header?.type ===
+    AdminHeader;
 const { getDb } = await import("@/server/lib/db");
 const suspensions = await import("@/server/administration/account-suspensions");
 
@@ -67,10 +74,16 @@ function rendered<P>(result: Outcome<P>): P {
   return result.rendered;
 }
 
-const lookup = (q?: string | string[]) =>
-  outcome<AccountLookupProps>(() =>
-    LookupPage({ searchParams: Promise.resolve(q === undefined ? {} : { q }) }),
-  );
+const lookupPage = () => outcome<unknown>(() => LookupPage());
+
+/** The lookup's matches for `query`, through the server action the form posts to. */
+async function lookup(query: unknown) {
+  const result = await findAccounts({ query });
+  if (!result.ok) {
+    throw new Error(`expected matches, got ${JSON.stringify(result)}`);
+  }
+  return result.data;
+}
 
 const account = (kind: string, accountId: string) =>
   outcome<AccountDetailProps>(() =>
@@ -111,16 +124,30 @@ afterEach(() => {
 });
 
 describe("/admin/accounts, the account lookup (step 1)", () => {
-  it("with no query, shows the search box and no list of accounts", async () => {
+  it("the page renders for an admin and takes no query from its URL (review of #218)", async () => {
     await family();
-    expect(rendered(await lookup())).toEqual({ query: "", matches: null });
+    expect(LookupPage.length).toBe(0);
+    const page = await lookupPage();
+    expect("rendered" in page).toBe(true);
+    expect(hasAdminHeader(page)).toBe(true);
+  });
+
+  it("page authorization: signed out goes to sign-in; a Main Parent, a Sub Parent and a child are refused", async () => {
+    const f = await family();
+    signInAs(null);
+    expect(await lookupPage()).toEqual({ redirect: "/sign-in" });
+    const child = await insertUserWithRole("child");
+    for (const userId of [f.main.userId, f.sub.userId, child.userId]) {
+      signInAs(userId);
+      expect(await lookupPage()).toEqual({ forbidden: true });
+    }
   });
 
   it("a parent's name finds that parent with the child count, and no child ID anywhere", async () => {
     const f = await family();
-    const props = rendered(await lookup("  robin EXAMPLE "));
-    expect(props.query).toBe("robin EXAMPLE");
-    expect(props.matches).toEqual([
+    const found = await lookup("  robin EXAMPLE ");
+    expect(found.query).toBe("robin EXAMPLE");
+    expect(found.matches).toEqual([
       {
         kind: "parent",
         accountId: f.main.userId,
@@ -131,26 +158,39 @@ describe("/admin/accounts, the account lookup (step 1)", () => {
         childAccounts: 1,
       },
     ]);
-    expect(JSON.stringify(props)).not.toContain(f.child.childId);
+    expect(JSON.stringify(found)).not.toContain(f.child.childId);
   });
 
   it("a child's account reference shows that account's status only, never its parents", async () => {
     const f = await family();
     await insertOwnSuspension(f.child);
-    const props = rendered(await lookup(f.child.childId));
-    expect(props.matches).toEqual([
+    const found = await lookup(f.child.childId);
+    expect(found.matches).toEqual([
       { kind: "child", accountId: f.child.childId, status: "suspended" },
     ]);
-    expect(JSON.stringify(props)).not.toContain(f.main.userId);
+    expect(JSON.stringify(found)).not.toContain(f.main.userId);
   });
 
   it("1a: a query that matches nothing shows No account matches; an over-long one matches nothing", async () => {
     await family();
-    expect(rendered(await lookup("Robin")).matches).toEqual([]);
-    expect(rendered(await lookup("x".repeat(300))).matches).toEqual([]);
+    expect((await lookup("Robin")).matches).toEqual([]);
+    expect((await lookup("x".repeat(300))).matches).toEqual([]);
   });
 
-  it("a read failure shows a retry message with an error ID, and the log holds no query", async () => {
+  it("input: an empty, whitespace-only or non-string query is INVALID_INPUT, and nothing is read", async () => {
+    await family();
+    const read = vi.spyOn(suspensions, "findAccountsForAdmin");
+    for (const query of ["", "   ", 42, undefined]) {
+      expect(await findAccounts({ query })).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_INPUT" },
+      });
+    }
+    expect(read).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it("a read failure is LOOKUP_FAILED with an error ID, and the log holds no query", async () => {
     await family();
     const logged = vi
       .spyOn(console, "error")
@@ -158,30 +198,53 @@ describe("/admin/accounts, the account lookup (step 1)", () => {
     vi.spyOn(suspensions, "findAccountsForAdmin").mockRejectedValueOnce(
       new Error("invented read failure"),
     );
-    const props = rendered(await lookup("Robin Example"));
-    expect(props.matches).toBeNull();
-    expect(typeof props.errorId).toBe("string");
+    const result = await findAccounts({ query: "Robin Example" });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "LOOKUP_FAILED" },
+    });
+    expect(result.ok ? undefined : typeof result.error.errorId).toBe("string");
     expect(JSON.stringify(logged.mock.calls)).not.toContain("Robin");
     vi.restoreAllMocks();
   });
 
-  it("authorization: signed out goes to sign-in; a Main Parent, a Sub Parent and a child are refused", async () => {
+  it("action authorization: signed out is NOT_SIGNED_IN; a Main Parent, a Sub Parent and a child are NOT_AN_ADMIN; nothing is read", async () => {
     const f = await family();
+    const read = vi.spyOn(suspensions, "findAccountsForAdmin");
     signInAs(null);
-    expect(await lookup("Robin Example")).toEqual({ redirect: "/sign-in" });
+    expect(await findAccounts({ query: "Robin Example" })).toMatchObject({
+      error: { code: "NOT_SIGNED_IN" },
+    });
     const child = await insertUserWithRole("child");
     for (const userId of [f.main.userId, f.sub.userId, child.userId]) {
       signInAs(userId);
-      expect(await lookup("Robin Example")).toEqual({ forbidden: true });
+      expect(await findAccounts({ query: "Robin Example" })).toMatchObject({
+        error: { code: "NOT_AN_ADMIN" },
+      });
     }
+    expect(read).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it("the form's action reads the query from the POST body and keeps it for the box", async () => {
+    const f = await family();
+    const form = new FormData();
+    form.set("q", " Robin Example ");
+    const state = await searchAccounts({ query: "", matches: null }, form);
+    expect(state.query).toBe("Robin Example");
+    expect(state.matches).toMatchObject([{ accountId: f.main.userId }]);
+    form.set("q", "  ");
+    expect(
+      await searchAccounts({ query: "", matches: null }, form),
+    ).toMatchObject({ matches: null, message: expect.any(String) });
   });
 
   it("shows a Sub Parent suspended with its Main Parent as suspended", async () => {
     const f = await family();
     const mainId = await insertOwnSuspension(f.main);
     await insertWithMainParentSuspension(f.sub, mainId);
-    const props = rendered(await lookup(f.sub.userId));
-    expect(props.matches).toMatchObject([
+    const found = await lookup(f.sub.userId);
+    expect(found.matches).toMatchObject([
       { kind: "parent", accountId: f.sub.userId, status: "suspended" },
     ]);
   });
@@ -214,6 +277,7 @@ describe("/admin/accounts/[kind]/[accountId], the account page (step 2)", () => 
     );
     const result = await account("parent", f.main.userId);
     expect("rendered" in result).toBe(true);
+    expect(hasAdminHeader(result)).toBe(true);
     const shown = JSON.stringify(result);
     expect(shown).toContain("We couldn't load this account.");
     expect(shown).toMatch(/Error ID/);

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { ActionRow } from "@/app/_components/action-row";
-import { AppHeader } from "@/app/_components/app-header";
 import { BackLink } from "@/app/_components/back-link";
 import { Shell } from "@/app/_components/shell";
 import type { AccountStatus } from "@/server/administration/account-suspensions";
 import { suspensionReasonLabel } from "@/shared/administration/reinstatement";
+import { AdminHeader } from "../../../admin-header";
 import { ACCOUNTS_PATH, accountPath } from "../../../access";
 import styles from "../../accounts.module.css";
 import { ReinstateForm } from "./reinstate-form";
@@ -37,7 +37,7 @@ export function AccountDetail({ status }: AccountDetailProps) {
       ? HEADINGS.child
       : HEADINGS[status.parentRole ?? "main"];
   return (
-    <Shell audience="admin" header={<AppHeader />}>
+    <Shell audience="admin" header={<AdminHeader />}>
       <main>
         <BackLink href={ACCOUNTS_PATH} page="account lookup" />
         <h1>{heading}</h1>

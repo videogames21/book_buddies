@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { AppHeader } from "@/app/_components/app-header";
 import { BackLink } from "@/app/_components/back-link";
 import { Shell } from "@/app/_components/shell";
 import { getAccountStatusForAdmin } from "@/server/administration/account-suspensions";
 import { logUnexpectedError } from "@/server/lib/log";
+import { AdminHeader } from "../../../admin-header";
 import { ACCOUNTS_PATH, requireAdminPage } from "../../../access";
 import { AccountDetail } from "./account-detail";
 
@@ -36,7 +36,7 @@ export default async function AccountPage({ params }: Props) {
   } catch (err) {
     const errorId = logUnexpectedError("getAccountStatusForAdmin", err);
     return (
-      <Shell audience="admin" header={<AppHeader />}>
+      <Shell audience="admin" header={<AdminHeader />}>
         <main>
           <BackLink href={ACCOUNTS_PATH} page="account lookup" />
           <h1>Account</h1>

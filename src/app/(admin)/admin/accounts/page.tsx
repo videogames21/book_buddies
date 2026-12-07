@@ -1,31 +1,23 @@
-import { findAccountsForAdmin } from "@/server/administration/account-suspensions";
-import { logUnexpectedError } from "@/server/lib/log";
+import { Shell } from "@/app/_components/shell";
 import { requireAdminPage } from "../access";
+import { AdminHeader } from "../admin-header";
 import { AccountLookup } from "./account-lookup";
 
-const MAX_QUERY = 254;
-
-type Props = { searchParams: Promise<{ q?: string | string[] }> };
-
 /**
- * UC-ADM-reinstate-account step 1. The admin check comes first (§8.1). A query is trimmed
- * and 1 to 254 characters; a longer one matches nothing (1a). The query is never logged
- * (§8.2.7): a failed search logs only its error ID.
+ * UC-ADM-reinstate-account step 1. The admin check comes first (§8.1). The page reads no
+ * query from its URL: the search is the `findAccounts` server action, posted by the form,
+ * so a parent's email or name never lands in the address bar, history or request logs
+ * (§8.2.7; review of #218). The lookup is the admin's starting page here, so it has no
+ * back link (§8.2.12).
  */
-export default async function AccountLookupPage({ searchParams }: Props) {
+export default async function AccountLookupPage() {
   await requireAdminPage();
-  const { q } = await searchParams;
-  const query = typeof q === "string" ? q.trim() : "";
-  if (!query) return <AccountLookup query="" matches={null} />;
-  if (query.length > MAX_QUERY) {
-    return <AccountLookup query={query.slice(0, MAX_QUERY)} matches={[]} />;
-  }
-  let matches;
-  try {
-    matches = await findAccountsForAdmin(query);
-  } catch (err) {
-    const errorId = logUnexpectedError("findAccountsForAdmin", err);
-    return <AccountLookup query={query} matches={null} errorId={errorId} />;
-  }
-  return <AccountLookup query={query} matches={matches} />;
+  return (
+    <Shell audience="admin" header={<AdminHeader />}>
+      <main>
+        <h1>Account lookup</h1>
+        <AccountLookup />
+      </main>
+    </Shell>
+  );
 }

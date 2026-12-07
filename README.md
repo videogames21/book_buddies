@@ -63,8 +63,9 @@ the Resend account. Never put a key in a tracked file.
 Sign in as **Parent of Comet** using the demo credentials above. Open **Account
 settings**, then **Review or download child data**. Enter the same password and
 select **Review data**. Find Comet's batch, two responses and one decline reason
-under **Recommendations and reactions**. In **Download a copy**, enter the
-password again and select **Download child data** to export the same records as JSON.
+under **Recommendations and reactions** in the report dialog. Select **Download
+child data** to save a self-contained HTML copy after that same password check.
+The copy opens offline and can be printed from your browser.
 
 **See a child's shelf.**
 
@@ -254,11 +255,12 @@ The [review notes](docs/implementation/child-account.md) list settings and test 
 | `ratings`                   | Child UUID, book ID, one of four rating values, rating time                         | Shelf only; the child sees their own, the linked parent sees them on the shelf view; kept when a shelf entry is removed; deleted with the child's records (`deleteChildRecords`, `UC-PAR-delete-kid-account`) |
 | `bookReports`               | Child UUID, book ID, reporting parent's user ID, reason (fixed list), optional comment (at most 250 characters, `OI-55`), status, report time | Accounts & Family; admin sees open reports by opaque reference only (`UC-ADM-block-content`); never returned to the child; comment never logged |
 | `childBookExclusions`       | Child UUID, book ID, report ID, creation time                                       | Accounts & Family; Recommendation and search read book IDs only (`KD-book-exclusion`); no undo |
-| `childNotices`              | Child UUID, notice kind, book ID, creation and seen times                           | Notification; shown to the child; no reason and no parent (§8.2.11) |
+| `childNotices`              | Child UUID, notice kind, book ID, creation and seen times; a declined finish's book ID (stored apart from the book ID) | Notification; shown to the child; no reason and no parent (§8.2.11); the declined book ID is read by the decline's retry check (`UC-SHLF-par-finish-book` 4b) and by the child's shelf for the title |
 | `accountSuspensions`        | Account kind and ID (the child UUID for a child), family ID, Main or Sub for a parent, scope (own or with the Main Parent), open or closed, the suspending use case, its reason, admin ID and time, an escalation flag (flagged-content review only), and when closed the reinstating admin, time and reason (fixed list); no name or child detail | Administration only; the admin sees one account's records by its account reference, never a child's details (`BR-admin-limited-view`). Kept when closed (`UC-ADM-reinstate-account` POST-1); deleted with the child account, kept by data deletion (`OI-90`) |
 | `parentWarnings` (reinstatement notices) | Recipient parent ID, kind, reinstatement reason (fixed list), and the child UUID or the parent ID the notice is about, creation time; no nickname or name, which the page reads when it loads | Notification; shown only to the recipient parent; notices with a child's UUID are deleted with the child account |
 | `parentSuggestions`         | Child UUID, catalog book ID, optional trimmed note (at most 250 characters), suggestion time; no parent ID | Accounts & Family only; the child sees the book, the note and the generic label "From your grown-up"; the parent through review and export; never the admin; note never logged |
 | `childSessionEnds`          | Session record ID, next-midnight end time, last-seen time, last-activity time       | Identity & Access only, to end a child's session; never logged     |
+| `childDataExportConfirmations` | Confirmation digest, parent ID, session ID, family ID, child ID and 30-minute expiry | Identity & Access only; consumed by a download or deleted when the review ends or the child account is removed. TTL deletion cleans up expired confirmations. |
 | `childSignIns`              | Child UUID, sign-in time; no IP address, device ID or session length | Identity & Access, one per successful sign-in; for the usage measures and the admin's lookup by child ID, not yet built. Removed on child-account deletion |
 | `signInAttempts` (child keys) | Username with `shared` or a hash of a device ID, failure count, wait times | Identity & Access; never logged. Removed by a correct password, or by the daily cleanup once every failure is forgiven |
 | `child_device` cookie (on the child's device, not stored) | Random device ID, child UUID and expiry for up to four children, signed | Used only to count wrong passwords; 30 days from the last sign-in (`OI-49`) |

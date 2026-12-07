@@ -1,4 +1,9 @@
-import { ObjectId } from "mongodb";
+import {
+  ClientSession,
+  MongoNetworkTimeoutError,
+  MongoOperationTimeoutError,
+  ObjectId,
+} from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertChild } from "../../../tests/fixtures/children";
 import { insertConsentedMainParent } from "../../../tests/fixtures/family";
@@ -927,6 +932,70 @@ describe("reinstateAccount", () => {
       expect(output).not.toContain("suspension-in-error");
       expect(output).not.toContain("@example.test");
       expect(output).not.toContain(f.child.childId);
+    });
+  }
+  // The two ways an unknown commit reaches reinstateAccount. Without a time limit the
+  // driver labels the error UnknownTransactionCommitResult. With `timeoutMS`, which
+  // reinstateAccount sets, mongodb 6.21 retries that commit until the time runs out and
+  // then throws MongoOperationTimeoutError with no label (review of #206).
+  const unknownCommits = [
+    [
+      "a labelled UnknownTransactionCommitResult",
+      () => {
+        const err = new MongoNetworkTimeoutError("commit outcome unknown");
+        err.addErrorLabel("UnknownTransactionCommitResult");
+        return err;
+      },
+    ],
+    [
+      "a MongoOperationTimeoutError after the time limit",
+      () => new MongoOperationTimeoutError("commit outcome unknown"),
+    ],
+  ] as const;
+
+  for (const [what, unknownCommit] of unknownCommits) {
+    it(`6a, outcome unknown (${what}): a commit that applied but reports it is OUTCOME_UNKNOWN, not REINSTATE_FAILED, and a retry is NOT_SUSPENDED`, async () => {
+      const f = await consentedFamily();
+      const id = await insertOwnSuspension(f.child);
+      // The real transaction commits first, then the error arrives, which is the case
+      // where "nothing was changed" would be false.
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- called with apply(this)
+      const original = ClientSession.prototype.withTransaction;
+      const spy = vi
+        .spyOn(ClientSession.prototype, "withTransaction")
+        .mockImplementationOnce(async function (
+          this: ClientSession,
+          ...args: Parameters<ClientSession["withTransaction"]>
+        ) {
+          await original.apply(this, args);
+          throw unknownCommit();
+        });
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      const result = await reinstateAccount(admin, request(f.child, id));
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: {
+          code: "OUTCOME_UNKNOWN",
+          errorId: expect.any(String) as unknown,
+        },
+      });
+      if (!result.ok) {
+        expect(result.error.message).toContain(result.error.errorId);
+        expect(result.error.message).not.toMatch(/nothing/i);
+        expect(result.error.message).toMatch(/reload/i);
+      }
+      expect(JSON.stringify(result)).not.toContain("commit outcome unknown");
+      expect(await record(id)).toMatchObject({ state: "closed" });
+      expect(await noticeRows()).toHaveLength(2);
+      expect(await auditRows()).toHaveLength(1);
+
+      spy.mockRestore();
+      const retry = await reinstateAccount(admin, request(f.child, id));
+      expect(!retry.ok && retry.error.code).toBe("NOT_SUSPENDED");
+      expect(await noticeRows()).toHaveLength(2);
+      expect(await auditRows()).toHaveLength(1);
     });
   }
 });

@@ -128,7 +128,7 @@ async function checkParentBar(
   const boxes = [];
   for (const item of [
     bar.getByRole("button", { name: /^Sort/ }),
-    bar.getByRole("link", { name: "Back to dashboard" }),
+    bar.getByRole("link", { name: "Back to home" }),
     bar.getByRole("button", { name: "Sign out" }),
   ]) {
     boxes.push((await item.boundingBox())!);
@@ -233,6 +233,42 @@ async function checkPopups(
   }
 }
 
+/** The button keeps its words on one line inside the window, and its pop-up fits. */
+async function checkRemovedBooks(page: Page, path: string) {
+  for (const [width, height] of SCREENS) {
+    const size = `parent ${String(width)}x${String(height)} removed`;
+    await page.setViewportSize({ width, height });
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const button = page.getByRole("button", {
+      name: "Removed confirmed books",
+      exact: true,
+    });
+    const box = (await button.boundingBox())!;
+    expect(box.x, size).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, size).toBeLessThanOrEqual(width);
+    // Two lines of words would make it much taller than its minimum.
+    expect(box.height, size).toBeLessThan(42);
+    expect(
+      await button.evaluate((own) => own.scrollWidth - own.clientWidth),
+      size,
+    ).toBeLessThanOrEqual(0);
+    await button.click();
+    await expect(
+      page.getByRole("button", { name: `Edit note for ${LONG} removed` }),
+    ).toBeVisible();
+    await page.screenshot({ path: `test-results/layout/${size}.png` });
+    await expectPopupFits(page, size);
+    expect(
+      await page
+        .getByRole("dialog")
+        .evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth),
+      size,
+    ).toBeLessThanOrEqual(0);
+    await expectNoScroll(page, size);
+  }
+}
+
 test("the child's shelf and its pop-ups fit every screen", async ({
   page,
   context,
@@ -264,9 +300,13 @@ test("the parent's shelf and its report pop-up fit every screen", async ({
     createdAt: new Date(),
   } as { _id: string });
   await fill(childId);
+  const removed = await addBook(`${LONG} removed`);
+  made.push(removed);
+  await confirmAndRate(childId, removed);
   const path = `/parent/children/${childId}/shelf`;
   await checkScreens(page, path, "parent");
   await checkPopups(page, path, "parent", "Report");
+  await checkRemovedBooks(page, path);
 });
 
 test("the rating and removal pop-ups fit every screen", async ({

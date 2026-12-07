@@ -19,6 +19,7 @@ import { insertReaction } from "../../../tests/fixtures/reactions";
 import { insertOwnSuspension } from "../../../tests/fixtures/suspensions";
 import { insertParent } from "../../../tests/fixtures/users";
 import { resetDatabase } from "../../../tests/integration/db";
+import { issueChildDataConfirmation } from "@/server/identity-access/child-data-confirmations";
 import { recordChildSignIn } from "@/server/identity-access/child-sign-ins";
 import type { ParentSession } from "@/server/identity-access/sessions";
 
@@ -344,9 +345,26 @@ describe("deleteChild (UC-PAR-delete-kid-account)", () => {
   });
 
   it("main, completeness: every collection held the child before, and afterwards only the audit log and the removed-child entry hold the child ID", async () => {
-    const { session } = await mainParent();
+    const { session, sessionToken } = await mainParent();
     const child = await seedChild(session, "Starfish", "star_reader");
     const { childId, others } = needlesFor(child);
+    const parentSession = await getDb()
+      .collection("sessions")
+      .findOne({ sessionToken });
+    if (!parentSession) throw new Error("seed failed: no parent session");
+    // MongoDB's TTL monitor uses real time, even when the test clock is frozen.
+    setClock(() => new Date());
+    try {
+      await withTransaction((tx) =>
+        issueChildDataConfirmation(tx, {
+          parent: session,
+          sessionId: parentSession._id,
+          childId,
+        }),
+      );
+    } finally {
+      setClock(() => DELETED_AT);
+    }
 
     // Collections that never hold a child record, with the reason. A new collection
     // that is not seeded above and not listed here fails this test.

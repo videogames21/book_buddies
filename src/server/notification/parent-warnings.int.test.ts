@@ -7,7 +7,7 @@ import {
   createParentNoticeInTx,
   createParentWarningInTx,
   deleteChildRecords,
-  listParentWarnings,
+  listParentNotices,
 } from "./parent-warnings";
 
 // The parentWarnings validator after it gained `kind` (design/adm.md, Reinstate-account data).
@@ -144,7 +144,7 @@ describe("notice writes", () => {
   });
 });
 
-describe("listParentWarnings", () => {
+describe("listParentNotices", () => {
   it("returns only the parent's own notices, newest first, with kind, reason and subject, and a stored warning without kind as it was", async () => {
     const me = new ObjectId().toHexString();
     const other = new ObjectId().toHexString();
@@ -174,7 +174,7 @@ describe("listParentWarnings", () => {
     });
     resetClock();
 
-    const rows = await listParentWarnings(parent);
+    const rows = await listParentNotices(parent);
     expect(rows.map((row) => row.kind)).toEqual([
       "account-reinstated",
       undefined,
@@ -184,5 +184,36 @@ describe("listParentWarnings", () => {
       reason: "other",
     });
     expect(rows).toHaveLength(2);
+  });
+
+  it("lists every kind newest first: a reinstatement notice, a false-report warning, and an old warning without a kind", async () => {
+    const recipient = new ObjectId();
+    const parent = {
+      userId: recipient.toHexString(),
+      familyId: new ObjectId().toHexString(),
+      parentRole: "main" as const,
+    };
+    const legacy = await insert({
+      recipientId: recipient,
+      createdAt: new Date("2026-11-01T00:00:00Z"),
+    });
+    const warning = await insert({
+      recipientId: recipient,
+      kind: "false-report-warning",
+      createdAt: new Date("2026-11-02T00:00:00Z"),
+    });
+    const reinstated = await insert({
+      recipientId: recipient,
+      kind: "account-reinstated",
+      reason: "other",
+      childId: "invented-child",
+      createdAt: new Date("2026-11-03T00:00:00Z"),
+    });
+    const listed = await listParentNotices(parent);
+    expect(listed.map((row) => row._id)).toEqual([
+      reinstated.insertedId,
+      warning.insertedId,
+      legacy.insertedId,
+    ]);
   });
 });

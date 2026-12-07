@@ -18,7 +18,8 @@ import {
 // UC-SHLF-kid-dashboard step 6 (design/shlf.md, Components and Key decisions). Read-only.
 // Derived from the three Shelf collections that exist: there is no event log (OI-80), so
 // a book has a line for its current place, its confirmed finish and the child's rating.
-// The result carries no time, date or count (§8.2.11, BR-kid-no-metrics).
+// The child's result carries no time, date or count (§8.2.11, BR-kid-no-metrics); only the
+// parent recap reads the timed lines.
 
 export type HistoryLine =
   | { kind: "shelved"; bookId: string; title: string; category: ShelfCategory }
@@ -60,18 +61,20 @@ function groupOf(at: Date, today: number, zone: string): HistoryGroupName {
   return "earlier";
 }
 
+/** A history line with the stored UTC time it happened. */
+export type TimedHistoryLine = { at: Date; line: HistoryLine };
+
 /**
- * The child's shelf history, newest first, cut to the 50 newest lines and grouped in the
- * zone child sign-in uses (OI-48). A line exists only for a book still on the shelf and
- * returned by the Catalog and not excluded for this child (6b). A finish, and a rating,
- * appear only once a parent confirmed the finish; an unconfirmed entry in Finished gets
- * no line. `childId` comes from the child's own session. A failed read, or a missing
- * zone setting, throws (2a).
+ * Every line of the child's shelf history with its time, newest first and uncapped. A
+ * line exists only for a book still on the shelf and returned by the Catalog and not
+ * excluded for this child (6b). A finish, and a rating, appear only once a parent
+ * confirmed the finish; an unconfirmed entry in Finished gets no line. The caller checks
+ * the child: the child page passes its session's child, the parent recap a child of the
+ * parent's family (UC-PAR-view-growth-report, design/par.md). A failed read throws.
  */
-export async function listShelfHistoryForChild(
+export async function listTimedShelfHistoryForChild(
   childId: string,
-): Promise<HistoryGroup[]> {
-  const zone = getChildSessionTimeZone();
+): Promise<TimedHistoryLine[]> {
   const db = getDb();
   const [entries, confirmations, ratings, excluded] = await Promise.all([
     db
@@ -101,7 +104,7 @@ export async function listShelfHistoryForChild(
   );
   const ratingOf = new Map(ratings.map((r) => [r.bookId, r]));
 
-  const timed: { at: Date; line: HistoryLine }[] = [];
+  const timed: TimedHistoryLine[] = [];
   for (const { bookId, category, movedAt } of shown) {
     const book = books.get(bookId);
     if (!book) continue;
@@ -124,17 +127,29 @@ export async function listShelfHistoryForChild(
     }
   }
 
+  return timed.sort(
+    (a, b) =>
+      b.at.getTime() - a.at.getTime() ||
+      a.line.title.localeCompare(b.line.title) ||
+      a.line.bookId.localeCompare(b.line.bookId),
+  );
+}
+
+/**
+ * The child's shelf history, newest first, cut to the 50 newest lines and grouped in the
+ * zone child sign-in uses (OI-48), with no times. `childId` comes from the child's own
+ * session. A failed read, or a missing zone setting, throws (2a).
+ */
+export async function listShelfHistoryForChild(
+  childId: string,
+): Promise<HistoryGroup[]> {
+  const zone = getChildSessionTimeZone();
+  const timed = await listTimedShelfHistoryForChild(childId);
   const today = localDay(now(), zone);
   const groups = new Map<HistoryGroupName, HistoryLine[]>(
     HISTORY_GROUPS.map((group) => [group, []]),
   );
   timed
-    .sort(
-      (a, b) =>
-        b.at.getTime() - a.at.getTime() ||
-        a.line.title.localeCompare(b.line.title) ||
-        a.line.bookId.localeCompare(b.line.bookId),
-    )
     .slice(0, HISTORY_LIMIT)
     .forEach(({ at, line }) =>
       groups.get(groupOf(at, today, zone))?.push(line),

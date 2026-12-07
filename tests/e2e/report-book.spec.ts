@@ -157,7 +157,7 @@ test("main: from the shelf, report a book through the warning; it leaves the she
   expect(posts).toEqual([]);
 
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
 
   // Step 8.
   await expect(
@@ -210,7 +210,7 @@ test("7c: once reported, the book is off the shelf and cannot be reported again"
   await openReport(page, childId, "Already Reported E2E");
   await fillForm(page);
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Report sent" }),
   ).toBeVisible();
@@ -244,7 +244,7 @@ test("7c: a report the other parent sent while this page was open gets 'already 
     createdAt: new Date(),
   });
 
-  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
 
   await expect(
     page.getByRole("heading", { name: "Already reported" }),
@@ -268,7 +268,7 @@ test("PRE-3: a book the child took off the shelf after the page opened is refuse
   await page.getByRole("button", { name: "Continue" }).click();
   await (await e2eDb()).collection("shelfEntries").deleteMany({ bookId });
 
-  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
 
   await expect(
     page.getByRole("heading", { name: "The report was not sent" }),
@@ -294,7 +294,7 @@ test("consent not confirmed: a revoked family's report is refused, and the book 
   await fillForm(page);
   await page.getByRole("button", { name: "Continue" }).click();
 
-  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
 
   await expect(
     page.getByRole("heading", { name: "The report was not sent" }),

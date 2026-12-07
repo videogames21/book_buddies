@@ -6,7 +6,7 @@ import {
   type ParentSession,
 } from "@/server/identity-access/sessions";
 import {
-  listParentWarnings,
+  listParentNotices,
   type StoredParentNotice,
 } from "@/server/notification/parent-warnings";
 import { REINSTATEMENT_REASON_LABELS } from "@/shared/administration/reinstatement";
@@ -63,7 +63,7 @@ export default async function ParentNotifications() {
     if (parent.error.code === "NOT_SIGNED_IN") redirect("/sign-in");
     notFound();
   }
-  const stored = await listParentWarnings(parent.data);
+  const stored = await listParentNotices(parent.data);
   const notices = [];
   for (const notice of stored) {
     const text =

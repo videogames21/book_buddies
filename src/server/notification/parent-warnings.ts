@@ -135,8 +135,13 @@ export type StoredParentNotice = {
   othersStaySuspended?: true;
 };
 
-/** The signed-in parent's own notices and no one else's (§8.1). */
-export async function listParentWarnings(
+/**
+ * The signed-in parent's own notices and no one else's (§8.1), newest first: false-report
+ * warnings, those stored before `kind` existed included, and reinstatement notices. The
+ * notifications page words each kind (UC-ADM-reinstate-account step 7); until it could,
+ * reinstatement notices were left out (review of #206).
+ */
+export async function listParentNotices(
   parent: ParentSession,
 ): Promise<StoredParentNotice[]> {
   return getDb()

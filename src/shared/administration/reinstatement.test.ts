@@ -56,6 +56,9 @@ describe("parseReinstatement", () => {
     expect(code({ ...valid, accountKind: "admin" })).toBe("ACCOUNT_NOT_FOUND");
     expect(code({ ...valid, accountKind: "parent" })).toBe("ACCOUNT_NOT_FOUND");
     expect(code({ ...valid, accountId: SUSPENSION })).toBe("ACCOUNT_NOT_FOUND");
+    expect(code({ ...valid, accountId: "-".repeat(36) })).toBe(
+      "ACCOUNT_NOT_FOUND",
+    );
     expect(code(null)).toBe("ACCOUNT_NOT_FOUND");
   });
 

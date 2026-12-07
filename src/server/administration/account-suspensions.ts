@@ -1,5 +1,10 @@
 import "server-only";
-import { ObjectId } from "mongodb";
+import {
+  MongoError,
+  MongoErrorLabel,
+  MongoOperationTimeoutError,
+  ObjectId,
+} from "mongodb";
 import {
   countChildrenForFamily,
   getFamilyIdForChild,
@@ -363,7 +368,8 @@ const refusals = {
     "The escalation is still marked open. Tick the box to confirm you have seen this.",
 } as const;
 
-export type ReinstateCode = keyof typeof refusals | "REINSTATE_FAILED";
+export type ReinstateCode =
+  keyof typeof refusals | "REINSTATE_FAILED" | "OUTCOME_UNKNOWN";
 
 class Refused extends Error {
   constructor(readonly code: keyof typeof refusals) {
@@ -385,7 +391,13 @@ export type Reinstated = {
  * Parent every open record suspended with it (POST-5); one notice per parent of the
  * family; one audit entry per closed record. Every refusal throws, so the transaction
  * aborts and nothing it wrote, the lock counters included, remains. A write conflict
- * reruns the whole callback with a fresh snapshot (design/adm.md, Key decisions).
+ * reruns the whole callback with a fresh snapshot (design/adm.md, Key decisions). A commit
+ * whose outcome is unknown may have applied, notices and audit entries included, so it is
+ * OUTCOME_UNKNOWN, which asks the admin to reload the page, never "nothing was changed".
+ * With `timeoutMS` set, the driver keeps retrying such a commit until the time runs out
+ * and then throws `MongoOperationTimeoutError` without the label (review of #206), so a
+ * timeout is OUTCOME_UNKNOWN too; when it came before the commit, reloading is only
+ * careful.
  */
 export async function reinstateAccount(
   admin: AdminSession,
@@ -400,6 +412,17 @@ export async function reinstateAccount(
   } catch (err) {
     if (err instanceof Refused) return fail(err.code, refusals[err.code]);
     const errorId = logUnexpectedError("reinstateAccount", err);
+    if (
+      err instanceof MongoOperationTimeoutError ||
+      (err instanceof MongoError &&
+        err.hasErrorLabel(MongoErrorLabel.UnknownTransactionCommitResult))
+    ) {
+      return fail(
+        "OUTCOME_UNKNOWN",
+        `We couldn't confirm whether the account was reinstated. Reload the page to see its current status before trying again. Error ID ${errorId}.`,
+        errorId,
+      );
+    }
     return fail(
       "REINSTATE_FAILED",
       `We couldn't reinstate the account. Nothing was changed; please try again. Error ID ${errorId}.`,

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatFieldLabel, formatRecordValue } from "./review-child-data";
+import {
+  buildChildDataReport,
+  formatFieldLabel,
+  formatRecordValue,
+} from "./report-model";
 
 const titles = { "book-1": "The Otter Who Waited" };
 
@@ -24,6 +28,54 @@ describe("parent-facing child-data presentation", () => {
     expect(formatRecordValue("identity", "favoriteBookIds", [], titles)).toBe(
       "None",
     );
+  });
+
+  it("distinguishes different records for the same book in report expanders", () => {
+    const at = "2026-12-01T18:00:00.000Z";
+    const bookId = "book-1";
+    const report = buildChildDataReport({
+      schemaVersion: 1,
+      generatedAt: at,
+      childId: "reviewed-child",
+      bookTitles: titles,
+      categories: [
+        {
+          key: "shelf",
+          label: "Shelf and history",
+          purpose: "Book activity",
+          records: [
+            { bookId, category: "finished" },
+            { bookId, confirmedAt: at },
+          ],
+        },
+        {
+          key: "reports",
+          label: "Reports and exclusions",
+          purpose: "Book reporting activity",
+          records: [
+            { bookId, kind: "report" },
+            { bookId, kind: "exclusion" },
+          ],
+        },
+        {
+          key: "recommendations",
+          label: "Recommendations and reactions",
+          purpose: "Book preferences",
+          records: [{ bookId, reaction: "notForMe" }],
+        },
+      ],
+    });
+
+    expect(
+      report.map(({ records }) => records.map(({ summary }) => summary)),
+    ).toEqual([
+      [
+        "The Otter Who Waited (shelf entry)",
+        "The Otter Who Waited (finish confirmed)",
+      ],
+      ["The Otter Who Waited (report)", "The Otter Who Waited (exclusion)"],
+      ["The Otter Who Waited"],
+    ]);
   });
 
   it("uses the shared reaction and decline-reason labels, not internal codes", () => {

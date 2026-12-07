@@ -56,18 +56,20 @@ export async function seedDemoShelf(db, { familyId, parentId, passwordHash }) {
       movedAt: minutesAgo(index),
     })),
   );
-  // The other finished book has neither record, so it awaits confirmation (3c).
-  for (const [book, value] of [
-    [rated, "lovedIt"],
-    [finished, "likedIt"],
+  // The other finished book has neither record, so it awaits confirmation (3c). The
+  // second finish is 12 days old, so the parent recap's Past month shows more than its
+  // Past week (UC-PAR-view-growth-report).
+  for (const [book, value, at] of [
+    [rated, "lovedIt", now],
+    [finished, "likedIt", minutesAgo(12 * 24 * 60)],
   ]) {
     const key = { childId, bookId: book._id };
     await db.collection("finishConfirmations").insertOne({
       ...key,
       confirmedByParentId: parentId,
-      confirmedAt: now,
+      confirmedAt: at,
     });
-    await db.collection("ratings").insertOne({ ...key, value, ratedAt: now });
+    await db.collection("ratings").insertOne({ ...key, value, ratedAt: at });
   }
   await db.collection("childNotices").insertMany([
     {

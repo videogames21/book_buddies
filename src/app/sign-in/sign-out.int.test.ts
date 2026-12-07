@@ -1,6 +1,9 @@
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { insertParent } from "../../../tests/fixtures/users";
+import {
+  insertParent,
+  insertUserWithRole,
+} from "../../../tests/fixtures/users";
 import { resetDatabase } from "../../../tests/integration/db";
 
 // auth() needs a real Next.js request, so the session comes from a mock here and the
@@ -16,7 +19,7 @@ vi.mock("next/headers", () => ({
     }),
 }));
 
-const { signOutParent } = await import("./actions");
+const { signOutAdmin, signOutParent } = await import("./actions");
 const { auth } = await import("@/server/identity-access/auth");
 const { createDatabaseSession } =
   await import("@/server/identity-access/sessions");
@@ -63,6 +66,51 @@ describe("signOutParent (OI-44)", () => {
     mockedAuth.mockResolvedValue(null);
     expect(await signOutParent()).toMatchObject({
       error: { code: "NOT_SIGNED_IN" },
+    });
+    expect(await stillWorks(session.sessionToken)).toBe(true);
+  });
+});
+
+describe("signOutAdmin (§8.2.12; review of #218)", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    jar.clear();
+    mockedAuth.mockReset();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("deletes this admin session and its cookie, and leaves the admin's other sessions", async () => {
+    const admin = await insertUserWithRole("admin");
+    const current = await createDatabaseSession(admin.userId);
+    const other = await createDatabaseSession(admin.userId);
+    jar.set(sessionCookie().name, current.sessionToken);
+    mockedAuth.mockResolvedValue({ user: { id: admin.userId } });
+
+    expect(await signOutAdmin()).toEqual({ ok: true, data: null });
+    expect(jar.has(sessionCookie().name)).toBe(false);
+    expect(await stillWorks(current.sessionToken)).toBe(false);
+    expect(await stillWorks(other.sessionToken)).toBe(true);
+  });
+
+  it("with no session, returns NOT_SIGNED_IN and deletes nothing", async () => {
+    const admin = await insertUserWithRole("admin");
+    const session = await createDatabaseSession(admin.userId);
+    mockedAuth.mockResolvedValue(null);
+    expect(await signOutAdmin()).toMatchObject({
+      error: { code: "NOT_SIGNED_IN" },
+    });
+    expect(await stillWorks(session.sessionToken)).toBe(true);
+  });
+
+  it("a parent is NOT_AN_ADMIN and keeps the session", async () => {
+    const parent = await insertParent({ parentRole: "main" });
+    const session = await createDatabaseSession(parent.userId);
+    jar.set(sessionCookie().name, session.sessionToken);
+    mockedAuth.mockResolvedValue({ user: { id: parent.userId } });
+    expect(await signOutAdmin()).toMatchObject({
+      error: { code: "NOT_AN_ADMIN" },
     });
     expect(await stillWorks(session.sessionToken)).toBe(true);
   });

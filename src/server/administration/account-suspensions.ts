@@ -5,6 +5,7 @@ import {
   MongoOperationTimeoutError,
   ObjectId,
 } from "mongodb";
+import { z } from "zod";
 import {
   countChildrenForFamily,
   getFamilyIdForChild,
@@ -183,7 +184,8 @@ export type AccountMatch =
       childAccounts: number;
     };
 
-const CHILD_REFERENCE = /^[0-9a-f-]{36}$/;
+/** A child's account reference, checked as the reinstate action checks it. */
+const CHILD_REFERENCE = z.uuid();
 
 /**
  * Step 1. An exact match, ignoring case and surrounding spaces, on a child's account
@@ -198,7 +200,7 @@ export async function findAccountsForAdmin(
   if (!q) return [];
   const matches: AccountMatch[] = [];
   const reference = q.toLowerCase();
-  if (CHILD_REFERENCE.test(reference)) {
+  if (CHILD_REFERENCE.safeParse(reference).success) {
     const child = await resolveAccount("child", reference);
     if (child) {
       matches.push({

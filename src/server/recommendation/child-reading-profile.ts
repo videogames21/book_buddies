@@ -1,7 +1,7 @@
 import "server-only";
 import { getChildForFamily } from "@/server/accounts-family/child-accounts";
 import { getDb, type Tx } from "@/server/lib/db";
-import { READING_PROFILES } from "./reading-profiles";
+import { READING_PROFILES } from "./reading-profile-schema";
 
 export async function readReadingProfileForParent(
   familyId: string,

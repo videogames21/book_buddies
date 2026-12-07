@@ -459,12 +459,12 @@ export async function editBook(
   },
 ): Promise<ActionResult<CatalogEditOutcome, CatalogEditError>> {
   let duplicateKey: { isbn?: string; matchKey: string } | undefined;
-  let readyToCommit = false;
+  const attempt = { readyToCommit: false };
   try {
     return await withTransaction(
       async (tx) => {
         duplicateKey = undefined;
-        readyToCommit = false;
+        attempt.readyToCommit = false;
         const collection = booksCollection(getDb());
         const current = await collection.findOne(
           { _id: request.id },
@@ -547,7 +547,7 @@ export async function editBook(
         });
         // An error after the transaction body completed may come from commit.
         // Say the outcome is unknown even if the driver omitted the label.
-        readyToCommit = true;
+        attempt.readyToCommit = true;
         return ok({ kind: "saved" as const, book: adminRow(updated) });
       },
       { timeoutMS: 5000 },
@@ -584,7 +584,7 @@ export async function editBook(
     }
     const id = logUnexpectedError("editBook", error);
     if (
-      readyToCommit ||
+      attempt.readyToCommit ||
       (error instanceof MongoError &&
         error.hasErrorLabel("UnknownTransactionCommitResult"))
     )

@@ -19,7 +19,7 @@ export function SignOutButton({
   className?: string;
   /** The button's own style, where the page's bar does not style it (the admin header). */
   buttonClassName?: string;
-  signOut?: () => Promise<ActionResult<null, string>>;
+  signOut?: () => Promise<ActionResult<null>>;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

@@ -236,7 +236,10 @@ describe("/admin/accounts, the account lookup (step 1)", () => {
     form.set("q", "  ");
     expect(
       await searchAccounts({ query: "", matches: null }, form),
-    ).toMatchObject({ matches: null, message: expect.any(String) });
+    ).toMatchObject({
+      matches: null,
+      message: expect.any(String) as unknown,
+    });
   });
 
   it("shows a Sub Parent suspended with its Main Parent as suspended", async () => {

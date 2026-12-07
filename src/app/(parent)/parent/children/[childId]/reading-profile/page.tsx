@@ -1,6 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/app/_components/back-link";
 import { avatarSrc } from "@/server/accounts-family/avatars";
 import { getPrivacyNoticeUrl } from "@/server/lib/config";
 import { INTEREST_OPTIONS } from "@/server/recommendation/interests";
@@ -31,13 +31,11 @@ export default async function ReadingProfilePage({
   if (await isOnboardingComplete(session.familyId, childId)) {
     return (
       <main className={styles.page}>
+        <BackLink href={PARENT_HOME_PATH} page="home" />
         <h1>Reading profile</h1>
         <p role="alert" className={styles.error}>
           {child.nickname}’s reading profile is already complete.
         </p>
-        {PARENT_HOME_PATH ? (
-          <Link href={PARENT_HOME_PATH}>Back to home</Link>
-        ) : null}
       </main>
     );
   }

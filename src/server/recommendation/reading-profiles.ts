@@ -1,5 +1,5 @@
 import "server-only";
-import { MongoServerError, ObjectId } from "mongodb";
+import { MongoError, MongoServerError, ObjectId } from "mongodb";
 import { listExcludedBookIds } from "@/server/accounts-family/book-reports";
 import {
   getChildForFamily,
@@ -36,7 +36,8 @@ export type SaveOnboardingProfileCode =
   | "CONSENT_NOT_CONFIRMED"
   | "INVALID_BOOK"
   | "ONBOARDING_ALREADY_COMPLETE"
-  | "SAVE_FAILED";
+  | "SAVE_FAILED"
+  | "OUTCOME_UNKNOWN";
 
 /** The refusals a save can meet inside its transaction; each aborts it. */
 type ProfileRefusalCode =
@@ -77,6 +78,9 @@ const DUPLICATE_KEY = 11000;
  *     child (4a, KD-book-exclusion), both read after the locks;
  * (5) one insert that the unique `childId` index refuses if a completed profile exists,
  *     so two simultaneous saves leave one (1a).
+ * An error whose commit result is unknown is `OUTCOME_UNKNOWN`, because the profile may
+ * have been saved; saving again then saves it or meets 1a (5a, design/rec.md Key
+ * decisions). Any other error means nothing was committed and is `SAVE_FAILED`.
  */
 export async function saveOnboardingProfile(
   session: ParentSession,
@@ -129,10 +133,21 @@ export async function saveOnboardingProfile(
         "Onboarding is already complete for this child.",
       );
     }
+    const errorId = logUnexpectedError("saveOnboardingProfile", err);
+    if (
+      err instanceof MongoError &&
+      err.hasErrorLabel("UnknownTransactionCommitResult")
+    ) {
+      return fail(
+        "OUTCOME_UNKNOWN",
+        "We couldn't tell whether the reading profile was saved. Save again: if it was saved, you'll be told so.",
+        errorId,
+      );
+    }
     return fail(
       "SAVE_FAILED",
       "We couldn't save the reading profile. Nothing was saved; please try again.",
-      logUnexpectedError("saveOnboardingProfile", err),
+      errorId,
     );
   }
 }

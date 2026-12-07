@@ -1,4 +1,9 @@
-import { Collection, ObjectId } from "mongodb";
+import {
+  ClientSession,
+  Collection,
+  MongoNetworkTimeoutError,
+  ObjectId,
+} from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertBook } from "../../../tests/fixtures/catalog";
 import { insertChild } from "../../../tests/fixtures/children";
@@ -226,6 +231,48 @@ describe("saveOnboardingProfile (UC-REC-kid-onboarding)", () => {
     expect(result.error.errorId).toEqual(expect.any(String));
     expect(result.error.message).not.toContain("secret detail");
     expect(await profiles().countDocuments()).toBe(0);
+  });
+
+  it("5a, unknown commit: the commit applies, then UnknownTransactionCommitResult is OUTCOME_UNKNOWN with an error ID, not SAVE_FAILED; saving again is ONBOARDING_ALREADY_COMPLETE and one profile exists", async () => {
+    const { session, childId } = await family();
+    // Only the commit boundary is mocked, as in the UC-REC-kid-review 7a test.
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with apply(this)
+    const original = ClientSession.prototype.withTransaction;
+    const spy = vi
+      .spyOn(ClientSession.prototype, "withTransaction")
+      .mockImplementationOnce(async function (
+        this: ClientSession,
+        ...args: Parameters<ClientSession["withTransaction"]>
+      ) {
+        await original.apply(this, args);
+        const err = new MongoNetworkTimeoutError("commit outcome unknown");
+        err.addErrorLabel("UnknownTransactionCommitResult");
+        throw err;
+      });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const input = { interests: ["mystery" as const], favoriteBookIds: [] };
+
+    const result = await saveOnboardingProfile(session, childId, input);
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "OUTCOME_UNKNOWN",
+        errorId: expect.any(String) as unknown,
+      },
+    });
+    if (result.ok) return;
+    expect(result.error.message).not.toMatch(/nothing was saved/i);
+    expect(JSON.stringify(result)).not.toContain("commit outcome unknown");
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(String(logged.mock.calls[0]?.[0])).toContain(result.error.errorId);
+
+    spy.mockRestore();
+    expect(await saveOnboardingProfile(session, childId, input)).toMatchObject({
+      ok: false,
+      error: { code: "ONBOARDING_ALREADY_COMPLETE" },
+    });
+    expect(await profiles().countDocuments({ childId })).toBe(1);
   });
 
   it("1a: a second save is ONBOARDING_ALREADY_COMPLETE and changes nothing", async () => {

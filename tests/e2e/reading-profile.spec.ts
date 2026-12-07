@@ -516,11 +516,84 @@ test("1a: a completed child shows the parent an error and no form", async ({
     page.getByRole("alert").filter({ hasText: "already complete" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Back to home" }),
+  ).toHaveAttribute("href", "/parent");
   // The child's own account is untouched.
   expect(
     await db
       .collection<{ _id: string }>("children")
       .countDocuments({ _id: childId }),
+  ).toBe(1);
+});
+
+test("1a, saved elsewhere: a save after another tab saved, and a retry after a save whose response was lost, say it has already been saved and link to /parent", async ({
+  page,
+  context,
+}) => {
+  const alreadySaved = (p: Page) =>
+    p.getByRole("alert").filter({
+      hasText: "This reading profile has already been saved.",
+    });
+  const db = await e2eDb();
+
+  // Two tabs: the second saves first.
+  const { childId, path } = await setUp(context);
+  await page.goto(path);
+  await page.getByLabel("Mystery").check();
+  await page.getByLabel(/I have read this notice/).check();
+  const second = await context.newPage();
+  await second.goto(path);
+  await second.getByLabel(/I have read this notice/).check();
+  await second.getByRole("button", { name: "Save" }).click();
+  await expect(second).toHaveURL(/onboarding-complete$/);
+  await second.close();
+
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(alreadySaved(page)).toBeVisible();
+  await expect(
+    alreadySaved(page).getByRole("link", { name: "Back to home" }),
+  ).toHaveAttribute("href", "/parent");
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(page.getByLabel("Mystery")).toBeChecked();
+  expect(
+    await db.collection("readingProfiles").countDocuments({ childId }),
+  ).toBe(1);
+
+  // A retry after the first save applied but its outcome never reached the form. The
+  // server's OUTCOME_UNKNOWN cannot be caused from the browser (the integration test
+  // covers it), so the save reaches the server and its response is then dropped.
+  const retry = await setUp(context);
+  await page.goto(retry.path);
+  await page.getByLabel(/I have read this notice/).check();
+  let dropped = false;
+  await page.route("**/*", async (route) => {
+    if (route.request().method() !== "POST" || dropped) {
+      await route.continue();
+      return;
+    }
+    dropped = true;
+    await route.fetch(); // the save runs and commits on the server
+    await route.abort();
+  });
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "couldn" }),
+  ).toBeVisible();
+  expect(
+    await db
+      .collection("readingProfiles")
+      .countDocuments({ childId: retry.childId }),
+  ).toBe(1);
+
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(alreadySaved(page)).toBeVisible();
+  expect(
+    await db
+      .collection("readingProfiles")
+      .countDocuments({ childId: retry.childId }),
   ).toBe(1);
 });
 

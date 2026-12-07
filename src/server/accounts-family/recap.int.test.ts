@@ -326,4 +326,18 @@ describe("getRecapForParent (UC-PAR-view-growth-report)", () => {
     // The next load reads again.
     expect((await getRecapForParent(familyId, childId, "week")).ok).toBe(true);
   });
+  it("3a: a child with no activity in either period gets no lines, no batches and zero counts", async () => {
+    const { familyId, childId } = await family();
+    // Activity 40 days ago, outside both periods, so nothing may be made up from it.
+    const old = await insertBook("active", "Old Lantern");
+    await insertShelfEntry(childId, old, "readingNow", daysAgo(40));
+    const pick = await insertBook("active", "Old Pick");
+    await confirmedBatch(childId, [pick], daysAgo(40));
+    for (const period of ["week", "month"] as const) {
+      const recap = await recapOf(familyId, childId, period);
+      expect(recap.lines).toEqual([]);
+      expect(recap.batches).toEqual([]);
+      expect(recap.counts).toEqual({ finished: 0, rated: 0, shelved: 0 });
+    }
+  });
 });

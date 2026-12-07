@@ -25,6 +25,11 @@ export function summarySentence(
   return `In the ${PERIOD_NAMES[period]}, ${nickname} finished ${booksPhrase(finished)}, rated ${booksPhrase(rated)} and added or moved ${booksPhrase(shelved)} on the shelf.`;
 }
 
+/** 3a: the period kept no shelf history line and no batch. */
+export function emptyMessage(nickname: string, period: RecapPeriod): string {
+  return `Nothing new for ${nickname} in the ${PERIOD_NAMES[period]}. Their activity will show here.`;
+}
+
 /** One template per line kind. A finish does not say which parent confirmed it. */
 export function lineWording(line: HistoryLine, nickname: string): string {
   switch (line.kind) {

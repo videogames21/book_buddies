@@ -200,6 +200,29 @@ describe("/admin/accounts/[kind]/[accountId], the account page (step 2)", () => 
     });
   });
 
+  it("1a: a child ID of 36 hyphens is not found, as the action refuses it", async () => {
+    expect(await account("child", "-".repeat(36))).toEqual({ notFound: true });
+  });
+
+  it("a read failure shows a message with an error ID under the back link, and the log holds no account ID", async () => {
+    const f = await family();
+    const logged = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    vi.spyOn(suspensions, "getAccountStatusForAdmin").mockRejectedValueOnce(
+      new Error(`invented read failure for ${f.main.userId}`),
+    );
+    const result = await account("parent", f.main.userId);
+    expect("rendered" in result).toBe(true);
+    const shown = JSON.stringify(result);
+    expect(shown).toContain("We couldn't load this account.");
+    expect(shown).toMatch(/Error ID/);
+    expect(shown).not.toContain("invented read failure");
+    expect(logged).toHaveBeenCalled();
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(f.main.userId);
+    vi.restoreAllMocks();
+  });
+
   it("2a: an active account shows its status and no button", async () => {
     const f = await family();
     const { status } = rendered(await account("child", f.child.childId));

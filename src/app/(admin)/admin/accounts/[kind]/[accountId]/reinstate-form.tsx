@@ -7,6 +7,7 @@ import { buttonClass } from "@/app/_components/buttons";
 import { Popup } from "@/app/_shelf/popup";
 import {
   canConfirmReinstatement,
+  needsReloadAfter,
   REINSTATEMENT_REASON_LABELS,
   REINSTATEMENT_REASONS,
   type ReinstatementReason,
@@ -28,7 +29,11 @@ export type ReinstateFormProps = {
  * reasons, none chosen, and Confirm disabled until one is (5b) and, with an open
  * escalation, until its box is ticked (2b). Cancel, Escape and a tap outside close it and
  * send nothing (5a). On `ok` it closes and the page reloads with the new status (step 8);
- * any refusal shows its message in the pop-up.
+ * any refusal shows its message in the pop-up. When the page's status may be out of date
+ * (the outcome is unknown, the suspension changed, or the account is no longer suspended)
+ * Confirm becomes **Reload page**, because confirming again cannot help. A call that
+ * fails in the browser may have reached the server and committed, so it says the outcome
+ * is unknown rather than that nothing changed (review of #206).
  */
 export function ReinstateForm(props: ReinstateFormProps) {
   const router = useRouter();
@@ -38,12 +43,19 @@ export function ReinstateForm(props: ReinstateFormProps) {
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [needsReload, setNeedsReload] = useState(false);
 
   function close() {
     setOpen(false);
     setReason(null);
     setAcknowledged(false);
     setMessage(null);
+    setNeedsReload(false);
+  }
+
+  function reload() {
+    close();
+    router.refresh();
   }
 
   async function submit() {
@@ -64,11 +76,13 @@ export function ReinstateForm(props: ReinstateFormProps) {
         router.refresh();
       } else {
         setMessage(result.error.message);
+        setNeedsReload(needsReloadAfter(result.error.code));
       }
     } catch {
       setMessage(
-        "We couldn't reinstate the account. Nothing was changed; please try again.",
+        "We couldn't confirm whether the account was reinstated. Reload the page to see its current status before trying again.",
       );
+      setNeedsReload(true);
     } finally {
       setBusy(false);
     }
@@ -156,13 +170,23 @@ export function ReinstateForm(props: ReinstateFormProps) {
                 </button>
               }
               main={
-                <button
-                  className={buttonClass("primary")}
-                  type="submit"
-                  disabled={!ready || busy}
-                >
-                  {busy ? "Reinstating…" : "Confirm"}
-                </button>
+                needsReload ? (
+                  <button
+                    className={buttonClass("primary")}
+                    type="button"
+                    onClick={reload}
+                  >
+                    Reload page
+                  </button>
+                ) : (
+                  <button
+                    className={buttonClass("primary")}
+                    type="submit"
+                    disabled={!ready || busy}
+                  >
+                    {busy ? "Reinstating…" : "Confirm"}
+                  </button>
+                )
               }
             />
           </form>

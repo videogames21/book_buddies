@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canConfirmReinstatement,
+  needsReloadAfter,
   parseReinstatement,
   suspensionReasonLabel,
 } from "./reinstatement";
@@ -115,5 +116,26 @@ describe("suspensionReasonLabel", () => {
       "Repeated false reports",
     );
     expect(suspensionReasonLabel("conduct")).toBe("conduct");
+  });
+});
+
+describe("needsReloadAfter (review of #206)", () => {
+  it("offers a reload when the page's status may be out of date", () => {
+    expect(needsReloadAfter("OUTCOME_UNKNOWN")).toBe(true);
+    expect(needsReloadAfter("SUSPENSION_CHANGED")).toBe(true);
+    expect(needsReloadAfter("NOT_SUSPENDED")).toBe(true);
+  });
+
+  it("keeps Confirm for a refusal the admin can fix in the pop-up or that a retry may clear", () => {
+    for (const code of [
+      "REASON_REQUIRED",
+      "ESCALATION_CONFIRMATION_REQUIRED",
+      "REINSTATE_FAILED",
+      "MAIN_PARENT_SUSPENDED",
+      "CONSENT_NOT_CONFIRMED",
+      "ACCOUNT_NOT_FOUND",
+    ]) {
+      expect(needsReloadAfter(code)).toBe(false);
+    }
   });
 });

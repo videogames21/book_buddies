@@ -4,10 +4,10 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type SubmitEvent } from "react";
 import type { PickerBook } from "@/server/catalog/books";
 import { saveReadingProfile } from "./actions";
+import { FavoriteBookPicker } from "./favorite-book-picker";
 import { onboardingCompletePath } from "./paths";
 import {
   firstErrorCode,
-  MAX_FAVORITE_BOOKS,
   READING_PROFILE_MESSAGES,
   readingProfileSchema,
 } from "./schema";
@@ -58,19 +58,18 @@ function PrivacyNoticeBlock({
 export function ReadingProfileForm({
   childId,
   interests,
-  books,
   privacyNoticeUrl,
 }: {
   childId: string;
   interests: InterestOption[];
-  books: PickerBook[];
   privacyNoticeUrl: string;
 }) {
   const inFlight = useRef(false);
   const router = useRouter();
-  // Every selection lives here, so it survives a failed save (5a).
+  // Every selection lives here, so it survives a failed save (5a). The favorite books
+  // keep their title and author, so the list needs no read (design/rec.md).
   const [chosenInterests, setChosenInterests] = useState<string[]>([]);
-  const [chosenBooks, setChosenBooks] = useState<string[]>([]);
+  const [chosenBooks, setChosenBooks] = useState<PickerBook[]>([]);
   // Held in the form only and never stored: consent is already recorded by PAR.
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -85,7 +84,7 @@ export function ReadingProfileForm({
     const input = {
       childId,
       interests: chosenInterests,
-      favoriteBookIds: chosenBooks,
+      favoriteBookIds: chosenBooks.map((book) => book.id), // the IDs only
     };
     const parsed = readingProfileSchema.safeParse(input);
     if (!parsed.success) {
@@ -144,31 +143,11 @@ export function ReadingProfileForm({
         ))}
       </fieldset>
 
-      <fieldset>
-        <legend>Favorite books already read</legend>
-        <p className={styles.hint}>
-          Choose up to {MAX_FAVORITE_BOOKS}. {chosenBooks.length} chosen.
-        </p>
-        {books.length === 0 ? (
-          <p className={styles.hint}>No books are available to choose yet.</p>
-        ) : (
-          <div className={styles.books}>
-            {books.map((book) => (
-              <label key={book.id} className={styles.check}>
-                <input
-                  type="checkbox"
-                  checked={chosenBooks.includes(book.id)}
-                  onChange={() => {
-                    setChosenBooks((list) => toggle(list, book.id));
-                  }}
-                />
-                {book.title}{" "}
-                <span className={styles.hint}>by {book.author}</span>
-              </label>
-            ))}
-          </div>
-        )}
-      </fieldset>
+      <FavoriteBookPicker
+        childId={childId}
+        chosen={chosenBooks}
+        onChosenChange={setChosenBooks}
+      />
 
       <PrivacyNoticeBlock
         privacyNoticeUrl={privacyNoticeUrl}

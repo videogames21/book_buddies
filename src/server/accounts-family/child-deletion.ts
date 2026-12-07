@@ -1,5 +1,6 @@
 import "server-only";
 import { MongoError, MongoErrorLabel } from "mongodb";
+import { deleteChildRecords as deleteSuspensions } from "@/server/administration/account-suspensions";
 import { appendChildDeletedAudit } from "@/server/audit/audit-log";
 import { deleteChildRecords as deleteChildIdentity } from "@/server/child-identity/child-identity";
 import { deleteChildSignIn } from "@/server/identity-access/child-credentials";
@@ -9,6 +10,7 @@ import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { withTransaction, type Tx } from "@/server/lib/db";
 import { logUnexpectedError } from "@/server/lib/log";
 import { deleteChildRecords as deleteChildNotices } from "@/server/notification/child-notices";
+import { deleteChildRecords as deleteParentNotices } from "@/server/notification/parent-warnings";
 import { deleteChildRecords as deleteBatches } from "@/server/recommendation/batches";
 import { deleteChildRecords as deleteReactions } from "@/server/recommendation/reactions";
 import { deleteChildRecords as deleteReadingProfile } from "@/server/recommendation/reading-profiles";
@@ -44,6 +46,8 @@ const DELETE_CHILD_RECORDS: readonly ((
   deleteReactions, // Recommendation: reactions and decline reasons (UC-REC-kid-review)
   deleteShelfRecords, // Shelf
   deleteChildNotices, // Notification
+  deleteParentNotices, // Notification: parent notices about the child (UC-ADM-reinstate-account)
+  deleteSuspensions, // Administration: suspension records, open or closed (OI-90)
 ];
 
 class ChildNotFoundError extends Error {}

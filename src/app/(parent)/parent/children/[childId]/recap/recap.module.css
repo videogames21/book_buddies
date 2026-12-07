@@ -1,0 +1,49 @@
+/* The recap's own content layout (design/par.md, Parent Dashboard screens). Colors,
+   buttons and the back link come from globals.css and src/app/_components/. */
+.page section {
+  margin-top: var(--space-6);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.heading img {
+  flex: none;
+}
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.periods a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+}
+.periods a[aria-current="page"] {
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+.dated {
+  padding: 0;
+  list-style: none;
+}
+.dated > li {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.dated time {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dated ul {
+  flex-basis: 100%;
+  margin: 0;
+}

@@ -182,7 +182,7 @@ test("3a: the parent's sort button matches the bar's buttons, and one choice cov
     });
   const sort = await style(/^Sort/, "button");
   expect(await style(/^Sign out$/, "button")).toEqual(sort);
-  expect(await style(/^Back to dashboard$/, "link")).toEqual(sort);
+  expect(await style(/^Back to home$/, "link")).toEqual(sort);
 
   await sortButton(page).click();
   await expect(page.getByText("Book names in ABC order.")).toHaveCount(0);

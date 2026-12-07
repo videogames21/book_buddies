@@ -1,13 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { BackLink } from "@/app/_components/back-link";
+import { buttonClass } from "@/app/_components/buttons";
 import { BookDetails } from "@/app/_shelf/book-details";
 import { capitalize, capitalizeList } from "@/app/_shelf/capitalize";
 import { CATEGORY_LABELS, RATING_LABELS } from "@/app/_shelf/categories";
-import { Popup } from "@/app/_shelf/popup";
-import popup from "@/app/_shelf/popup.module.css";
+import { Popup } from "@/app/_components/popup";
+import popup from "@/app/_components/popup.module.css";
 import { ShelfBoard } from "@/app/_shelf/shelf-board";
 import board from "@/app/_shelf/shelf-board.module.css";
 import { useSavedSort } from "@/app/_shelf/saved-sort";
@@ -99,16 +101,20 @@ function NoticePopup({
           {error}
         </p>
       )}
-      <button
-        type="button"
-        className={popup.primary}
-        disabled={saving}
-        onClick={() => {
-          void dismiss();
-        }}
-      >
-        OK
-      </button>
+      <ActionRow
+        main={
+          <button
+            type="button"
+            className={buttonClass("primary")}
+            disabled={saving}
+            onClick={() => {
+              void dismiss();
+            }}
+          >
+            OK
+          </button>
+        }
+      />
     </Popup>
   );
 }
@@ -272,9 +278,17 @@ export function ShelfBrowser({
       return (
         <Popup key="message" label="Message" onClose={close}>
           <p role="status">{open.text}</p>
-          <button type="button" className={popup.primary} onClick={close}>
-            OK
-          </button>
+          <ActionRow
+            main={
+              <button
+                type="button"
+                className={buttonClass("primary")}
+                onClick={close}
+              >
+                OK
+              </button>
+            }
+          />
         </Popup>
       );
     }
@@ -313,20 +327,28 @@ export function ShelfBrowser({
             Your grown-up hasn’t checked this book yet. Take it off Finished and
             put it in {CATEGORY_LABELS[open.to]}?
           </p>
-          <div className={popup.actions}>
-            <button
-              type="button"
-              className={popup.primary}
-              onClick={() => {
-                void move(open.bookId, open.to, true);
-              }}
-            >
-              Yes, move it
-            </button>
-            <button type="button" className={popup.secondary} onClick={cancel}>
-              Keep it in Finished
-            </button>
-          </div>
+          <ActionRow
+            main={
+              <button
+                type="button"
+                className={buttonClass("primary")}
+                onClick={() => {
+                  void move(open.bookId, open.to, true);
+                }}
+              >
+                Yes, move it
+              </button>
+            }
+            secondary={
+              <button
+                type="button"
+                className={buttonClass("secondary")}
+                onClick={cancel}
+              >
+                Keep it in Finished
+              </button>
+            }
+          />
         </Popup>
       );
     }
@@ -422,14 +444,10 @@ export function ShelfBrowser({
 
   return (
     <main className={board.screen}>
-      <div className={`${board.top} ${board.clearTop}`}>
+      <BackLink href={CHILD_HOME_PATH} page="home" />
+      <div className={board.top}>
         <h1>My Shelf</h1>
-        <nav className={board.links}>
-          <SortMenu sort={sort} explain onChange={setSort} />
-          <Link className={board.link} href={CHILD_HOME_PATH} prefetch={false}>
-            Home
-          </Link>
-        </nav>
+        <SortMenu sort={sort} explain onChange={setSort} />
       </div>
       {view.showFindBookMessage && (
         <p className={board.message}>

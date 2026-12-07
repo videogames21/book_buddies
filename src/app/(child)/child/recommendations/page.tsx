@@ -1,10 +1,12 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/app/_components/back-link";
+import { getChildDisplay } from "@/server/accounts-family/child-accounts";
 import { requireChild } from "@/server/identity-access/sessions";
 import { isRulesQuizAvailable } from "@/server/recommendation/quiz-submission";
 import { getRecommendationListForChild } from "@/server/recommendation/reactions";
 import styles from "../child.module.css";
 import { CHILD_HOME_PATH, CHILD_SIGN_IN_PATH } from "../paths";
+import { ChildHeader } from "../../child-header";
 import { RecommendationList } from "./recommendation-list";
 
 export const metadata = { title: "My recommendations · BookBuddies" };
@@ -21,21 +23,22 @@ export default async function ChildRecommendationsPage() {
     notFound();
   }
   // The child is the session's: no child ID is ever in the address or the request.
-  const items = await getRecommendationListForChild(session.data);
+  const [items, child] = await Promise.all([
+    getRecommendationListForChild(session.data),
+    getChildDisplay(session.data.childId),
+  ]);
   return (
-    <main className={styles.page}>
-      <h1>My recommendations</h1>
-      <RecommendationList
-        items={items}
-        quizAvailable={isRulesQuizAvailable()}
-      />
-      <Link
-        className={styles.secondary}
-        href={CHILD_HOME_PATH}
-        prefetch={false}
-      >
-        Back home
-      </Link>
-    </main>
+    <>
+      {/* Only shown: a page with no child to show still renders as before. */}
+      <ChildHeader child={child ?? undefined} />
+      <main className={styles.page}>
+        <BackLink href={CHILD_HOME_PATH} page="home" />
+        <h1>My recommendations</h1>
+        <RecommendationList
+          items={items}
+          quizAvailable={isRulesQuizAvailable()}
+        />
+      </main>
+    </>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useReducer, useRef } from "react";
-import { Popup } from "@/app/_shelf/popup";
-import popup from "@/app/_shelf/popup.module.css";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
+import { Popup } from "@/app/_components/popup";
 import { CHILD_SIGN_IN_PATH } from "../../../paths";
 import { removeBookFromMyShelf } from "./actions";
 import {
@@ -69,9 +70,17 @@ export function RemoveConfirm({
           {title}
         </h2>
         <p role="alert">{STOP_MESSAGES[state.reason]}</p>
-        <button type="button" className={popup.primary} onClick={onDone}>
-          Back to my shelf
-        </button>
+        <ActionRow
+          main={
+            <button
+              type="button"
+              className={buttonClass("primary")}
+              onClick={onDone}
+            >
+              Back to my shelf
+            </button>
+          }
+        />
       </Popup>
     );
   }
@@ -89,26 +98,31 @@ export function RemoveConfirm({
       {state.step === "confirm" && state.saveFailed ? (
         <p role="alert">{SAVE_FAILED_MESSAGE}</p>
       ) : null}
-      <div className={popup.actions}>
-        <button
-          type="button"
-          className={popup.primary}
-          disabled={busy}
-          onClick={() => {
-            void remove();
-          }}
-        >
-          Remove from my shelf
-        </button>
-        <button
-          type="button"
-          className={popup.secondary}
-          disabled={busy}
-          onClick={onClose}
-        >
-          Keep it on my shelf
-        </button>
-      </div>
+      {/* The safe choice takes the main slot on a child's screen (§8.2.12). */}
+      <ActionRow
+        main={
+          <button
+            type="button"
+            className={buttonClass("primary")}
+            disabled={busy}
+            onClick={onClose}
+          >
+            Keep it on my shelf
+          </button>
+        }
+        secondary={
+          <button
+            type="button"
+            className={buttonClass("danger")}
+            disabled={busy}
+            onClick={() => {
+              void remove();
+            }}
+          >
+            Remove from my shelf
+          </button>
+        }
+      />
       <p role="status">{state.step === "pending" ? "Removing…" : ""}</p>
     </Popup>
   );

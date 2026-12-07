@@ -56,6 +56,8 @@ const mockedAuth = vi.mocked(
 );
 
 const NOTE = "You liked the one about otters";
+/** The child header (app name, nickname) and the back link above the heading (§8.2.12). */
+const HEADER = ["BookBuddies", "Starfish", "←", "Back to home"];
 
 /** A signed-in child aged 7, the age the released-batch read needs. */
 async function signedInChild() {
@@ -103,6 +105,7 @@ describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
     const text = textOf(renderToStaticMarkup(await ChildRecommendationsPage()));
 
     expect(text).toEqual([
+      ...HEADER,
       "My recommendations",
       "River Song",
       "by A. Writer",
@@ -116,7 +119,6 @@ describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
       "Yes",
       "Maybe later",
       "Not for me",
-      "Back home",
     ]);
   });
 
@@ -160,10 +162,10 @@ describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
     const html = renderToStaticMarkup(await ChildRecommendationsPage());
 
     expect(textOf(html)).toEqual([
+      ...HEADER,
       "My recommendations",
       "No new picks right now. You can ask again.",
       "Get recommendations",
-      "Back home",
     ]);
     expect(html).toMatch(/<button[^>]*>Get recommendations<\/button>/);
     expect(html).not.toContain('href="/child/recommendations/quiz"');
@@ -175,9 +177,9 @@ describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
     const html = renderToStaticMarkup(await ChildRecommendationsPage());
 
     expect(textOf(html)).toEqual([
+      ...HEADER,
       "My recommendations",
       "No new picks right now. You can ask again.",
-      "Back home",
     ]);
     expect(html).not.toContain("Get recommendations");
   });

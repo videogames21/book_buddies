@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import styles from "./child.module.css";
+import { buttonClass } from "@/app/_components/buttons";
 import { CHILD_SIGN_IN_PATH } from "./paths";
 import { signOutChild } from "./sign-in/actions";
 
@@ -30,7 +30,7 @@ export function SignOutButton() {
     <>
       <button
         type="button"
-        className={styles.secondary}
+        className={buttonClass("secondary")}
         disabled={busy}
         onClick={() => {
           void signOut();

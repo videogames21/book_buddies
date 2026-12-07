@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Popup } from "@/app/_shelf/popup";
-import popup from "@/app/_shelf/popup.module.css";
+import { Popup } from "@/app/_components/popup";
+import popup from "@/app/_components/popup.module.css";
 import type { RemovedBook } from "@/server/shelf/parent-shelf";
 import { loadRemovedBooks } from "./actions";
 import styles from "./removed-books-popup.module.css";

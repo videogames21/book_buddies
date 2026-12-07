@@ -10,8 +10,8 @@ import {
   useState,
   type SubmitEvent,
 } from "react";
-import { Popup } from "@/app/_shelf/popup";
-import popupStyles from "@/app/_shelf/popup.module.css";
+import { Popup } from "@/app/_components/popup";
+import popupStyles from "@/app/_components/popup.module.css";
 import type { ChildDataSnapshot } from "@/shared/accounts-family/child-data";
 import {
   endChildDataReview,

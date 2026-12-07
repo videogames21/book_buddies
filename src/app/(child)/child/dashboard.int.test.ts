@@ -182,6 +182,7 @@ describe("/child dashboard (UC-SHLF-kid-dashboard)", () => {
 
     const html = await render();
     expect(visibleText(html)).toEqual([
+      "BookBuddies",
       "Sign out",
       "Starfish",
       "My Shelf",
@@ -261,6 +262,7 @@ describe("/child dashboard (UC-SHLF-kid-dashboard)", () => {
       read.mockRejectedValueOnce(new Error("invented read failure"));
       const html = await render();
       expect(visibleText(html)).toEqual([
+        "BookBuddies",
         "Sign out",
         "Starfish",
         "My Shelf",

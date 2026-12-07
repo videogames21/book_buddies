@@ -5,5 +5,7 @@
   gap: var(--space-2);
   min-height: var(--control-min-height);
   margin-bottom: var(--space-2);
+  /* In a flex column, only as wide as its words. */
+  align-self: flex-start;
   font-weight: 700;
 }

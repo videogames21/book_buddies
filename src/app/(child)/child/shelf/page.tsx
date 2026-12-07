@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getChildDisplay } from "@/server/accounts-family/child-accounts";
 import { requireChild } from "@/server/identity-access/sessions";
 import { getShelfForChild } from "@/server/shelf/child-shelf";
+import { ChildHeader } from "../../child-header";
 import { CHILD_SIGN_IN_PATH } from "../paths";
 import { ShelfBrowser } from "./shelf-browser";
 
@@ -29,10 +30,13 @@ export default async function ChildShelfPage() {
     .update(session.data.childId)
     .digest("hex");
   return (
-    <ShelfBrowser
-      view={view}
-      nickname={child.nickname}
-      sortKey={`shelf-sort:${digest.slice(0, 16)}`}
-    />
+    <>
+      <ChildHeader child={child} />
+      <ShelfBrowser
+        view={view}
+        nickname={child.nickname}
+        sortKey={`shelf-sort:${digest.slice(0, 16)}`}
+      />
+    </>
   );
 }

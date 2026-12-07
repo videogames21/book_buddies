@@ -4,8 +4,8 @@
 **Team:** Team 05
 **Area:** `UC-SHLF`
 
-> **Realizes:** `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, `UC-SHLF-kid-rate-book`, `FR-RATE-rating`, `UC-SHLF-kid-dashboard`, `FR-SHLF-dashboard`, `FEAT-kid-dashboard`, `FR-REC-post-rating`, `UC-SHLF-parent-remove-book`, `FR-SHLF-parent-remove`, `UC-SHLF-kid-remove-book` (no `FR-*` covers it; it rests on `FEAT-shelf`, `OI-82`), `FR-PAR-review`, `FR-ACCT-credentials` (the child's sign-in half, a supporting flow with no use case, `OI-46`), `DI-usage-records` (the sign-in record), `UC-SHLF-par-finish-book`, `FR-SHLF-finish-confirm` (the parent's half), `FR-NOTE-parent-note` and `FR-NOTE-flagging` (the finish note), `ROB-atomic-finish`
-> **Depends on:** `BR-child-structured-responses`, `UC-ADM-block-content` (extension 5b: a block removes the shelf entries), `BR-parent-account-linked`, `BR-kid-no-metrics`, `BR-kid-anonymous-profile`, `BR-parent-shelf-removal`, `FR-SHLF-categories`, `FR-SHLF-finish-confirm`, `UI-kid-no-metrics`, `USE-child-first-run`, `DI-child-credentials`, `SEC-auth`, `SEC-signin-throttling`, `SEC-role-authorization`, `USE-parent-light`; for `UC-SHLF-parent-remove-book`: `BR-parent-ultimate-say`, `ROB-no-data-loss`, `OI-25`, `OI-41`, and from [`design/par.md`](par.md) (`UC-PAR-report-book`): `removeShelfEntryInTx`, `createRemovalNoticeInTx`, `lockConsentForWrite`, `getChildForFamily` with a transaction handle, and the `shelf.parent-removed` audit shape; from [`design/par.md`](par.md) (`UC-PAR-delete-kid-account`): `lockChildForWrite`, its §8.2.8 rule and `children.writeVersion`; for `UC-SHLF-par-finish-book`: `BR-parent-note`, `BR-note-safety-flagging`, `BR-parent-ultimate-say`, `ROB-no-data-loss`, `SAF-flag-delivery`, `CI-in-app-alerts`, `OI-25`, `OI-30`, and from [`design/par.md`](par.md) (`UC-PAR-create-kid-account`): `insertParentNote`, `screenNote`, `insertNoteFlag`, `appendNoteFlagAudit` and its decision that the flag record is the admin's alert; from `UC-SHLF-kid-rate-book` above: the entry's `writeVersion`; from `UC-SHLF-kid-move-book` (#150): `shelfEntries.previousCategory`; for `UC-SHLF-kid-remove-book`: `BR-kid-no-metrics`, `ROB-no-data-loss`, `OI-41`, `OI-72`, `OI-82`, `OI-83`, `OI-84`, and from `main`: `requireChild()`, `isOnShelf`, `removeShelfEntryInTx`, `lockChildForWrite`, `getFamilyIdForChild`, `lockConsentForWrite` and `getBooksForShelf`
+> **Realizes:** `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, `UC-SHLF-kid-rate-book`, `FR-RATE-rating`, `UC-SHLF-kid-dashboard`, `FR-SHLF-dashboard`, `FEAT-kid-dashboard`, `FR-REC-post-rating`, `UC-SHLF-parent-remove-book`, `FR-SHLF-parent-remove`, `UC-SHLF-kid-remove-book` (no `FR-*` covers it; it rests on `FEAT-shelf`, `OI-82`), `FR-PAR-review`, `FR-ACCT-credentials` (the child's sign-in half, a supporting flow with no use case, `OI-46`), `DI-usage-records` (the sign-in record), `UC-SHLF-par-finish-book`, `FR-SHLF-finish-confirm` (the parent's half), `FR-NOTE-parent-note` and `FR-NOTE-flagging` (the finish note), `ROB-atomic-finish`, `UC-SHLF-manual-search` (the child's half, steps 1–7 and 8b; the parent's half is `UC-PAR-approve-shelf-request`, designed separately), `FR-SEARCH-manual`, `FR-SHLF-search-approval` (the request half), `DI-shelf-requests`
+> **Depends on:** `BR-child-structured-responses`, `UC-ADM-block-content` (extension 5b: a block removes the shelf entries), `BR-parent-account-linked`, `BR-kid-no-metrics`, `BR-kid-anonymous-profile`, `BR-parent-shelf-removal`, `FR-SHLF-categories`, `FR-SHLF-finish-confirm`, `UI-kid-no-metrics`, `USE-child-first-run`, `DI-child-credentials`, `SEC-auth`, `SEC-signin-throttling`, `SEC-role-authorization`, `USE-parent-light`; for `UC-SHLF-parent-remove-book`: `BR-parent-ultimate-say`, `ROB-no-data-loss`, `OI-25`, `OI-41`, and from [`design/par.md`](par.md) (`UC-PAR-report-book`): `removeShelfEntryInTx`, `createRemovalNoticeInTx`, `lockConsentForWrite`, `getChildForFamily` with a transaction handle, and the `shelf.parent-removed` audit shape; from [`design/par.md`](par.md) (`UC-PAR-delete-kid-account`): `lockChildForWrite`, its §8.2.8 rule and `children.writeVersion`; for `UC-SHLF-par-finish-book`: `BR-parent-note`, `BR-note-safety-flagging`, `BR-parent-ultimate-say`, `ROB-no-data-loss`, `SAF-flag-delivery`, `CI-in-app-alerts`, `OI-25`, `OI-30`, and from [`design/par.md`](par.md) (`UC-PAR-create-kid-account`): `insertParentNote`, `screenNote`, `insertNoteFlag`, `appendNoteFlagAudit` and its decision that the flag record is the admin's alert; from `UC-SHLF-kid-rate-book` above: the entry's `writeVersion`; from `UC-SHLF-kid-move-book` (#150): `shelfEntries.previousCategory`; for `UC-SHLF-kid-remove-book`: `BR-kid-no-metrics`, `ROB-no-data-loss`, `OI-41`, `OI-72`, `OI-82`, `OI-83`, `OI-84`, and from `main`: `requireChild()`, `isOnShelf`, `removeShelfEntryInTx`, `lockChildForWrite`, `getFamilyIdForChild`, `lockConsentForWrite` and `getBooksForShelf`; for `UC-SHLF-manual-search`: `BR-parent-ultimate-say`, `BR-parent-report-book`, `BR-admin-limited-view`, `KD-book-exclusion`, `OI-65`, and from `main`: `requireChild()`, `isOnShelf`, `lockChildForWrite`, `getFamilyIdForChild`, `lockConsentForWrite`, `listExcludedBookIds`, `isExcluded`, `getBookDetailsForShelf`, `lockActiveBookForWrite`, and a new Catalog read of this design, `searchCatalogBooks`
 > **Related, designed separately:** `UC-PAR-report-book`, `UC-SHLF-kid-move-book` (#150)
 > **See:** [use cases, SHLF area](../docs/requirements/use-cases.md#shlf-shelf-feature-area), [specification](../docs/requirements/software-requirements-specification.md), [business rules](../docs/requirements/business-rules.md), [architecture-of-record](architectural-design.md), [PAR design](par.md)
 > **Designed against:** use cases v0.24 (updated in this PR), business rules v0.8, SRS v0.12 (updated in this PR), the PAR design, and the code on `main` and the merged `design/rec.md` as of 2026-11-18 (`requireParent()` in `sessions.ts` and `getChildForFamily` in `child-accounts.ts`, both used by the add-a-child pages). The Shelf and Catalog components have no code yet, and there is no shared parent layout guard: each parent page calls `requireParent()` itself.
@@ -28,6 +28,8 @@
 
 > **Revised for:** issue #171 (Unified Page Layout), 2026-12-03, against `main` at `ef2548e`, which holds #194's shelf pop-ups: child sign-in moves to the Kid side of the shared sign-in page, and child sign-out moves to the child header (architecture §8.1, §8.2.12). Team proposal until the Stage A pull request is approved; the code changes in Stage C.
 
+> **Revised for:** `UC-SHLF-manual-search`, 2026-12-06, against `main` at `2b09128`, which holds the child's shelf, the child home as the dashboard, the child's recommendation list and the child removal code. This design uses nothing from the open #176 (developer, 2026-12-06: use only what is on `main` or directly before this use case). Developer decision, 2026-12-06: search is a section of the recommendations page, not a page of its own.
+
 **Status of this draft.** The parent's shelf view was revised from PR #42 after it was reviewed against the 2026-10-28 client answers: children no longer enter free text, so reflections, flagging of reflections and the 24-hour deletion window are gone. The child's shelf and child sign-in were added and revised through two rounds of review on PR #106. The questions test (design process step 3) was run on the first version of the child's half and still needs a re-run on the current design. Parent removal (`UC-SHLF-parent-remove-book`) was added on 2026-11-24. It covers `UC-SHLF-parent-view-shelf`, `UC-SHLF-kid-view-shelf`, child sign-in and `UC-SHLF-parent-remove-book`; the other SHLF use cases are appended as each is designed. The child's rating flow (`UC-SHLF-kid-rate-book`, #79) was added on 2026-11-26 and revised after the reviews on PR #133; its questions test (design process Phase 4) was re-run in a fresh session on the revised design; the results are in the pull request description. The child move design (PR #150) was revised to align with the parent finish design (#155). Its questions-test results are in the pull request description. The parent's finish confirmation (`UC-SHLF-par-finish-book`, #80) was added on 2026-11-27. Its questions test was run on 2026-11-27 and the design revised for its results, which are in the pull request description; it still needs a re-run in a fresh session on the revised design. The child's removal (`UC-SHLF-kid-remove-book`) was added on 2026-11-28; the team decided on 2026-12-01 that a child may remove a book (`OI-82`), so it can be built.
 
 ---
@@ -49,6 +51,8 @@ A parent decides whether a child really finished a book the child moved to Finis
 `UC-SHLF-kid-dashboard` is the child's home screen, read-only, where a child lands on signing in. It writes nothing (POST-2) and stores nothing new: it joins three reads, each from the component that owns the data: the books a parent approved (Recommendation), the child's current interests as words (Recommendation), and what the child did with their books (Shelf, derived from the entries, ratings and finish confirmations that exist). It shows book data, words and time groups, never a number, which `BR-kid-no-metrics` and §8.2.11 allow (team decision 2026-12-01).
 
 A child takes a book off their own shelf (`UC-SHLF-kid-remove-book`). The design replaces the placeholder page the child's shelf already links to and adds one Shelf function, `removeBookForChild`, which deletes the entry in one transaction and writes nothing else: no notice to anyone, no audit entry and no exclusion (Key decisions). The rating and the finish confirmation stay, because they live in their own collections, so the book's icon and rating come back if it is added again. It is also the real child's removal that `UC-SHLF-parent-remove-book`'s race test switches to from its fixture.
+
+A child searches the catalog by keyword and asks to put a book they find on their shelf (`UC-SHLF-manual-search`). This design covers the child's half only: steps 1 to 7 and the "still waiting" display of 8b. The parent's half (steps 8 and 9, and 8a, 8c, 9a and 9b) is `UC-PAR-approve-shelf-request`, which has its own design. Search is a "Find a book" section at the bottom of the child's recommendations page (`/child/recommendations`, the page "My recommendations" opens), so a child who wants something other than the recommended books searches where they already look for books (developer, 2026-12-06). It adds one collection, `shelfRequests`, one Shelf module that is the only code to touch it, and one Catalog read, `searchCatalogBooks`. A request is the only thing the child's half writes: no shelf entry, no notice to anyone, no audit entry (Key decisions). The parent's half will call the same module to decide a request and will add the shelf entry through `addShelfEntryInTx`. The child chooses no category: a request holds none, and approval puts the book in Maybe Later (developer, 2026-12-06; Key decisions).
 
 ## Components & classes
 
@@ -539,6 +543,59 @@ Each file is new unless marked reused.
   Each refusal is thrown as a sentinel inside the callback, so the transaction aborts and the increments from steps 1 and 3 are not kept. It writes no notice, no audit entry, no exclusion and no report, and it never touches `ratings` or `finishConfirmations` (POST-2, POST-4). Any other error is logged through `logUnexpectedError` and its error ID returned: `OUTCOME_UNKNOWN` if the error that leaves `withTransaction` carries MongoDB's `UnknownTransactionCommitResult` label, `SAVE_FAILED` otherwise (5a), as in `removeBookForParent`. Returns `ok(null)`. The callback holds no state outside the transaction, so a rerun is harmless. **This is the function `UC-SHLF-parent-remove-book`'s race test calls in place of its `childRemoves` fixture** (Tests).
 - **Reused from `main`, unchanged:** `requireChild()` (`src/server/identity-access/sessions.ts`), `isOnShelf` and `removeShelfEntryInTx` (`src/server/shelf/shelf-entries.ts`), `lockChildForWrite` and `getFamilyIdForChild` (`src/server/accounts-family/child-accounts.ts`), `lockConsentForWrite` (`src/server/accounts-family/families.ts`), `getBooksForShelf` (`src/server/catalog/books.ts`), and `getShelfForChild`, whose `actions` already list `remove` for every entry, including one awaiting confirmation.
 
+### Search and shelf requests (`UC-SHLF-manual-search`)
+
+```mermaid
+classDiagram
+    direction LR
+    class RecommendationsPage {
+        <<reused, one section added>>
+        /child/recommendations
+    }
+    class BookSearch {
+        <<new, client component>>
+        field, results, book pop-up
+    }
+    class searchActions {
+        <<new, server actions>>
+        +searchBooks(input) ActionResult
+        +openSearchBook(input) ActionResult
+        +requestShelfAdd(input) ActionResult
+    }
+    class shelfRequests {
+        <<new, src/server/shelf>>
+        +createShelfRequest(childSession, input) ActionResult
+        +readRequestState(childId, bookId) State
+    }
+    class Catalog {
+        <<reused>>
+        +searchCatalogBooks(query, excludedIds, limit) new
+        +getBookDetailsForShelf(ids)
+        +lockActiveBookForWrite(tx, bookId)
+    }
+    class AccountsFamily {
+        <<reused>>
+        +listExcludedBookIds(childId)
+        +isExcluded(childId, bookId, tx)
+        +lockChildForWrite / lockConsentForWrite
+    }
+    RecommendationsPage --> BookSearch
+    BookSearch --> searchActions
+    searchActions --> shelfRequests
+    searchActions --> Catalog
+    searchActions --> AccountsFamily
+    shelfRequests --> AccountsFamily
+    shelfRequests --> Catalog
+```
+
+- `src/app/(child)/child/recommendations/page.tsx` (**reused, one section added**): under the recommendation list and above "Back home", it renders `BookSearch`. The page keeps its own rules (`requireChild()`, dynamic, no caching). The list read can still throw to `error.tsx`, which replaces the whole page, search included; the search section itself shows 2b inline and never replaces the list.
+- `.../recommendations/book-search.tsx` (**new**, client component) and `search-schema.ts`, `search-actions.ts` (**new**): the actions below, each in the §8.2.3 order (`requireChild()`, the zod schema, then the owning component). The field is `type="search"` with a visible label, `maxLength` 100 for friendliness only (§8.2.5), and a Search button; it searches when the child taps Search or presses Enter, not on each keystroke (a team proposal; the child's keyword is sent less often and a six-year-old is not shown results flickering). Results are at most 20 rows of title and author, each a button; "No books found." for 2a. A result opens a pop-up (`Popup`, `src/app/_shelf/popup.tsx`) with the book's details (`book-details.tsx`, the fields the child's shelf pop-up shows) and the action row; "Add to my shelf" sends the request at once: there is no second pop-up and no category choice (Key decisions). Each row shows the title, with the author and the series name (when there is one) in smaller text. The results sit in a live region so a screen reader hears them, and focus returns to the result that opened a pop-up when it closes (§8.2.12).
+- **The pop-up's state text replaces its main action:** "It's on your shelf in <category>" for 5a, "Waiting for a grown-up to say yes" for 6a, and after a successful request the same waiting text (step 7). No add button is shown in these states.
+- `src/server/shelf/shelf-requests.ts` (**new**, server-only): the only code that touches `shelfRequests` (§8.2.4). `readRequestState(childId, bookId)` returns `onShelf` with the category (`isOnShelf` extended to return it, or a read of the entry), `pending`, or `none`; `onShelf` wins when an entry and a pending request both exist (5a before 6a); callers have checked the child's family. `createShelfRequest(childSession, { bookId })` runs one transaction in this order, the order `removeBookForChild` uses: `lockChildForWrite` (`CHILD_NOT_FOUND`); `getFamilyIdForChild`; `lockConsentForWrite` (`CONSENT_NOT_CONFIRMED`); `lockActiveBookForWrite` (`BOOK_NOT_AVAILABLE`); `isExcluded` with the transaction (`BOOK_NOT_AVAILABLE`); `isOnShelf` (`ALREADY_ON_SHELF`, 5a); then an insert of a pending request with `requestedAt` from `now()` (§8.2.2), where the partial unique index turns a duplicate into `ALREADY_PENDING` (6a). A refusal is thrown as a sentinel so the locks' increments are not kept. A commit error labelled `UnknownTransactionCommitResult` is `OUTCOME_UNKNOWN`, anything else `SAVE_FAILED` (7a), both logged with an error ID.
+- `src/server/shelf/shelf-collections.ts` (**reused**): gains `SHELF_REQUESTS`, its type, validator and indexes, and `deleteChildRecords` deletes a child's requests.
+- `src/server/catalog/books.ts` (**reused file, one read added**): `searchCatalogBooks(query, excludedIds, limit)` returns `{ id, title, author, seriesName? }` for active books only (never blocked or draft) whose title or author contains the keyword as a literal (regular-expression characters are escaped), ignoring case, with `excludedIds` filtered inside the query (`KD-book-exclusion`), sorted by title and then ID, at most `limit`. The keyword is one substring tested against the title and against the author separately, so "potter harry" does not match "Harry Potter", and accents are not folded. It is this design's own read, not #176's `searchPickerBooks` (developer, 2026-12-06); if both merge, joining them is a later cleanup.
+- **Not built here:** the parent's list and decision, the notices for approved, declined and unavailable (they add kinds to `childNotices`, which `design/shlf.md` fixed as two), the shelf add on approval and the audit entry for a decision (`UC-PAR-approve-shelf-request`).
+
 ## Sequence
 
 ### UC-SHLF-kid-rate-book
@@ -888,6 +945,44 @@ sequenceDiagram
 
 Two interactions have no use case step. The two locks are the pattern every child shelf write follows (Key decisions); §8.2.8 does not require the child lock for a delete. The revalidation is how step 6 shows the shelf without the book.
 
+### UC-SHLF-manual-search: search and request (child's half)
+
+```mermaid
+sequenceDiagram
+    actor C as Child
+    participant UI as BookSearch on /child/recommendations
+    participant ACT as search-actions.ts
+    participant IA as Identity & Access
+    participant AF as Accounts & Family
+    participant CAT as Catalog
+    participant SR as shelf-requests.ts
+    C->>UI: types a keyword, taps Search (1)
+    UI->>ACT: searchBooks({ query })
+    ACT->>IA: requireChild() (§8.1)
+    ACT->>ACT: zod: trim, 1 to 100 characters (1a, 1b)
+    ACT->>AF: listExcludedBookIds(childId) (2d)
+    ACT->>CAT: searchCatalogBooks(query, excludedIds, 20) (2, 2c)
+    CAT-->>ACT: books, or none (2a)
+    ACT-->>UI: { books } (3)
+    C->>UI: taps a result (4)
+    UI->>ACT: openSearchBook({ bookId })
+    ACT->>IA: requireChild()
+    ACT->>CAT: getBookDetailsForShelf([bookId]) (5)
+    ACT->>AF: isExcluded(childId, bookId) (2d)
+    ACT->>SR: readRequestState(childId, bookId) (5a, 6a)
+    ACT-->>UI: details and state (5)
+    C->>UI: taps "Add to my shelf" (6)
+    UI->>ACT: requestShelfAdd({ bookId })
+    ACT->>IA: requireChild()
+    ACT->>SR: createShelfRequest(childSession, input)
+    SR->>SR: one transaction: locks, active, not excluded, not on shelf, insert pending (5a, 6a, 7)
+    SR-->>ACT: ok
+    ACT-->>UI: waiting text (7)
+    UI-->>C: "Waiting for a grown-up to say yes" (7)
+```
+
+Two interactions have no step of their own. The two locks are the pattern every child shelf write follows (Key decisions). The `openSearchBook` re-check of the exclusion is how 2d still holds when the child taps a result a parent reported a moment ago. The child chooses no category, so there is nothing to close or cancel before the request (Key decisions).
+
 ### Supporting flows with no use case (`OI-46`): child sign-in and sign-out
 
 These are **not steps of `UC-SHLF-kid-view-shelf`**; its PRE-1 assumes them. The developer chose (2026-11-19) to design them here.
@@ -1041,6 +1136,19 @@ No response says which parent removed a book or why. The child's notice holds th
 | Remove pop-up on `/child/shelf` (UC-SHLF-kid-remove-book steps 1–3; no page of its own) | A signed-in child | None beyond the shelf view | The confirmation: the book's title, the kept-records sentence ("Any rating you gave and any finish your grown-up confirmed will stay saved. A finished mark comes back if you put the book back."), "Remove from my shelf" and "Keep it on my shelf" | 3a: "Keep it on my shelf" sends no request. 1a comes from the action below |
 | Server action `removeBookFromMyShelf` (UC-SHLF-kid-remove-book steps 4–6) in `src/app/(child)/child/shelf/[bookId]/remove/actions.ts` | A signed-in child; the child comes from the session, never the request | `bookId`, `confirmed` | `{ ok: true, data: null }`; `/child/shelf` is revalidated and the pop-up closes (step 6) | `NOT_SIGNED_IN`, `NOT_A_CHILD`: nothing written, the page goes to `/child/sign-in`. `INVALID_INPUT` when `bookId` is missing, empty, over 100 characters or not a string. `NOT_CONFIRMED` when `confirmed` is not `true`. 1a: `ALREADY_OFF_SHELF`, nothing written. 5b: `CHILD_NOT_FOUND` when the child was deleted before or during the save, nothing written, with the same message as consent. 5b: `CONSENT_NOT_CONFIRMED` when the family's consent is not confirmed or was revoked, including by a revocation that commits during the save, nothing written; the child sees "Something went wrong. Please ask a grown-up." 5a: `SAVE_FAILED` with an error ID (logged, never shown to the child) when the transaction did not commit, the entry stays and the child may try again; `OUTCOME_UNKNOWN` with an error ID (likewise not shown) when the commit's result is unknown, and the child is told to look at the shelf; a retry after a commit that applied gets `ALREADY_OFF_SHELF`. A rejected call in the browser is shown as `OUTCOME_UNKNOWN` |
 | `removeBookForChild(childSession, { bookId })` in Shelf | Only the action above, and `UC-SHLF-parent-remove-book`'s race test | The child session; the child ID is never a parameter | `ok(null)`; the entry is deleted and nothing else is written | The codes above from `CHILD_NOT_FOUND` on. It never deletes another child's entry |
+
+### `UC-SHLF-manual-search`
+
+Every action is a server action, takes no child ID (the child is the session's, §8.1) and returns the §8.2.1 shape. Messages are short and written for a child, and say to ask a grown-up when the child cannot fix the problem.
+
+| Endpoint or job | Caller (who may) | Request | Success | Errors |
+|---|---|---|---|---|
+| Page `/child/recommendations` (reused; gains the "Find a book" section) | A signed-in child | None | The recommendation list as before, and the empty search section | Unchanged: no session redirects to `/child/sign-in`; a parent or admin session is `notFound()`; a failed list read shows `error.tsx` |
+| Server action `searchBooks` (steps 1–3, 1a, 1b, 2a–2d) | A signed-in child | `{ query }`: a string, trimmed, 1 to 100 characters | `{ books }`: at most 20 `{ id, title, author, seriesName? }`, sorted by title and then ID, matched in the title or the author, active and not excluded for this child; an empty list is success (2a) | `NOT_SIGNED_IN`, `NOT_A_CHILD`; `INVALID_INPUT` (1a "Type a word to search for.", 1b "That is too long. Try a shorter word."), nothing searched; `SEARCH_FAILED` with an error ID (2b "We couldn't search just now. Try again.", no partial results) |
+| Server action `openSearchBook` (steps 4–5, 5a, 6a) | A signed-in child | `{ bookId }`: a non-empty string of at most 100 characters | `{ book, state }`: the details `getBookDetailsForShelf` returns, and `state` is `none`, `onShelf` with its category, or `pending` | `NOT_SIGNED_IN`, `NOT_A_CHILD`, `INVALID_INPUT`; `BOOK_NOT_AVAILABLE` when the book is not active, is blocked or is excluded for this child; `LOAD_FAILED` with an error ID |
+| Server action `requestShelfAdd` (steps 6–7, 5a, 6a, 7a) | A signed-in child | `{ bookId }`: a non-empty string of at most 100 characters; any other field, a category included, is ignored and never stored | `ok(null)`; one pending request exists. It adds no shelf entry (POST-2) | `NOT_SIGNED_IN`, `NOT_A_CHILD`, `INVALID_INPUT`; `CHILD_NOT_FOUND`, `CONSENT_NOT_CONFIRMED` ("Something went wrong. Please ask a grown-up."); `BOOK_NOT_AVAILABLE` ("That book isn't here right now."; the pop-up closes and the result leaves the list); `ALREADY_ON_SHELF` (5a, "That book is already on your shelf."); `ALREADY_PENDING` (6a, "A grown-up hasn't said yes yet."); `SAVE_FAILED` (7a "That didn't work. You can try again."); `OUTCOME_UNKNOWN` ("We're not sure that worked. Look again in a moment.") |
+
+8b has no endpoint: a pending request stays pending and `openSearchBook` shows it as such.
 
 ### Supporting flows (`OI-46`): child sign-in and sign-out
 
@@ -1280,6 +1388,32 @@ Errors use the §8.2.1 shape. Messages are short and written for a child, and sa
 
 **An entry awaiting confirmation can be removed, and that cancels the parent's request** (developer, 2026-11-19, "An entry awaiting confirmation can still be moved or removed" above). Awaiting is derived, not stored: it is a Finished entry with no `finishConfirmations` record (Data model). No parent prompt or request record is stored anywhere, so deleting the entry leaves nothing behind, and the parent's "Confirm finished" is simply gone on the next read. A parent decision racing the removal writes the same entry and loses or wins as above (`UC-SHLF-par-finish-book` 1a).
 
+### UC-SHLF-manual-search
+
+**Search is a section of the recommendations page, not a page of its own** (developer, 2026-12-06). The use case's trigger is "the search field on their home screen", and the home screen has none. Rejected: a field on the home dashboard, whose three sections load all or nothing and render on the server, which a live field does not suit; and a `/child/search` page, which the developer did not want. The use case's trigger is edited to match (`use-cases.md` v0.47).
+
+**Search is a server action, not a `GET` page with the keyword in the address.** A keyword in a URL reaches the request logs, the browser history and any referrer. §8.2.3 keeps `/api/` for Auth.js, the cron cleanup and the health check. Rejected: `/child/recommendations?q=`.
+
+**The two reads leave out the child's exclusions in the search and check them again when a result opens.** `KD-book-exclusion` requires the filter in the query (2d); the second check in `openSearchBook` covers the seconds between the search and the tap. `requestShelfAdd` checks a third time inside its transaction, because a report can commit between the tap and the request. Rejected: checking only at the request, which would show a reported book's details.
+
+**A duplicate pending request is stopped by a partial unique index, not by reading first.** The index is on (`childId`, `bookId`) where the status is `pending`, so two taps or two tabs cannot both insert (6a), and `ALREADY_PENDING` is the index's duplicate-key error turned into a code. Rejected: read, then insert, which a second tab races. A decided request leaves the index, so a child may ask again after a decline, as `UC-PAR-approve-shelf-request` assumes.
+
+**The request is written under the child and consent locks, in the order the child's other writes use** (§8.2.8). A revocation of consent or a deletion of the child that commits first refuses the request, and one that commits after it finds the request and deletes it with the rest of the child's records (`FR-DATA-removal`). The reads take no consent check: they rely on `UC-PAR-revoke-consent` ending the child's sessions, as the shelf and dashboard reads do.
+
+**Creating a request writes no notice, no alert and no audit entry.** No step asks for one, §8.2.9 lists shelf-request *decisions*, and the parent finds requests through `UC-PAR-approve-shelf-request` step 1. A notice to the parent at creation is a missing requirement for the client (that use case's trigger, "the in-app prompt about a pending shelf request", is not built here).
+
+**Shelf owns `shelfRequests`; the parent's half calls it.** The decision function lives in `shelf-requests.ts` and is called by `UC-PAR-approve-shelf-request`'s action, so one module holds every write of the collection (§8.2.4). Approval adds the entry with `addShelfEntryInTx`. Rejected: Accounts & Family writing the collection, because the use case's request record is shelf data and the approval and the shelf add must share one transaction.
+
+**Search matches the title and the author only, with no age filter.** The custom tags of `UC-ADM-add-content` are not searched (the use case leaves it open) and the age band is not applied. A child sees only active books that no one excluded for them.
+
+**The child chooses no category, and approval puts the book in Maybe Later** (developer, 2026-12-06). A request is only an ask to have the book. Maybe Later claims nothing: it is not Finished, which needs a parent's confirmation (`UC-SHLF-par-finish-book`), and not Reading Now. This changes the use case (step 6, step 9, POST-3, the Requested category property, and 6b are edited, as are the glossary and `DI-shelf-requests`), and the request stores no category. Rejected: keeping the choice and ignoring it, which shows the child a choice that does nothing.
+
+**Hand-off to `UC-PAR-approve-shelf-request`** (developer, 2026-12-06). That design follows this one, not the reverse. At approval it adds the entry in Maybe Later through `addShelfEntryInTx`, and it re-checks that the book is still active and not blocked (8c) and that `isExcluded` is false for the child, because a report or a block can land while the request waits and nothing here closes a pending request when it does. Its steps 2, 4 and 6, its POST-1 and its assumption about a requested category are for its author to change.
+
+**Searches and requests are not throttled.** No requirement limits them; the keyword is validated and the result capped at 20. Rejected: a throttle, which no requirement or abuse case asks for.
+
+**No result paging.** The search returns at most 20 books and a child narrows it by typing more. The use case does not ask for paging. Rejected: a "more" button, which no step names.
+
 ### Child sign-in (no use case, `OI-46`)
 
 **A separate `/child/sign-in`, not the parent's `/sign-in`.** Rejected: one form that tells an email from a username, which mixes the two throttle policies and shows a six-year-old a parent screen.
@@ -1432,6 +1566,30 @@ erDiagram
 - Deletion: `deleteChildRecords` in `parent-notes.ts` already deletes every note of the child, with or without a `bookId`. A block keeps the confirmation and the note (`UC-ADM-block-content`).
 - README child data inventory (`COPPA-readme-in-sync`): the `parentNotes` row gains the optional book ID and superseded time, and a new `finishConfirmations` row lists the child UUID, the book ID, the confirming parent's account ID and the confirmation time, written by Shelf only, kept when the entry is removed or the book blocked, and deleted with the child's records. `/implement` edits the README in the same pull request as the code.
 
+### Additions for manual search (`UC-SHLF-manual-search`)
+
+```mermaid
+erDiagram
+    SHELF_REQUEST }o--|| BOOK : "asks to add"
+    SHELF_REQUEST }o--|| CHILD : "made by"
+    SHELF_REQUEST {
+        id _id
+        string childId
+        string bookId
+        string status "pending, approved, declined, cancelled, alreadySatisfied"
+        date requestedAt "UTC"
+        date decidedAt "absent until decided"
+        string decidedByParentId "absent until decided"
+    }
+```
+
+- `shelfRequests` (Shelf) holds what `DI-shelf-requests` lists. This use case only inserts `pending`; `UC-PAR-approve-shelf-request` sets the other statuses and the two decision fields. The `cancelled` status is in the validator because the data requirement names it, but nothing sets it: no step lets a child cancel.
+- Indexes: unique on (`childId`, `bookId`) with the partial filter `{ status: "pending" }`; and (`childId`, `requestedAt`) for the parent's list.
+- An additive validator, applied before the writer is deployed; no existing collection changes.
+- Deletion: `deleteChildRecords` in `shelf-collections.ts` deletes the child's requests, and the completeness test of `FR-DATA-removal` (`design/par.md`) seeds one through the real write path. The child-data review reader that `design/par.md` lists as waiting for shelf requests reads them for the parent.
+- The keyword is never stored, and never logged (§8.2.7).
+- README child data inventory (`COPPA-readme-in-sync`): a new `shelfRequests` row lists the child UUID, the book ID, the status, the times and the deciding parent's account ID, kept for the parent's approval (`BR-kid-data-stored`).
+
 ## Reuse & cross-cutting
 
 For `UC-ADM-block-content`, Shelf provides a count of entries for a book and `removeShelfEntriesForBookInTx(tx, bookId)`. The latter removes entries across children in the admin's transaction. Ratings and finish records are retained. See [the block design](adm.md#blocking-and-report-decisions).
@@ -1506,6 +1664,18 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 - **Audit and notices:** none (Key decisions).
 - **Child-facing views:** the page shows the book's title and nothing about the child (8.2.11).
 - **Child data inventory:** unchanged; a removal stores nothing new.
+
+### Search and shelf requests (`UC-SHLF-manual-search`)
+
+- **Sessions:** `requireChild()` in the page and in each action (§8.1); the child ID is the session's.
+- **Validation:** one zod schema per action (§8.2.5); the keyword is the one child-typed text and is limited to 1 to 100 characters, and the child sends nothing else as text (`BR-child-structured-responses`).
+- **Persistence:** one transaction with the child lock, the consent lock and the insert (§8.2.8).
+- **Error handling:** codes as in the API contract (§8.2.1); no response carries an exception's text.
+- **Logging:** an unexpected error is logged with an error ID; no keyword, title, nickname or session ID is logged (§8.2.7).
+- **Exclusions:** `listExcludedBookIds` and `isExcluded` from Accounts & Family (`KD-book-exclusion`); blocked books are left out by the Catalog.
+- **Audit and notices:** none (Key decisions).
+- **Child-facing views:** titles, authors, the book's details and words; no count of results, no comparison (§8.2.11). Page layout follows §8.2.12: the page's back link and action row are unchanged, and the pop-ups have no back link.
+- **Admin:** no admin path reads `shelfRequests` (`BR-admin-limited-view`).
 
 ## Tests
 
@@ -1673,6 +1843,34 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 | UC-SHLF-kid-remove-book, authorization | integration | A signed-out caller gets `NOT_SIGNED_IN`; a parent session and an admin session get `NOT_A_CHILD`; nothing is written |
 | UC-SHLF-kid-remove-book, logging | integration | Nothing logged for a refused or failed removal contains the book title, the nickname or a session ID (§8.2.7) |
 
+### UC-SHLF-manual-search
+
+| Use case, flow | Level | Asserts |
+|---|---|---|
+| UC-SHLF-manual-search 1 to 3, search | integration | `searchBooks` returns active books whose title or author contains the text, any case, anywhere in it, as `{ id, title, author, seriesName? }`, at most 20; a regular-expression character in the text is matched literally |
+| UC-SHLF-manual-search 4 to 7, main success | integration | `openSearchBook` gives the details and `none`; `requestShelfAdd` inserts exactly one `pending` request with this child and this book and no category, no shelf entry, no notice and no audit entry; `openSearchBook` then gives `pending` |
+| UC-SHLF-manual-search 1 to 7, on screen | end-to-end | On `/child/recommendations`: type a word, tap Search, tap a result, tap "Add to my shelf", and see the waiting text and no add button; the results are in a live region and focus returns to the tapped result when a pop-up closes; the recommendation list is unchanged |
+| UC-SHLF-manual-search 1a, empty keyword | unit and integration | An empty or whitespace-only or non-string `query` is `INVALID_INPUT` with the 1a message; no Catalog call is made |
+| UC-SHLF-manual-search 1b, long keyword | unit | 101 characters is `INVALID_INPUT` with the 1b message; exactly 100 passes; spaces around the text are trimmed before the count |
+| UC-SHLF-manual-search 1 to 3, order and matching | integration | Results are sorted by title and then ID; "potter harry" does not match "Harry Potter"; title and author are tested separately, not joined; `seriesName` is returned when the book has one; a keyword with accents is not folded |
+| UC-SHLF-manual-search 5a, state precedence | integration | With a shelf entry and a pending request both present, `openSearchBook` gives `onShelf` |
+| UC-SHLF-manual-search 7, request time | integration | `requestedAt` equals the set clock's `now()` |
+| UC-SHLF-manual-search 2a, no match | integration | An empty list, and no unrelated book |
+| UC-SHLF-manual-search 2b, search fails | integration | A Catalog error gives `SEARCH_FAILED` with an error ID and no partial list; the logs hold neither the keyword nor the child ID |
+| UC-SHLF-manual-search 2c, blocked book | integration | A blocked book and a draft book are not returned |
+| UC-SHLF-manual-search 2d, excluded for this child | integration | A book reported for this child is not returned and `openSearchBook` gives `BOOK_NOT_AVAILABLE`; another child of the same family still gets the book |
+| UC-SHLF-manual-search 5a, already on the shelf | integration | `openSearchBook` gives `onShelf` with the category; `requestShelfAdd` gives `ALREADY_ON_SHELF` and inserts nothing, in any of the four categories |
+| UC-SHLF-manual-search 6a, already pending | integration | `openSearchBook` gives `pending`; a second `requestShelfAdd` gives `ALREADY_PENDING`; two requests sent together leave exactly one |
+| UC-SHLF-manual-search 6a, after a decision | integration | With the earlier request `declined`, a new request inserts and the old row is unchanged |
+| UC-SHLF-manual-search 7a, save fails | integration | A failing insert gives `SAVE_FAILED` with an error ID and no request; a retry then succeeds; an `UnknownTransactionCommitResult` gives `OUTCOME_UNKNOWN` |
+| UC-SHLF-manual-search 8b, still waiting | integration | A request made long ago with the clock moved forward is still `pending`, and nothing expires it |
+| UC-SHLF-manual-search, book blocked or reported before the request | integration | `requestShelfAdd` gives `BOOK_NOT_AVAILABLE` and inserts nothing |
+| UC-SHLF-manual-search, consent and child races | integration | With consent revoked, `requestShelfAdd` gives `CONSENT_NOT_CONFIRMED`; with the child deleted first, `CHILD_NOT_FOUND`; with the request first, the child's deletion removes the request |
+| UC-SHLF-manual-search, input | integration | A `category` in the body (ignored, never stored), a missing or over-long `bookId`, and a `childId` in the body (ignored, never used) |
+| UC-SHLF-manual-search, authorization | integration | A signed-out caller gets `NOT_SIGNED_IN`; a parent session and an admin session get `NOT_A_CHILD`; nothing is written. No admin function reads `shelfRequests` |
+| UC-SHLF-manual-search, child data removal | integration | The `FR-DATA-removal` completeness test finds no `shelfRequests` row for a deleted child |
+| UC-SHLF-manual-search, logging | integration | Nothing logged for a refused or failed call contains the keyword, a title, the nickname or a session ID (§8.2.7) |
+
 ### Supporting flows (`OI-46`): child sign-in and sign-out
 
 | Flow | Level | Asserts |
@@ -1803,6 +2001,8 @@ Not used: Notification, the Child Identity Store, Safety Flagging, and the audit
 **For `UC-SHLF-kid-dashboard`:** None. §8.2.11 already describes this screen, and §8.2.8 has nothing to add for a read. Once it is built, §8.2.11's "Shown in: not yet" gains it.
 
 **For `UC-SHLF-kid-move-book`:** None. The existing Shelf, Catalog, session and transaction boundaries cover the move.
+
+**For `UC-SHLF-manual-search`:** None. §5.2 already gives Shelf "keyword search that honors exclusions, shelf requests and their parent approval", §8.2.5 already limits the keyword to 1–100 characters, and `KD-book-exclusion` already names manual search. §8.2.8 gains no row: the request is a single insert under the locks every child write already takes. §8.2.9 lists shelf-request decisions, which belong to `UC-PAR-approve-shelf-request`.
 
 ## What the build changed
 
@@ -1994,3 +2194,17 @@ Built as designed in five commits: the signal-sum extraction, the approved picks
 - **Merge order (team).** #159, merged, holds the race test this design changes; `/implement` swaps its fixture for `removeBookForChild` and adds the hook the child-wins row needs (Tests).
 - **Rating race fixture (team, optional).** #156's `ratings.int.test.ts` also removes the entry with a raw delete in its 1a race row. It exercises the same write conflict, so switching it to `removeBookForChild` is optional and not part of this build.
 - **Inherited:** rating visibility once the entry is gone (`OI-41`).
+
+**For `UC-SHLF-manual-search`** (the developer's decision of 2026-12-06 is recorded as such):
+
+- **Approval stays (developer, 2026-12-06).** `BR-parent-ultimate-say` does not require a parent to approve each book, and does not forbid a parent's approval of a shelf request; the team keeps the use case's approval step as written.
+- **Search is on the recommendations page (developer, 2026-12-06).** `use-cases.md` v0.47 edits the trigger. If the home screen gains a search field later, it opens the same section.
+- **An approved book goes to Maybe Later (developer, 2026-12-06).** The child chooses no category, so a request cannot ask for Finished and no finish confirmation is bypassed. `UC-PAR-approve-shelf-request` adds the entry in Maybe Later (Key decisions, hand-off).
+- **No child cancel (team).** `DI-shelf-requests` and `UC-PAR-approve-shelf-request` 6d have a cancelled status, but no step lets a child cancel. The status is in the validator and nothing sets it; a use case that adds a cancel would set it.
+- **A book that goes unavailable between the search and the request (team).** No extension covers it. The design returns `BOOK_NOT_AVAILABLE` at the tap and at the request; the use case should gain an extension.
+- **Custom tags (team).** Not searched (Key decisions). The use case leaves it open.
+- **The parent is not told when a request is made (client).** No step asks for it, so none is written. If the client wants an alert, `UC-PAR-approve-shelf-request` step 1's "in-app prompt" needs a source for it.
+- **Notices for the child (team).** The wording and kinds of the notices for approved, declined and unavailable (steps 8a, 8c, 9) are fixed by the parent's design, which adds kinds to `childNotices`. Until it is built a child sees "waiting" for a request that has been decided in the data.
+- **Covers (`OI-65`, planned for later).** Step 3 shows covers. They are coming later and are not part of this design; the results show title and author until then, and adding a cover changes the result shape, the Catalog and this section together.
+- **Keyword searched at the tap, not as you type (team proposal).** Less often sent; a change to search-as-you-type is a one-line change.
+- **Inherited:** Sub Parent access to the parent's half (`OI-25`).

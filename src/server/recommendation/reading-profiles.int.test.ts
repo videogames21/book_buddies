@@ -296,6 +296,39 @@ describe("saveOnboardingProfile (UC-REC-kid-onboarding)", () => {
     expect(stored[0]?.interests).toEqual(["fantasy"]);
   });
 
+  it.each([
+    [
+      "blocked",
+      (_childId: string, bookId: string) =>
+        getDb()
+          .collection<{ _id: string }>("books")
+          .updateOne({ _id: bookId }, { $set: { status: "blocked" } }),
+    ],
+    ["excluded for the child", exclude],
+  ] as const)(
+    "1a, stale retry: the same save again after a chosen book became %s is ONBOARDING_ALREADY_COMPLETE, not INVALID_BOOK, and one profile exists",
+    async (_label, makeIneligible) => {
+      const { session, childId } = await family();
+      const bookId = await insertBook("active");
+      const input = {
+        interests: ["fantasy" as const],
+        favoriteBookIds: [bookId],
+      };
+      expect((await saveOnboardingProfile(session, childId, input)).ok).toBe(
+        true,
+      );
+      await makeIneligible(childId, bookId);
+
+      const retry = await saveOnboardingProfile(session, childId, input);
+
+      expect(retry).toMatchObject({
+        ok: false,
+        error: { code: "ONBOARDING_ALREADY_COMPLETE" },
+      });
+      expect(await profiles().countDocuments({ childId })).toBe(1);
+    },
+  );
+
   it("1a: two simultaneous saves leave exactly one profile", async () => {
     const { session, childId } = await family();
     const save = () =>

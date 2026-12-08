@@ -35,8 +35,16 @@ export function RemoveConfirm({
   );
   const inFlight = useRef(false);
   const stoppedHeading = useRef<HTMLHeadingElement>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
   const done = useRef(onDone);
   done.current = onDone;
+
+  // The pop-up opens on the safe choice. A modal dialog would otherwise focus its first
+  // button, the removal on the left, so Enter would remove the book (§8.2.12). This runs
+  // after the pop-up's own showModal, which is a layout effect.
+  useEffect(() => {
+    keepButton.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (state.step === "backToShelf") done.current();
@@ -102,6 +110,7 @@ export function RemoveConfirm({
       <ActionRow
         main={
           <button
+            ref={keepButton}
             type="button"
             className={buttonClass("primary")}
             disabled={busy}

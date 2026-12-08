@@ -26,7 +26,9 @@ describe("BackLink", () => {
   });
 
   it("hides the arrow from screen readers", () => {
-    expect(html).toContain('<span aria-hidden="true">←</span> Back to my shelf');
+    expect(html).toContain(
+      '<span aria-hidden="true">←</span> Back to my shelf',
+    );
   });
 });
 

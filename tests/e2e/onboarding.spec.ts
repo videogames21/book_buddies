@@ -237,7 +237,7 @@ test("password reset: the link changes nothing until submitted, and the token ne
   });
 
   await page.goto("/sign-in");
-  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
   // Sign-in has an Email field too: wait for the new page before filling it.
   await expect(
     page.getByRole("heading", { name: "Forgot your password?" }),

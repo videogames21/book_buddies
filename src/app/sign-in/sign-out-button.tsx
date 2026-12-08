@@ -9,8 +9,8 @@ import type { ActionResult } from "@/server/lib/action-result";
 import { signOutParent } from "./actions";
 
 /**
- * The one Sign out button (OI-44, §8.2.12), in the header bar of every parent page (the
- * (parent) layout), every admin page (`AdminHeader`, with `signOutAdmin`) and the child
+ * The one Sign out button (OI-44, §8.2.12), in the header bar of every parent page,
+ * every admin page (`AdminHeader`, with `signOutAdmin`) and the child
  * home (`ChildHeader`, with `audience="child"`). Each audience keeps its own server
  * action and lands on its own side of the shared sign-in page. `signOut` is the server
  * action for a parent or admin page; it defaults to the parent's.

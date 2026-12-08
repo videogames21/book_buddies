@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type SubmitEvent } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import type { ConsentNoticeSection } from "@/server/accounts-family/consent-notice";
 import {
   CHECK_EMAIL_PATH,
@@ -241,9 +243,17 @@ export function SignUpForm({
           {submitError}
         </p>
       )}
-      <button type="submit" disabled={submitting}>
-        {submitting ? "Creating your account…" : "Create Account"}
-      </button>
+      <ActionRow
+        main={
+          <button
+            type="submit"
+            className={buttonClass("primary")}
+            disabled={submitting}
+          >
+            {submitting ? "Creating your account…" : "Create Account"}
+          </button>
+        }
+      />
     </form>
   );
 }

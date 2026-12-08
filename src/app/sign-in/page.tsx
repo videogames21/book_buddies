@@ -17,7 +17,7 @@ import {
 import { requireChild } from "@/server/identity-access/sessions";
 import { getConfig, getPrivacyNoticeUrl } from "@/server/lib/config";
 import { sideOf } from "./side";
-import { GrownUpToggles } from "./side-toggles";
+import { ModeToggle, WhoToggle } from "./side-toggles";
 import { SignInForm } from "./sign-in-form";
 import styles from "./sign-in.module.css";
 
@@ -53,7 +53,7 @@ export default async function SignInPage({
   const params = await searchParams;
   const side = sideOf(params);
   const footer = (
-    <footer className={styles.footer}>
+    <footer className={styles.homeFooter}>
       <a href={getPrivacyNoticeUrl()} target="_blank" rel="noopener noreferrer">
         Privacy notice
       </a>
@@ -66,9 +66,12 @@ export default async function SignInPage({
     if ((await requireChild()).ok) redirect(CHILD_HOME_PATH);
     return (
       <Shell audience="public" footer={footer}>
-        <main className={childStyles.page}>
-          <h1>Sign in</h1>
-          <ChildSignInForm />
+        <main className={styles.home}>
+          <p className={styles.title}>BookBuddies</p>
+          <div className={`${childStyles.page} ${styles.kidCard}`}>
+            <h1>Sign in</h1>
+            <ChildSignInForm />
+          </div>
         </main>
       </Shell>
     );
@@ -83,19 +86,24 @@ export default async function SignInPage({
   return (
     <Shell audience="public" footer={footer}>
       <main
-        className={`${styles.page} ${side === "sign-up" ? styles.wide : ""}`}
+        className={`${styles.home} ${side === "sign-up" ? styles.wide : ""}`}
       >
-        <p className={styles.brand}>BookBuddies</p>
-        <GrownUpToggles side={side} />
-        {side === "sign-up" ? (
-          <SignUpForm
-            notice={consentNotice(days)}
-            noticeVersion={consentNoticeVersion(days)}
-            privacyNoticeUrl={getPrivacyNoticeUrl()}
-          />
-        ) : (
-          <SignInForm passwordChanged={params[PASSWORD_CHANGED_FLAG] === "1"} />
-        )}
+        <p className={styles.title}>BookBuddies</p>
+        <WhoToggle />
+        <div className={styles.card}>
+          <ModeToggle side={side} />
+          {side === "sign-up" ? (
+            <SignUpForm
+              notice={consentNotice(days)}
+              noticeVersion={consentNoticeVersion(days)}
+              privacyNoticeUrl={getPrivacyNoticeUrl()}
+            />
+          ) : (
+            <SignInForm
+              passwordChanged={params[PASSWORD_CHANGED_FLAG] === "1"}
+            />
+          )}
+        </div>
       </main>
     </Shell>
   );

@@ -46,7 +46,8 @@ export function SignInForm({ passwordChanged }: { passwordChanged: boolean }) {
         void submit(event);
       }}
     >
-      <h1>Parent sign in</h1>
+      {/* The page shows the app name and the toggles, so this is read, not seen. */}
+      <h1 className={styles.hidden}>Parent sign in</h1>
       {passwordChanged && !error && (
         <p role="status">
           Your password was changed. Sign in with your new password.
@@ -63,6 +64,7 @@ export function SignInForm({ passwordChanged }: { passwordChanged: boolean }) {
           type="email"
           name="email"
           autoComplete="email"
+          placeholder="you@example.com"
           maxLength={254}
           required
           value={email}
@@ -85,8 +87,11 @@ export function SignInForm({ passwordChanged }: { passwordChanged: boolean }) {
           }}
         />
       </label>
+      <hr className={styles.divider} />
       <ActionRow
-        secondary={<Link href={FORGOT_PASSWORD_PATH}>Forgot password?</Link>}
+        secondary={
+          <Link href={FORGOT_PASSWORD_PATH}>Forgot your password?</Link>
+        }
         main={
           <button
             type="submit"

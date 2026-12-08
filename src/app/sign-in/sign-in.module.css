@@ -50,44 +50,136 @@
   margin: 0.75rem 0 0;
   color: var(--color-danger);
 }
-/* A toggle between the sides of the shared sign-in page: the current one is filled. */
+/*
+ * The shared sign-in page: the app name, the Kid / Grown-up toggle, then a card. Its
+ * green is the link green, so buttons, toggles and links match.
+ */
+.home {
+  --color-brand: var(--color-link);
+  max-width: 28.25rem;
+  margin: 0 auto;
+  padding: 1.875rem var(--space-4) 0;
+}
+/* Create account carries the consent notice, which needs the room. */
+.home.wide {
+  max-width: 50rem;
+}
+.title {
+  margin: 0;
+  text-align: center;
+  color: var(--color-brand);
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.6;
+}
+.card,
+.kidCard {
+  margin-top: var(--space-4);
+  border: 1px solid var(--color-border-soft);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  padding: var(--space-6);
+}
+/* Over the child page's own margin and padding, whichever stylesheet loads last. */
+.home > .kidCard {
+  margin-top: var(--space-4);
+  padding: var(--space-6);
+}
+.kidCard h1 {
+  margin: 0;
+}
+/* A toggle between the sides of the page: the current one is a raised pill. */
 .toggle {
   display: flex;
-  margin: var(--space-3) 0 0;
-  padding: 0;
+  width: fit-content;
+  margin: 0 auto;
+  padding: var(--space-1);
+  border-radius: 999px;
+  background: var(--color-track);
   list-style: none;
-}
-.toggle li {
-  flex: 1;
 }
 .toggle a {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--control-min-height);
-  border: var(--border-control) solid var(--color-brand);
-  color: var(--color-text);
+  border-radius: 999px;
+  color: var(--color-text-muted);
   font-weight: 700;
+  text-align: center;
   text-decoration: none;
 }
-.toggle li:first-child a {
-  border-radius: var(--radius-control) 0 0 var(--radius-control);
-}
-.toggle li:last-child a {
-  border-left: 0;
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
-}
-/* Hover tints the side not chosen, as a secondary button does. */
 .toggle a:not([aria-current]):hover {
-  background: color-mix(in srgb, var(--color-brand) 8%, transparent);
+  color: var(--color-text);
 }
 .toggle a[aria-current] {
-  background: var(--color-brand);
-  color: var(--color-surface);
+  background: var(--color-surface);
+  color: var(--color-brand);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
 }
-/* The last toggle keeps the form's heading off it. */
-nav:last-of-type > .toggle {
-  margin-bottom: var(--space-6);
+.who {
+  margin-top: var(--space-4);
+  font-size: 1.05rem;
+}
+.who li {
+  width: 8.2rem;
+}
+.who a {
+  min-height: 2.875rem;
+}
+.mode {
+  margin-bottom: var(--space-3);
+  font-size: 0.9rem;
+}
+.mode a {
+  min-height: 2rem;
+  padding: 0 var(--space-4);
+}
+/* The forms in the card, the sign-up form's own styles included. */
+.card form h1 {
+  font-size: 1.6rem;
+  margin: var(--space-4) 0 0;
+}
+.card form label {
+  margin-top: var(--space-1);
+}
+.card form input:not([type="checkbox"]) {
+  height: 2.8125rem;
+  min-height: 0;
+  padding-block: 0;
+  font-weight: 400;
+  border: 2px solid var(--color-border-soft);
+  border-radius: 0.625rem;
+  background: var(--color-surface);
+}
+.card form input::placeholder {
+  color: var(--color-text-muted);
+}
+.card form button[type="submit"] {
+  min-height: 3rem;
+  padding: 0 1.4rem;
+  border-radius: 0.625rem;
+}
+.divider {
+  width: 100%;
+  margin: var(--space-4) 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-soft);
+}
+/* The divider and the row's own margin would double the space under the line. */
+.divider + div {
+  margin-top: var(--space-2);
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.homeFooter {
+  text-align: center;
+  padding: var(--space-6);
 }
 .footer {
   text-align: center;

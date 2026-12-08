@@ -193,6 +193,123 @@ export async function listParentIdsForFamily(
   }));
 }
 
+/** What the admin's lookup shows of a parent (`BR-admin-limited-view`), never a child. */
+export type ParentMatch = {
+  userId: string;
+  familyId: string;
+  parentRole: "main" | "sub";
+  name?: string;
+  email?: string;
+  username?: string;
+};
+
+const MAX_PARENT_MATCHES = 20;
+
+// The fields the admin's reads project. A Sub Parent (UC-PAR-create-sub-parent-account)
+// may have a username and no email or name, so each is optional here.
+type ParentLookupUser = {
+  _id: ObjectId;
+  role: "parent";
+  parentRole: "main" | "sub";
+  familyId: ObjectId;
+  name?: string;
+  email?: string;
+  username?: string;
+};
+
+/**
+ * UC-ADM-reinstate-account step 1: parents whose user ID, email, username or full name is
+ * exactly the query, ignoring case and surrounding spaces. Emails and usernames are
+ * stored lowercased, so those compare to the lowercased query and use their indexes; the
+ * name compares case-insensitively through a collation and has no index (design/adm.md,
+ * Open questions & risks). Only a Main or Sub Parent matches. Never logged (§8.2.7).
+ */
+export async function findParentsForAdmin(
+  query: string,
+): Promise<ParentMatch[]> {
+  const q = query.trim();
+  if (!q) return [];
+  const users = getDb().collection<ParentLookupUser>(USERS);
+  const parentsOnly = {
+    role: "parent" as const,
+    parentRole: { $in: ["main" as const, "sub" as const] },
+  };
+  const projection = {
+    familyId: 1,
+    parentRole: 1,
+    name: 1,
+    email: 1,
+    username: 1,
+  };
+  const lower = q.toLowerCase();
+  const [byKey, byName] = await Promise.all([
+    users
+      .find(
+        {
+          ...parentsOnly,
+          $or: [
+            { email: lower },
+            { username: lower },
+            ...(/^[0-9a-f]{24}$/.test(lower)
+              ? [{ _id: new ObjectId(lower) }]
+              : []),
+          ],
+        },
+        { projection },
+      )
+      .limit(MAX_PARENT_MATCHES)
+      .toArray(),
+    users
+      .find({ ...parentsOnly, name: q }, { projection })
+      .collation({ locale: "en", strength: 2 })
+      .limit(MAX_PARENT_MATCHES)
+      .toArray(),
+  ]);
+  const seen = new Set<string>();
+  const matches: ParentMatch[] = [];
+  for (const user of [...byKey, ...byName]) {
+    const userId = user._id.toHexString();
+    if (seen.has(userId)) continue;
+    seen.add(userId);
+    matches.push({
+      userId,
+      familyId: user.familyId.toHexString(),
+      parentRole: user.parentRole,
+      ...(user.name !== undefined && { name: user.name }),
+      ...(user.email !== undefined && { email: user.email }),
+      ...(user.username !== undefined && { username: user.username }),
+    });
+  }
+  return matches.slice(0, MAX_PARENT_MATCHES);
+}
+
+/**
+ * A parent of the given family, by user ID: the name and Main or Sub, for the
+ * reinstatement notices a parent of that family reads (UC-ADM-reinstate-account step 7).
+ * Scoped to the reader's family, so another family's parent is null.
+ */
+export async function getParentNameForFamily(
+  familyId: string,
+  userId: string,
+): Promise<{ name?: string; parentRole: "main" | "sub" } | null> {
+  const user = await getDb()
+    .collection<ParentLookupUser>(USERS)
+    .findOne(
+      {
+        _id: new ObjectId(userId),
+        familyId: new ObjectId(familyId),
+        role: "parent",
+        parentRole: { $in: ["main", "sub"] },
+      },
+      { projection: { name: 1, parentRole: 1 } },
+    );
+  if (!user) return null;
+  return {
+    parentRole: user.parentRole,
+    ...(user.name !== undefined && { name: user.name }),
+  };
+}
+
 /** Used by notifications, which must never be sent to a removed or different role. */
 export async function parentRecipientExists(
   tx: Tx,

@@ -8,12 +8,7 @@ import {
 export const SIGN_IN_PATH = "/sign-in";
 export const CATALOG_PATH = "/admin/catalog";
 export const NEW_BOOK_PATH = "/admin/catalog/new";
-export const ACCOUNTS_PATH = "/admin/accounts";
-
-/** The admin's page for one account (UC-ADM-reinstate-account step 2). */
-export function accountPath(kind: "child" | "parent", accountId: string) {
-  return `${ACCOUNTS_PATH}/${kind}/${accountId}`;
-}
+export { ACCOUNTS_PATH, accountPath } from "./accounts/paths";
 
 /**
  * The check every admin page starts with (§8.1; UC-ADM-add-content 1a). No session goes

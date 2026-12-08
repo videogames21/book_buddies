@@ -3,7 +3,7 @@
 **Project:** BookBuddies
 **Team:** Team 05 — BookBuddies
 **Client:** Dr. Yang Yang
-**Version:** 0.14
+**Version:** 0.15
 
 ---
 
@@ -29,6 +29,7 @@
 | 2026-11-27 | 0.12 | Parent Note: the recommender reads only the note from profile creation for now (`OI-76`). Safety Flag and System Admin: the flag appears in the admin's flagged-content list, which is the alert, with no separate alert (team decision 2026-11-27, review of #155). | Team 05 (with Claude) |
 | 2026-12-01 | 0.13 | Child Dashboard, Gamification Badge, the child profile display and Achievement Page follow the changed `BR-kid-no-metrics`, and Parent Dashboard and Recap follow the changed `BR-recap-qualitative-only` (business rules v0.10). | Team 05 (with Claude) |
 | 2026-12-03 | 0.14 | Manual Search: told apart from the parent's favorite-book search in onboarding (`UC-REC-kid-onboarding`, use cases v0.43, issue #176). Numbered 0.14 because `main` is at 0.13 and no open pull request claims a glossary version. | Team 05 (with Claude) |
+| 2026-12-06 | 0.15 | Added Account Lookup, the admin's page for finding an account (`UC-ADM-reinstate-account` step 1), which the account page's back link names (architecture §8.2.12; design/adm.md, Open questions & risks). Numbered 0.15 because `main` is at 0.14; renumber if an open pull request claims it first. | Team 05 (with Claude) |
 
 ---
 
@@ -45,6 +46,10 @@ _**Not to be confused with:** per-book approval ("parents do not need to approve
 ### Accelerated Reader (AR / ATOS)
 
 A reading-level scale (ATOS is the AR book-level number) used, along with Lexile and others, to tag book difficulty and as one of the scales a parent may use to enter a child's optional **Reading Level**. Parents who don't know their child's level may be pointed to AR Bookfinder for reference.
+
+### Account Lookup
+
+The admin's page for finding an account (`/admin/accounts`, `UC-ADM-reinstate-account` step 1): one search box that matches exactly an account reference, or a parent's email, username or full name. A parent result shows that parent's details, status and the family's number of child accounts; a child result shows its status only, never its parents (`BR-admin-limited-view`, `OI-89`). It never lists all accounts. An account's own page goes back to it ("← Back to account lookup").
 
 ### Active User
 

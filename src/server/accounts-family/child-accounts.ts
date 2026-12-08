@@ -345,6 +345,18 @@ export async function listChildrenForFamily(familyId: string) {
 }
 
 /**
+ * How many child accounts the family has, and nothing about them: the admin's lookup and
+ * account page show the count only (`BR-admin-limited-view`, UC-ADM-reinstate-account).
+ */
+export async function countChildrenForFamily(
+  familyId: string,
+): Promise<number> {
+  return getDb()
+    .collection(CHILDREN)
+    .countDocuments({ familyId: new ObjectId(familyId) });
+}
+
+/**
  * The nickname and avatar of one child and nothing else, so a child's own session may
  * read it (§8.2.11). Callers pass the child ID from that session.
  */

@@ -123,20 +123,42 @@ export async function deleteChildRecords(
   await getDb().collection(COLLECTION).deleteMany({ childId }, { session: tx });
 }
 
+/** A notice as the parent's notifications page reads it, newest first. */
+export type StoredParentNotice = {
+  _id: ObjectId;
+  createdAt: Date;
+  /** Absent on a warning stored before the field: a false-report warning. */
+  kind?: (typeof PARENT_NOTICE_KINDS)[number];
+  reason?: ReinstatementReason;
+  childId?: string;
+  subjectParentId?: ObjectId;
+  othersStaySuspended?: true;
+};
+
 /**
- * The parent's false-report warnings, newest first: those marked with their kind and
- * those stored before `kind` existed. A reinstatement notice is not a warning, so it is
- * left out until the notifications page can show it (review of #206).
+ * The signed-in parent's own notices and no one else's (§8.1), newest first: false-report
+ * warnings, those stored before `kind` existed included, and reinstatement notices. The
+ * notifications page words each kind (UC-ADM-reinstate-account step 7); until it could,
+ * reinstatement notices were left out (review of #206).
  */
-export async function listParentWarnings(parent: ParentSession) {
+export async function listParentNotices(
+  parent: ParentSession,
+): Promise<StoredParentNotice[]> {
   return getDb()
-    .collection<{ createdAt: Date }>(COLLECTION)
+    .collection<StoredParentNotice>(COLLECTION)
     .find(
+      { recipientId: new ObjectId(parent.userId) },
       {
-        recipientId: new ObjectId(parent.userId),
-        kind: { $in: ["false-report-warning", null] },
+        projection: {
+          createdAt: 1,
+          kind: 1,
+          reason: 1,
+          childId: 1,
+          subjectParentId: 1,
+          othersStaySuspended: 1,
+        },
+        sort: { createdAt: -1, _id: -1 },
       },
-      { projection: { createdAt: 1 }, sort: { createdAt: -1 } },
     )
     .toArray();
 }

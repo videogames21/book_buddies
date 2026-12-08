@@ -23,7 +23,8 @@ export type SaveReadingProfileCode =
   | ConsentAccessCode
   | ReadingProfileErrorCode
   | "ONBOARDING_ALREADY_COMPLETE"
-  | "SAVE_FAILED";
+  | "SAVE_FAILED"
+  | "OUTCOME_UNKNOWN";
 
 /**
  * UC-REC-kid-onboarding steps 3 to 5. Session and family first, then consent, then

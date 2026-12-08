@@ -13,7 +13,7 @@ export default async function SettingsPage() {
   const step = await getOnboardingStep(session.data.familyId);
   return (
     <>
-      <ParentHeader />
+      <ParentHeader back={{ href: "/parent", page: "home" }} />
       <main>
         <h1>Account settings</h1>
         {step === "revoked" && (

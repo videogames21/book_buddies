@@ -1,6 +1,6 @@
 /*
  * A shelf screen is exactly as tall as the visible window, whatever sits around it (the
- * parent's sign-out bar, the child's privacy link). The min-height is the point below
+ * header bar, the child's privacy link). The min-height is the point below
  * which tap targets would vanish, as under heavy zoom; only then does the page scroll.
  */
 :global(body):has(.screen) {
@@ -27,10 +27,6 @@ main.screen {
   flex-direction: column;
   gap: 0.25rem;
 }
-/* The back link above the title: the screen's gap spaces it, and the books need the room. */
-:global([data-audience]) main.screen > :first-child {
-  margin-bottom: 0;
-}
 .top {
   position: relative;
   display: flex;
@@ -38,7 +34,8 @@ main.screen {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
-  margin-bottom: clamp(0rem, 3dvh, 2rem);
+  /* None on a very short window, where the books need every pixel; up to 2rem on a tall one. */
+  margin-bottom: clamp(0rem, 6dvh - 1.25rem, 2rem);
 }
 .top h1 {
   margin: 0;

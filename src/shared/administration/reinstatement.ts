@@ -90,3 +90,48 @@ export function parseReinstatement(
     },
   };
 }
+
+/**
+ * Whether the confirmation's Confirm button is enabled (5b, 2b): a reason is chosen and,
+ * when the suspension's escalation is open, its box is ticked. The action checks both
+ * again; this only keeps the button honest.
+ */
+export function canConfirmReinstatement(form: {
+  reason: string | null;
+  escalationOpen: boolean;
+  escalationAcknowledged: boolean;
+}): boolean {
+  if (
+    form.reason === null ||
+    !(REINSTATEMENT_REASONS as readonly string[]).includes(form.reason)
+  ) {
+    return false;
+  }
+  return !form.escalationOpen || form.escalationAcknowledged;
+}
+
+/**
+ * Whether a refusal leaves the account page's status possibly out of date, so the
+ * confirmation offers **Reload page** instead of Confirm: the outcome is unknown, the
+ * suspension the page showed changed, or the account is no longer suspended. Confirming
+ * again cannot succeed after any of these (review of #206).
+ */
+export function needsReloadAfter(code: string): boolean {
+  return (
+    code === "OUTCOME_UNKNOWN" ||
+    code === "SUSPENSION_CHANGED" ||
+    code === "NOT_SUSPENDED"
+  );
+}
+
+// The suspending use cases' reasons (suspend-parent-account's list; the others are not
+// designed yet). A reason not on it is shown as stored.
+const SUSPENSION_REASON_LABELS: Partial<Record<string, string>> = {
+  "repeated-false-reports": "Repeated false reports",
+  misuse: "Misuse",
+  other: "Other",
+};
+
+export function suspensionReasonLabel(reason: string): string {
+  return SUSPENSION_REASON_LABELS[reason] ?? reason;
+}

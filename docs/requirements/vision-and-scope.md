@@ -2,7 +2,7 @@
 **Project:** BookBuddies
 **Team:** 5
 **Client:** Yang Yang
-**Version:** 0.10
+**Version:** 0.11
 
 ---
 
@@ -30,6 +30,7 @@
 | 2026-10-26 | 0.8 | Added `FEAT-consent-privacy`, `FEAT-parent-book-report`, `FEAT-admin-catalog` and `FEAT-flag-review` to §4.2 and to the MVP scope in §4.3, so the COPPA rights, parent reports, catalog management and flag review each have a feature | Team 05 (cleanup with Claude) |
 | 2026-10-29 | 0.9 | Applied the client's 2026-10-28 answers (`docs/external/client-answers-10-28-2026.md`): withdrew `FEAT-kid-reflections` (children write no free text) and added `FEAT-parent-note`, `FEAT-kid-dashboard` and `FEAT-weekly-checkin`; the 24-hour parent review is dropped (`OI-16`), so `RI-review-window-unenforced` and `SM-review-compliance` are retired and `BO-parent-oversight-efficiency` is reworded; added the V1 success measures `SM-day30-retention`, `SM-weekly-active-families`, `SM-checkin-rating` and `SM-active-rating` (`OI-11`, partly answered); the seed catalog is the client's curated 134-book spreadsheet, not a Kaggle or GitHub dataset (`OI-1`); the child's real name is no longer stored (`OI-23`); flagging covers parent notes only, with a word list and human review (`OI-18`, `OI-19`); parents confirm finished books; the current version is a limited prototype built with a broader release in mind; updated the to-be flow, risks, assumptions, stakeholders, features and MVP scope to match | Team 05 (with Claude) |
 | 2026-12-01 | 0.10 | `FEAT-kid-dashboard` and `FEAT-reading-identity-badges` follow the changed `BR-kid-no-metrics` (business rules v0.10); the dashboard no longer waits on `OI-31`, and `FEAT-recap-adult` follows the changed `BR-recap-qualitative-only`. | Team 05 (with Claude) |
+| 2026-12-07 | 0.11 | Noted under §4.3 that `v1.0.0` does not meet all of the MVP; no scope change | Grayson Whittingham, Claude |
 
 ---
 
@@ -251,6 +252,8 @@ _The client described this MVP as "bare-bones: working recommendation flow + bas
 **In scope for the MVP:** `FEAT-onboarding-profile`, `FEAT-recommendation-quiz`, `FEAT-shelf`, `FEAT-ratings`, `FEAT-parent-note`, `FEAT-kid-dashboard`, `FEAT-weekly-checkin`, `FEAT-parent-suggest-book`, `FEAT-manual-search`, `FEAT-reading-level-input`, `FEAT-parent-account-linking`, `FEAT-parent-review-dashboard`, `FEAT-admin-pii-segregation`, `FEAT-book-tagging`, `FEAT-consent-privacy`, `FEAT-parent-book-report`, `FEAT-admin-catalog`, `FEAT-flag-review`, `FEAT-recap-adult`
 
 _Two of these MVP features carry an open question that should be closed before they're built, not after (see section 4.2 for detail): `FEAT-admin-pii-segregation` (`OI-15`, whether the client confirms the flagged-note exception) and `FEAT-weekly-checkin` (`OI-30`, how and when it is delivered). `FEAT-parent-review-dashboard` is settled now that the 24-hour review is dropped (`OI-16`), and `FEAT-ratings` was settled on 2026-10-07 (`OI-17`). `FEAT-book-tagging` is in MVP scope because the client's curated seed catalog removes most of the manual-tagging burden (`OI-1` resolved)._
+
+_2026-12-07: the MVP scope above is unchanged, but `v1.0.0` does not meet all of it. The gaps are the MVP items marked `Spring` in [traceability.md](../traceability.md); see the 2026-12-07 row in [Team_Decisions.md](../Team_Decisions.md)._
 
 **Explicitly out of scope for the MVP:**
 - `FEAT-ai-recommendation` (deferred to a later release): Rules-based only for the MVP; ML re-ranking is an explicit later phase per both the client and the team's own risk mitigation (`RI-scope-creep-ai`).

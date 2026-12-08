@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseReinstatement } from "./reinstatement";
+import {
+  canConfirmReinstatement,
+  needsReloadAfter,
+  parseReinstatement,
+  suspensionReasonLabel,
+} from "./reinstatement";
 
 // UC-ADM-reinstate-account 5b and validation (design/adm.md, Tests).
 
@@ -75,5 +80,62 @@ describe("parseReinstatement", () => {
       escalationAcknowledged: "on",
     });
     expect(parsed.ok && parsed.data.escalationAcknowledged).toBe(false);
+  });
+});
+
+describe("canConfirmReinstatement (5b, 2b)", () => {
+  const form = {
+    reason: "other" as string | null,
+    escalationOpen: false,
+    escalationAcknowledged: false,
+  };
+
+  it("is disabled until a reason on the list is chosen", () => {
+    expect(canConfirmReinstatement({ ...form, reason: null })).toBe(false);
+    expect(canConfirmReinstatement({ ...form, reason: "x" })).toBe(false);
+    expect(canConfirmReinstatement(form)).toBe(true);
+  });
+
+  it("with an open escalation, stays disabled until the box is ticked", () => {
+    expect(canConfirmReinstatement({ ...form, escalationOpen: true })).toBe(
+      false,
+    );
+    expect(
+      canConfirmReinstatement({
+        ...form,
+        escalationOpen: true,
+        escalationAcknowledged: true,
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("suspensionReasonLabel", () => {
+  it("labels the suspend-parent-account reasons and shows any other as stored", () => {
+    expect(suspensionReasonLabel("repeated-false-reports")).toBe(
+      "Repeated false reports",
+    );
+    expect(suspensionReasonLabel("conduct")).toBe("conduct");
+  });
+});
+
+describe("needsReloadAfter (review of #206)", () => {
+  it("offers a reload when the page's status may be out of date", () => {
+    expect(needsReloadAfter("OUTCOME_UNKNOWN")).toBe(true);
+    expect(needsReloadAfter("SUSPENSION_CHANGED")).toBe(true);
+    expect(needsReloadAfter("NOT_SUSPENDED")).toBe(true);
+  });
+
+  it("keeps Confirm for a refusal the admin can fix in the pop-up or that a retry may clear", () => {
+    for (const code of [
+      "REASON_REQUIRED",
+      "ESCALATION_CONFIRMATION_REQUIRED",
+      "REINSTATE_FAILED",
+      "MAIN_PARENT_SUSPENDED",
+      "CONSENT_NOT_CONFIRMED",
+      "ACCOUNT_NOT_FOUND",
+    ]) {
+      expect(needsReloadAfter(code)).toBe(false);
+    }
   });
 });

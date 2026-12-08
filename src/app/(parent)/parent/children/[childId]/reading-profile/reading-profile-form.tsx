@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type SubmitEvent } from "react";
 import type { PickerBook } from "@/server/catalog/books";
+import { SAVE_OUTCOME_UNKNOWN_MESSAGE } from "@/shared/recommendation/reading-profile";
 import { saveReadingProfile } from "./actions";
 import { FavoriteBookPicker } from "./favorite-book-picker";
-import { onboardingCompletePath } from "./paths";
+import { onboardingCompletePath, PARENT_HOME_PATH } from "./paths";
 import {
   firstErrorCode,
   READING_PROFILE_MESSAGES,
@@ -74,13 +76,16 @@ export function ReadingProfileForm({
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 1a: another tab or parent saved first, or a retry after OUTCOME_UNKNOWN found the
+  // first save applied. The form then says so, links home and does not save again.
+  const [alreadySaved, setAlreadySaved] = useState(false);
 
   const toggle = (list: string[], value: string) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
   async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current || !agreed) return;
+    if (inFlight.current || !agreed || alreadySaved) return;
     const input = {
       childId,
       interests: chosenInterests,
@@ -101,14 +106,20 @@ export function ReadingProfileForm({
         return;
       }
       inFlight.current = false;
+      if (result.error.code === "ONBOARDING_ALREADY_COMPLETE") {
+        setError(null);
+        setAlreadySaved(true);
+        return;
+      }
       setError(
         result.error.errorId
           ? `${result.error.message} (Error ID: ${result.error.errorId})`
           : result.error.message,
       );
     } catch {
+      // The call may have failed after the save ran, so this is not "nothing was saved".
       inFlight.current = false;
-      setError("We couldn't save the reading profile. Please try again.");
+      setError(SAVE_OUTCOME_UNKNOWN_MESSAGE);
     } finally {
       setSubmitting(false);
     }
@@ -160,9 +171,15 @@ export function ReadingProfileForm({
           {error}
         </p>
       ) : null}
+      {alreadySaved ? (
+        <p className={styles.error} role="alert">
+          This reading profile has already been saved.{" "}
+          <Link href={PARENT_HOME_PATH}>Back to home</Link>
+        </p>
+      ) : null}
 
       <div className={styles.actions}>
-        <button type="submit" disabled={submitting || !agreed}>
+        <button type="submit" disabled={submitting || !agreed || alreadySaved}>
           {submitting ? "Saving…" : "Save"}
         </button>
       </div>

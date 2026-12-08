@@ -2,6 +2,7 @@ import { ClientSession, MongoNetworkTimeoutError, ObjectId } from "mongodb";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { insertBook } from "../../../tests/fixtures/catalog";
 import { resetDatabase } from "../../../tests/integration/db";
+import { resetClock, setClock } from "@/server/lib/clock";
 import { getDb, withTransaction } from "@/server/lib/db";
 import {
   addBook,
@@ -34,7 +35,10 @@ const audits = () =>
     .countDocuments({ event: "catalog.book_edited" });
 
 beforeEach(resetDatabase);
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  resetClock();
+  vi.restoreAllMocks();
+});
 
 it("saves incomplete drafts and publishes only complete ones without replacing imported fields", async () => {
   const id = await insertBook("draft", "Old", {
@@ -155,6 +159,84 @@ it("detects a block after the editor opened and preserves block metadata on Save
     },
   });
   expect(await audits()).toBe(1);
+});
+
+it("refuses to return a blocked or draft book to draft even with missing tags", async () => {
+  for (const status of ["blocked", "draft"] as const) {
+    const id = await insertBook(status);
+    const before = await readBookForAdmin(admin, id);
+    expect(
+      await editBook(admin, {
+        id,
+        intent: "confirm-draft",
+        revision: 0,
+        fields: { ...fields, genres: [] },
+      }),
+    ).toMatchObject({ ok: false, error: { code: "INVALID_INTENT" } });
+    expect(await readBookForAdmin(admin, id)).toEqual(before);
+  }
+  expect(await audits()).toBe(0);
+});
+
+it("clears stored optional fields and writes an audit for the edited book at the app clock time", async () => {
+  const id = await insertBook("draft", "Before edit", {
+    subjects: ["animals"],
+    readingLevel: "650L",
+    customTags: ["cute"],
+  });
+  const at = new Date("2026-03-01T10:00:00Z");
+  setClock(() => at);
+  await expect(
+    editBook(admin, {
+      id,
+      intent: "save",
+      revision: 0,
+      fields: {
+        ...fields,
+        genres: [],
+        subjects: [],
+        format: "",
+        readingLevel: "",
+        customTags: [],
+      },
+    }),
+  ).resolves.toMatchObject({ ok: true, data: { kind: "saved" } });
+  const stored = await getDb()
+    .collection<{ _id: string }>("books")
+    .findOne({ _id: id });
+  expect(stored).toMatchObject({
+    _id: id,
+    title: fields.title,
+    lastEditedAt: at,
+    lastEditedBy: admin.userId,
+    catalogRevision: 1,
+  });
+  for (const key of [
+    "genres",
+    "subjects",
+    "format",
+    "readingLevel",
+    "customTags",
+  ])
+    expect(stored).not.toHaveProperty(key);
+  const entries = await getDb()
+    .collection("auditLog")
+    .find({ event: "catalog.book_edited" })
+    .toArray();
+  expect(entries).toMatchObject([
+    { recordId: id, actorId: admin.userId, actorRole: "admin" },
+  ]);
+});
+
+it("returns BOOK_NOT_FOUND for a missing book without writing an audit", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  await expect(
+    editBook(admin, { id, intent: "save", revision: 0, fields }),
+  ).resolves.toMatchObject({
+    ok: false,
+    error: { code: "BOOK_NOT_FOUND" },
+  });
+  expect(await audits()).toBe(0);
 });
 
 it("links a duplicate without updating the attempted book or writing an edit audit", async () => {

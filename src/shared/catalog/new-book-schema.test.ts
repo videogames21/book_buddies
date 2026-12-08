@@ -392,6 +392,19 @@ describe("buildEditableBookSchema", () => {
       expect(result.book).not.toHaveProperty(field);
   });
 
+  it("rejects an invalid required tag instead of treating it as absent", () => {
+    const result = edit.safeParse({
+      ...valid,
+      genres: ["fantasy", "invented genre"],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(newBookErrorOf(result.error)).toEqual({
+        code: "INVALID_TAG",
+        field: "genres",
+      });
+  });
+
   it("does not let a missing tag hide a later invalid field", () => {
     const result = edit.safeParse({
       ...valid,

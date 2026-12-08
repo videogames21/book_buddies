@@ -14,6 +14,7 @@ import { resetDatabase } from "../../../tests/integration/db";
 const hooks = vi.hoisted(
   (): {
     insertError?: Error;
+    updateError?: Error;
     findError?: Error;
     auditError?: Error;
     auditThenError?: Error;
@@ -31,6 +32,9 @@ vi.mock("./books-collection", async (importOriginal) => {
           const failure = hooks.insertError;
           if (property === "insertOne" && failure)
             return () => Promise.reject(failure);
+          const updateFailure = hooks.updateError;
+          if (property === "findOneAndUpdate" && updateFailure)
+            return () => Promise.reject(updateFailure);
           const lookupFailure = hooks.findError;
           if (property === "findOne" && lookupFailure)
             return () => Promise.reject(lookupFailure);
@@ -89,6 +93,7 @@ beforeEach(async () => {
   await resetDatabase();
   setClock(() => NOW);
   hooks.insertError = undefined;
+  hooks.updateError = undefined;
   hooks.findError = undefined;
   hooks.auditError = undefined;
   hooks.auditThenError = undefined;
@@ -204,6 +209,31 @@ describe("5a both keys disagree", () => {
       error: { code: "BOOK_ALREADY_EXISTS" },
     });
   });
+});
+
+it("returns the edit duplicate error when the conflicting book is unavailable", async () => {
+  const id = await insertBook("draft", "Before edit");
+  const before = await readBookForAdmin(ADMIN, id);
+  hooks.updateError = new MongoServerError({
+    message: "E11000 duplicate key",
+    code: 11000,
+    keyPattern: { isbn: 1 },
+  });
+  await expect(
+    editBook(ADMIN, {
+      id,
+      revision: 0,
+      intent: "save",
+      fields: { ...newBook(), noIsbn: false },
+    }),
+  ).resolves.toMatchObject({
+    ok: false,
+    error: { code: "BOOK_ALREADY_EXISTS" },
+  });
+  expect(await readBookForAdmin(ADMIN, id)).toEqual(before);
+  expect(await audit().countDocuments({ event: "catalog.book_edited" })).toBe(
+    0,
+  );
 });
 
 it("rolls back both an edit and its audit if the audit append fails", async () => {

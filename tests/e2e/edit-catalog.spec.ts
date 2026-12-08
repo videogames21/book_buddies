@@ -54,6 +54,11 @@ for (const width of [320, 1280]) {
     await page.getByLabel("Title").press("Enter");
     await expect(page.getByRole("status")).toHaveText("Book saved.");
     await expect(page.getByText("Status: Draft")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Title")).toHaveValue(
+      `Updated editor book ${width}`,
+    );
+    await expect(page.getByText("Status: Draft")).toBeVisible();
     await page.getByRole("button", { name: "Publish" }).click();
     await expect(page.getByRole("status")).toHaveText("Book published.");
     await expect(page.getByText("Status: Active")).toBeVisible();

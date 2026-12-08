@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { revalidatePath } from "next/cache";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { insertBook } from "../../../../../../tests/fixtures/catalog";
 import {
@@ -28,6 +29,7 @@ beforeEach(resetDatabase);
 afterEach(() => {
   mockedAuth.mockReset();
   endSession.mockReset();
+  vi.mocked(revalidatePath).mockReset();
   vi.restoreAllMocks();
 });
 
@@ -61,6 +63,7 @@ it("rejects malformed request metadata before writing", async () => {
   mockedAuth.mockResolvedValue({ user: { id: userId } });
   for (const input of [
     { id, revision: -1, intent: "save", fields: {} },
+    { id, revision: 0.5, intent: "save", fields: {} },
     { id, revision: 0, intent: "archive", fields: {} },
     { id, revision: 0, intent: "save", fields: [] },
   ]) {
@@ -70,6 +73,37 @@ it("rejects malformed request metadata before writing", async () => {
     });
   }
   expect(await getDb().collection("auditLog").countDocuments()).toBe(0);
+});
+
+it("revalidates the Catalog list and editor only after a saved edit", async () => {
+  const id = await insertBook("draft");
+  const { userId } = await insertUserWithRole("admin");
+  mockedAuth.mockResolvedValue({ user: { id: userId } });
+  const request = {
+    id,
+    revision: 0,
+    intent: "save",
+    fields: {
+      title: "Edited draft",
+      author: "A. Writer",
+      year: "2001",
+      noIsbn: true,
+    },
+  };
+  expect(await editCatalogBook(request)).toMatchObject({
+    ok: true,
+    data: { kind: "saved" },
+  });
+  expect(vi.mocked(revalidatePath).mock.calls).toEqual([
+    ["/admin/catalog"],
+    [`/admin/catalog/${id}`],
+  ]);
+  vi.mocked(revalidatePath).mockClear();
+  expect(await editCatalogBook(request)).toMatchObject({
+    ok: true,
+    data: { kind: "stale" },
+  });
+  expect(revalidatePath).not.toHaveBeenCalled();
 });
 
 it("ends a signed-in admin's session", async () => {

@@ -987,6 +987,21 @@ it("requires complete tags only on active catalog books", async () => {
         },
       ),
     ).resolves.toMatchObject({ modifiedCount: 1 });
+
+    // Missing just one tag must also be refused, not merely an entirely untagged book.
+    for (const field of [
+      "genres",
+      "moods",
+      "format",
+      "length",
+      "ageMin",
+      "ageMax",
+      "readingChallenge",
+    ]) {
+      await expect(
+        books.updateOne({ _id: partial._id }, { $unset: { [field]: "" } }),
+      ).rejects.toMatchObject({ code: 121 });
+    }
   } finally {
     await books.deleteOne({ _id: partial._id });
   }

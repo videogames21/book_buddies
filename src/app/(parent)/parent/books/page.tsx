@@ -1,4 +1,5 @@
 import { listPickerBooks } from "@/server/catalog/books";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 import { requireSuggestingParent } from "./access";
 import { BookList } from "./book-list";
 
@@ -10,5 +11,11 @@ export const metadata = { title: "Suggest a book · BookBuddies" };
 
 export default async function BooksPage() {
   await requireSuggestingParent();
-  return <BookList books={await listPickerBooks()} />;
+  const books = await listPickerBooks();
+  return (
+    <>
+      <ParentHeader />
+      <BookList books={books} />
+    </>
+  );
 }

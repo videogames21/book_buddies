@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { requireParent } from "@/server/identity-access/sessions";
 import { getBatchForReview } from "@/server/recommendation/batches";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 import { BatchReview } from "./batch-review";
 
 // UC-REC-parent-review steps 2-3. Read on every load, so a removal by the other parent, a
@@ -24,8 +25,11 @@ export default async function BatchReviewPage({
   const view = await getBatchForReview(session.data.familyId, childId, batchId);
   if (!view) notFound();
   return (
-    <BatchReview
-      view={{ ...view, handoffDeadline: view.handoffDeadline.toISOString() }}
-    />
+    <>
+      <ParentHeader />
+      <BatchReview
+        view={{ ...view, handoffDeadline: view.handoffDeadline.toISOString() }}
+      />
+    </>
   );
 }

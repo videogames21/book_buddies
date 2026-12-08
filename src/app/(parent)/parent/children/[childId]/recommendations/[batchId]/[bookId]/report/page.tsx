@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 import { ReportForm } from "../../../../report-book/report-form";
 import styles from "../../../../report-book/report.module.css";
 import { batchReportPageView } from "./view";
@@ -21,25 +21,30 @@ export default async function BatchReportBookPage({
   if ("notFound" in view) notFound();
 
   return (
-    <main className={styles.page}>
-      {view.state === "alreadyReported" ? (
-        <section className={styles.panel}>
-          <h1>Already reported</h1>
-          <p>This book has already been reported for {view.nickname}.</p>
-          <Link href={view.batchPath}>
-            Back to {view.nickname}’s recommendations
-          </Link>
-        </section>
-      ) : (
-        <ReportForm
-          childId={view.childId}
-          bookId={view.bookId}
-          title={view.title}
-          nickname={view.nickname}
-          backPath={view.batchPath}
-          entry="batch"
-        />
-      )}
-    </main>
+    <>
+      <ParentHeader
+        back={{
+          href: view.batchPath,
+          page: `${view.nickname}’s recommendations`,
+        }}
+      />
+      <main className={styles.page}>
+        {view.state === "alreadyReported" ? (
+          <section className={styles.panel}>
+            <h1>Already reported</h1>
+            <p>This book has already been reported for {view.nickname}.</p>
+          </section>
+        ) : (
+          <ReportForm
+            childId={view.childId}
+            bookId={view.bookId}
+            title={view.title}
+            nickname={view.nickname}
+            backPath={view.batchPath}
+            entry="batch"
+          />
+        )}
+      </main>
+    </>
   );
 }

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type SubmitEvent } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import type { PickerBook } from "@/server/catalog/books";
 import { SAVE_OUTCOME_UNKNOWN_MESSAGE } from "@/shared/recommendation/reading-profile";
 import { saveReadingProfile } from "./actions";
@@ -178,11 +180,17 @@ export function ReadingProfileForm({
         </p>
       ) : null}
 
-      <div className={styles.actions}>
-        <button type="submit" disabled={submitting || !agreed || alreadySaved}>
-          {submitting ? "Saving…" : "Save"}
-        </button>
-      </div>
+      <ActionRow
+        main={
+          <button
+            type="submit"
+            className={buttonClass("primary")}
+            disabled={submitting || !agreed || alreadySaved}
+          >
+            {submitting ? "Saving…" : "Save"}
+          </button>
+        }
+      />
     </form>
   );
 }

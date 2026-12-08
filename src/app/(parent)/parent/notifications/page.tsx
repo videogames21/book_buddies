@@ -10,6 +10,7 @@ import {
   type StoredParentNotice,
 } from "@/server/notification/parent-warnings";
 import { REINSTATEMENT_REASON_LABELS } from "@/shared/administration/reinstatement";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 import { NoticeList } from "./notice-list";
 
 const FALSE_REPORT_WARNING =
@@ -78,5 +79,10 @@ export default async function ParentNotifications() {
       });
     }
   }
-  return <NoticeList notices={notices} />;
+  return (
+    <>
+      <ParentHeader back={{ href: "/parent", page: "home" }} />
+      <NoticeList notices={notices} />
+    </>
+  );
 }

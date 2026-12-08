@@ -40,14 +40,6 @@ main.screen {
   gap: 0.25rem 0.75rem;
   margin-bottom: clamp(0rem, 3dvh, 2rem);
 }
-/* The parent's title shares the top line with the buttons of the bar, where both fit. */
-@media (min-width: 48rem) {
-  .besideBar {
-    min-height: 2.5rem;
-    margin-top: 0.5rem;
-    padding-right: 28rem;
-  }
-}
 .top h1 {
   margin: 0;
   font-size: clamp(1.1rem, 4dvh, 2rem);

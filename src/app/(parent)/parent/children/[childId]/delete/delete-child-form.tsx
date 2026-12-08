@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState, type SubmitEvent } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import { deleteChildAccount } from "./actions";
 import styles from "./delete-child.module.css";
 
@@ -23,7 +25,6 @@ export function DeleteChildForm({
       <section className={styles.done} aria-live="polite">
         <h2>The account was deleted</h2>
         <p>The account and all of the child’s information have been deleted.</p>
-        <Link href="/parent">Back to home</Link>
       </section>
     );
   }
@@ -90,10 +91,23 @@ export function DeleteChildForm({
           {error}
         </p>
       ) : null}
-      <button type="submit" disabled={pending}>
-        {pending ? "Deleting…" : "Delete this child’s account"}
-      </button>
-      <Link href="/parent">Cancel</Link>
+      {/* Deleting is the main action, styled as destructive (§8.2.12). */}
+      <ActionRow
+        main={
+          <button
+            type="submit"
+            className={buttonClass("danger")}
+            disabled={pending}
+          >
+            {pending ? "Deleting…" : "Delete this child’s account"}
+          </button>
+        }
+        secondary={
+          <Link className={buttonClass("secondary")} href="/parent">
+            Cancel
+          </Link>
+        }
+      />
     </form>
   );
 }

@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type SubmitEvent } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import { AVATAR_KEYS, avatarSrc } from "@/server/accounts-family/avatars";
 import { GRADES } from "@/server/accounts-family/grades";
 import type { CreatedChild } from "@/server/accounts-family/child-accounts";
@@ -155,14 +157,19 @@ export function NewChildForm({
           <strong>Tell your child to log in with these credentials.</strong>{" "}
           Write them down now: the password is shown only once.
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            router.push(readingProfilePath(created.childId));
-          }}
-        >
-          I&apos;ve noted them, continue
-        </button>
+        <ActionRow
+          main={
+            <button
+              type="button"
+              className={buttonClass("primary")}
+              onClick={() => {
+                router.push(readingProfilePath(created.childId));
+              }}
+            >
+              I&apos;ve noted them, continue
+            </button>
+          }
+        />
       </section>
     );
   }
@@ -389,12 +396,22 @@ export function NewChildForm({
         </p>
       ) : null}
 
-      <div className={styles.actions}>
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Creating…" : "Create account"}
-        </button>
-        <Link href={DASHBOARD_PATH}>Cancel</Link>
-      </div>
+      <ActionRow
+        main={
+          <button
+            type="submit"
+            className={buttonClass("primary")}
+            disabled={submitting}
+          >
+            {submitting ? "Creating…" : "Create account"}
+          </button>
+        }
+        secondary={
+          <Link className={buttonClass("secondary")} href={DASHBOARD_PATH}>
+            Cancel
+          </Link>
+        }
+      />
     </form>
   );
 }

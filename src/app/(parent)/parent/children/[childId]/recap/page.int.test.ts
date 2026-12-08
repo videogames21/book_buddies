@@ -12,6 +12,11 @@ import {
 import { resetDatabase } from "../../../../../../../tests/integration/db";
 
 vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
+// The header's Sign out reads the router; a server render has none mounted.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+}));
 
 const { default: RecapPage } = await import("./page");
 const { auth } = await import("@/server/identity-access/auth");

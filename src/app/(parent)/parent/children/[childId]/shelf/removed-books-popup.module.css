@@ -14,9 +14,9 @@
   gap: 0.75rem;
 }
 
-/* The parent bar shrinks its buttons on a phone held upright; this one matches. */
-@media (max-width: 30rem) {
-  .opener {
-    font-size: min(0.85rem, 3.8vw);
-  }
+/* Removed confirmed books and Sort, beside the title where they fit. */
+.opener {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

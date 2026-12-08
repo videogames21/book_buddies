@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ActionRow } from "@/app/_components/action-row";
 import { buttonClass } from "@/app/_components/buttons";
 import { BLOCK_REASONS } from "@/shared/catalog/block-reasons";
+import { CATALOG_PATH } from "../catalog/paths";
 import { saveBookDecision } from "./actions";
 
 export function DecisionForm({
@@ -56,7 +57,7 @@ export function DecisionForm({
         secondary={
           <Link
             className={buttonClass("secondary")}
-            href={entry === "catalog" ? "/admin/catalog" : "/admin/reports"}
+            href={entry === "catalog" ? CATALOG_PATH : "/admin/reports"}
           >
             Cancel
           </Link>

@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { buttonClass } from "@/app/_components/buttons";
 import { listBooksForAdmin, type AdminBookRow } from "@/server/catalog/books";
+import { AdminHeader } from "../admin-header";
 import { NEW_BOOK_PATH, requireAdminPage } from "../access";
 import styles from "./catalog.module.css";
 
@@ -35,12 +37,14 @@ export default async function CatalogListPage({
   const books = await listBooksForAdmin(admin);
   const { decision } = await searchParams;
 
-  return (
+  // The header after the admin check (§8.1, §8.2.12); the catalog is a starting page, so
+  // it has no back link.
+  const page = (
     <main className={styles.page}>
       <h1>Catalog</h1>
       {decision === "blocked" && <p role="status">Book blocked.</p>}
       <p>
-        <Link className={styles.button} href={NEW_BOOK_PATH}>
+        <Link className={buttonClass("primary")} href={NEW_BOOK_PATH}>
           Add Book
         </Link>
       </p>
@@ -84,5 +88,11 @@ export default async function CatalogListPage({
         </div>
       )}
     </main>
+  );
+  return (
+    <>
+      <AdminHeader />
+      {page}
+    </>
   );
 }

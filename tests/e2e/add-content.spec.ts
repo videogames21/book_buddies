@@ -82,6 +82,22 @@ test("4a: a missing title shows an inline error and keeps the entries", async ({
   await expect(page.getByLabel("Author")).toHaveValue("A. Writer");
 });
 
+test("§8.2.12: the catalog pages and the reported books show Sign out, and Add a book and the reported books go back to the Catalog (#216)", async ({
+  page,
+  context,
+}) => {
+  await signInWithRole(context, "admin");
+  await page.goto("/admin/catalog");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
+  for (const path of ["/admin/catalog/new", "/admin/reports"]) {
+    await page.goto(path);
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await page.getByRole("link", { name: "Back to Catalog" }).click();
+    await expect(page).toHaveURL(/\/admin\/catalog$/);
+  }
+});
+
 test("3a: leaving the form without saving writes nothing", async ({
   page,
   context,

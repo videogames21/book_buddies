@@ -1,4 +1,3 @@
-import { Shell } from "@/app/_components/shell";
 import { requireAdminPage } from "../access";
 import { AdminHeader } from "../admin-header";
 import { AccountLookup } from "./account-lookup";
@@ -13,11 +12,12 @@ import { AccountLookup } from "./account-lookup";
 export default async function AccountLookupPage() {
   await requireAdminPage();
   return (
-    <Shell audience="admin" header={<AdminHeader />}>
+    <>
+      <AdminHeader />
       <main>
         <h1>Account lookup</h1>
         <AccountLookup />
       </main>
-    </Shell>
+    </>
   );
 }

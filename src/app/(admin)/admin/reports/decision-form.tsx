@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import { BLOCK_REASONS } from "@/shared/catalog/block-reasons";
 import { saveBookDecision } from "./actions";
 
@@ -49,11 +51,25 @@ export function DecisionForm({
           Confirm this decision
         </label>
       </p>
-      <button disabled={pending}>{label}</button>{" "}
-      <Link href={entry === "catalog" ? "/admin/catalog" : "/admin/reports"}>
-        Cancel
-      </Link>
       {result && !result.ok && <p role="alert">{result.error.message}</p>}
+      <ActionRow
+        secondary={
+          <Link
+            className={buttonClass("secondary")}
+            href={entry === "catalog" ? "/admin/catalog" : "/admin/reports"}
+          >
+            Cancel
+          </Link>
+        }
+        main={
+          <button
+            className={buttonClass(kind === "block" ? "danger" : "primary")}
+            disabled={pending}
+          >
+            {label}
+          </button>
+        }
+      />
     </form>
   );
 }

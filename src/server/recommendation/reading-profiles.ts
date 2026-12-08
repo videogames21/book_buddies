@@ -47,6 +47,8 @@ type ProfileRefusalCode =
   | "ONBOARDING_ALREADY_COMPLETE"
   | "INVALID_BOOK";
 
+// ONBOARDING_ALREADY_COMPLETE's message does not reach the parent from the form, which
+// shows its own 1a sentence ("This reading profile has already been saved.").
 const REFUSAL_MESSAGES: Record<ProfileRefusalCode, string> = {
   CHILD_NOT_FOUND: "We couldn't find that child.",
   CONSENT_NOT_CONFIRMED: SAVE_CONSENT_MESSAGE,

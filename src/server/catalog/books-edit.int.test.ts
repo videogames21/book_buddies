@@ -220,12 +220,11 @@ it("clears stored optional fields and writes an audit for the edited book at the
   ])
     expect(stored).not.toHaveProperty(key);
   const entries = await getDb()
-    .collection("auditLog")
+    .collection<{ actorId: ObjectId; event: string }>("auditLog")
     .find({ event: "catalog.book_edited" })
     .toArray();
-  expect(entries).toMatchObject([
-    { recordId: id, actorId: admin.userId, actorRole: "admin" },
-  ]);
+  expect(entries).toMatchObject([{ recordId: id, actorRole: "admin" }]);
+  expect(entries[0]?.actorId.toHexString()).toBe(admin.userId);
 });
 
 it("returns BOOK_NOT_FOUND for a missing book without writing an audit", async () => {

@@ -1,5 +1,5 @@
 import "server-only";
-import { MongoServerError, ObjectId } from "mongodb";
+import { MongoError, MongoServerError, ObjectId } from "mongodb";
 import { listExcludedBookIds } from "@/server/accounts-family/book-reports";
 import {
   getChildForFamily,
@@ -16,6 +16,7 @@ import { fail, ok, type ActionResult } from "@/server/lib/action-result";
 import { now } from "@/server/lib/clock";
 import { getDb, withTransaction, type Tx } from "@/server/lib/db";
 import { logUnexpectedError } from "@/server/lib/log";
+import { SAVE_OUTCOME_UNKNOWN_MESSAGE } from "@/shared/recommendation/reading-profile";
 import { catalogKeysForInterest, type InterestKey } from "./interests";
 import { READING_PROFILES } from "./reading-profile-schema";
 
@@ -36,15 +37,22 @@ export type SaveOnboardingProfileCode =
   | "CONSENT_NOT_CONFIRMED"
   | "INVALID_BOOK"
   | "ONBOARDING_ALREADY_COMPLETE"
-  | "SAVE_FAILED";
+  | "SAVE_FAILED"
+  | "OUTCOME_UNKNOWN";
 
 /** The refusals a save can meet inside its transaction; each aborts it. */
 type ProfileRefusalCode =
-  "CHILD_NOT_FOUND" | "CONSENT_NOT_CONFIRMED" | "INVALID_BOOK";
+  | "CHILD_NOT_FOUND"
+  | "CONSENT_NOT_CONFIRMED"
+  | "ONBOARDING_ALREADY_COMPLETE"
+  | "INVALID_BOOK";
 
+// ONBOARDING_ALREADY_COMPLETE's message does not reach the parent from the form, which
+// shows its own 1a sentence ("This reading profile has already been saved.").
 const REFUSAL_MESSAGES: Record<ProfileRefusalCode, string> = {
   CHILD_NOT_FOUND: "We couldn't find that child.",
   CONSENT_NOT_CONFIRMED: SAVE_CONSENT_MESSAGE,
+  ONBOARDING_ALREADY_COMPLETE: "Onboarding is already complete for this child.",
   INVALID_BOOK:
     "One of the books you chose is not in the catalog. Please choose again.",
 };
@@ -73,10 +81,15 @@ const DUPLICATE_KEY = 11000;
  * (1) lockChildForWrite, so a save racing the child's deletion leaves no profile
  *     (UC-PAR-delete-kid-account);
  * (2) lockConsentForWrite, so a save racing a revocation saves nothing (PRE-4, 5b);
- * (3) every chosen book is an active catalog book, and (4) none is excluded for this
+ * (3) no profile exists yet for the child (1a), read before the books so that a stale
+ *     retry whose book has since left the catalog meets 1a, not 4a;
+ * (4) every chosen book is an active catalog book, and (5) none is excluded for this
  *     child (4a, KD-book-exclusion), both read after the locks;
- * (5) one insert that the unique `childId` index refuses if a completed profile exists,
+ * (6) one insert that the unique `childId` index refuses if a completed profile exists,
  *     so two simultaneous saves leave one (1a).
+ * An error whose commit result is unknown is `OUTCOME_UNKNOWN`, because the profile may
+ * have been saved; saving again then saves it or meets 1a (5a, design/rec.md Key
+ * decisions). Any other error means nothing was committed and is `SAVE_FAILED`.
  */
 export async function saveOnboardingProfile(
   session: ParentSession,
@@ -94,6 +107,16 @@ export async function saveOnboardingProfile(
       }
       if (!(await lockConsentForWrite(tx, session.familyId))) {
         throw new ProfileRefusal("CONSENT_NOT_CONFIRMED");
+      }
+      if (
+        await getDb()
+          .collection<ReadingProfileDocument>(READING_PROFILES)
+          .findOne(
+            { childId, onboardingComplete: true },
+            { projection: { _id: 1 }, session: tx },
+          )
+      ) {
+        throw new ProfileRefusal("ONBOARDING_ALREADY_COMPLETE");
       }
       const active = new Set(
         await findActiveBookIds(input.favoriteBookIds, tx),
@@ -126,13 +149,20 @@ export async function saveOnboardingProfile(
     if (err instanceof MongoServerError && err.code === DUPLICATE_KEY) {
       return fail(
         "ONBOARDING_ALREADY_COMPLETE",
-        "Onboarding is already complete for this child.",
+        REFUSAL_MESSAGES.ONBOARDING_ALREADY_COMPLETE,
       );
+    }
+    const errorId = logUnexpectedError("saveOnboardingProfile", err);
+    if (
+      err instanceof MongoError &&
+      err.hasErrorLabel("UnknownTransactionCommitResult")
+    ) {
+      return fail("OUTCOME_UNKNOWN", SAVE_OUTCOME_UNKNOWN_MESSAGE, errorId);
     }
     return fail(
       "SAVE_FAILED",
       "We couldn't save the reading profile. Nothing was saved; please try again.",
-      logUnexpectedError("saveOnboardingProfile", err),
+      errorId,
     );
   }
 }

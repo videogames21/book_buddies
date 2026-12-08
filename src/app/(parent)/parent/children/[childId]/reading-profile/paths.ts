@@ -4,6 +4,6 @@
 export const onboardingCompletePath = (childId: string) =>
   `/parent/children/${childId}/onboarding-complete`;
 
-// The parent's home page is not built yet (UC-PAR-onboarding). Until it is, the
-// "already complete" error shows with no link back; set this to the route then.
-export const PARENT_HOME_PATH: string | null = null;
+// The parent's home page, linked from the "already complete" errors (1a): the page's,
+// and the form's when a save meets a profile saved elsewhere.
+export const PARENT_HOME_PATH = "/parent";

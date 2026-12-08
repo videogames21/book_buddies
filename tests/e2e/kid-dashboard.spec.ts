@@ -82,7 +82,7 @@ test("a child lands on the dashboard at home, sees the three sections, taps a re
   await expect(page).toHaveURL(/\/child$/);
   await page.getByRole("link", { name: "My Shelf", exact: true }).click();
   await expect(page).toHaveURL(/\/child\/shelf$/);
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Back to home" }).click();
   await expect(page).toHaveURL(/\/child$/);
 });
 

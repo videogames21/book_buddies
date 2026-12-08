@@ -2,10 +2,10 @@
   width: min(30rem, calc(100vw - 1rem));
   max-height: calc(100dvh - 1rem);
   padding: 0;
-  border: 2px solid #2f4f45;
+  border: var(--border-control) solid var(--color-brand);
   border-radius: 1rem;
-  background: #fffef9;
-  color: #243735;
+  background: var(--color-surface);
+  color: var(--color-text);
   /* Only for a window too small, or text too large, to hold the pop-up. */
   overflow: auto;
 }
@@ -30,7 +30,7 @@
   font-size: clamp(0.75rem, 2.2dvh, 1.05rem);
 }
 .details dt {
-  color: #4a5547;
+  color: var(--color-text-muted);
   font-size: 0.85em;
   font-weight: 700;
 }
@@ -88,8 +88,8 @@
   width: 100%;
   min-height: clamp(2.75rem, 8dvh, 3.5rem);
   padding: 0.25rem 0.75rem;
-  border: 2px solid #2f4f45;
-  border-radius: 0.75rem;
+  border: var(--border-control) solid var(--color-brand);
+  border-radius: var(--radius-control);
   font: inherit;
   font-weight: 700;
   text-align: center;
@@ -97,12 +97,12 @@
   cursor: pointer;
 }
 .primary {
-  background: #2f4f45;
-  color: #fffef9;
+  background: var(--color-brand);
+  color: var(--color-surface);
 }
 .secondary {
   background: transparent;
-  color: #243735;
+  color: var(--color-text);
 }
 /* Side by side in a row; alone in the column they keep their own height. */
 .actions > .primary,
@@ -111,9 +111,9 @@
 }
 /* Takes something away: outlined in red, unlike the buttons beside it. */
 .danger {
-  border-color: #9d3129;
+  border-color: var(--color-danger);
   background: transparent;
-  color: #9d3129;
+  color: var(--color-danger);
 }
 .primary:disabled,
 .secondary:disabled {
@@ -121,7 +121,7 @@
   cursor: default;
 }
 .error {
-  color: #9d3129;
+  color: var(--color-danger);
 }
 /* A book's buttons, Close among them, share as few rows as the width allows. */
 .buttons {

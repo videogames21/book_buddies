@@ -23,13 +23,13 @@ import {
   CHILD_SIGN_IN_PATH,
 } from "./paths";
 import { interestName, RadarChart } from "@/app/_components/radar-chart";
+import { ChildHeader } from "../child-header";
 import { StartRecommendationQuizButton } from "./recommendations/quiz/start-button";
-import { SignOutButton } from "./sign-out-button";
 
 // The child's home screen, which is the dashboard (UC-SHLF-kid-dashboard;
 // design/shlf.md). Read on every load and writes nothing (POST-2). The three sections
 // are all or nothing (2a): if any of their reads fails, one retry message replaces
-// them, and the navigation and "Sign out" stay. Only book data, the nickname and
+// them, and the navigation and the header's "Sign out" stay. Only book data, the nickname and
 // avatar, and words reach the screen: no number, count, date or time (§8.2.11).
 export const dynamic = "force-dynamic";
 
@@ -173,50 +173,51 @@ export default async function ChildHomePage() {
   const sections = await readSections(childId);
 
   return (
-    <main className={dashboard.home}>
-      {/* Top right of the page for now; issue #171 sets the shared layout. */}
-      <div className={dashboard.signOut}>
-        <SignOutButton />
-      </div>
-      {/* This order is the narrow screen's; a wide one places the columns by class. */}
-      <div className={`${dashboard.column} ${dashboard.profile}`}>
-        <Image
-          className={dashboard.avatar}
-          src={avatarSrc(child.avatar)}
-          alt=""
-          width={192}
-          height={192}
-        />
-        <h1 className={styles.nickname}>{child.nickname}</h1>
-        <Link
-          className={styles.primary}
-          href={CHILD_SHELF_PATH}
-          prefetch={false}
-        >
-          My Shelf
-        </Link>
-        <Link
-          className={styles.primary}
-          href={CHILD_RECOMMENDATIONS_PATH}
-          prefetch={false}
-        >
-          My recommendations
-        </Link>
-        {isRulesQuizAvailable() && <StartRecommendationQuizButton />}
-      </div>
-      {sections && (
-        <div className={`${dashboard.column} ${dashboard.shelfColumn}`}>
-          <RecommendedPicks picks={sections.picks} />
-          <ShelfHistory history={sections.history} />
+    <>
+      {/* Sign out is here and on no other child page; the heading below is the
+          nickname, so the header does not repeat it (§8.2.12). */}
+      <ChildHeader signOut />
+      <main className={dashboard.home}>
+        {/* This order is the narrow screen's; a wide one places the columns by class. */}
+        <div className={`${dashboard.column} ${dashboard.profile}`}>
+          <Image
+            className={dashboard.avatar}
+            src={avatarSrc(child.avatar)}
+            alt=""
+            width={192}
+            height={192}
+          />
+          <h1 className={styles.nickname}>{child.nickname}</h1>
+          <Link
+            className={styles.primary}
+            href={CHILD_SHELF_PATH}
+            prefetch={false}
+          >
+            My Shelf
+          </Link>
+          <Link
+            className={styles.primary}
+            href={CHILD_RECOMMENDATIONS_PATH}
+            prefetch={false}
+          >
+            My recommendations
+          </Link>
+          {isRulesQuizAvailable() && <StartRecommendationQuizButton />}
         </div>
-      )}
-      <div className={`${dashboard.column} ${dashboard.interestsColumn}`}>
-        {sections ? (
-          <Interests interests={sections.interests} />
-        ) : (
-          <RetryMessage />
+        {sections && (
+          <div className={`${dashboard.column} ${dashboard.shelfColumn}`}>
+            <RecommendedPicks picks={sections.picks} />
+            <ShelfHistory history={sections.history} />
+          </div>
         )}
-      </div>
-    </main>
+        <div className={`${dashboard.column} ${dashboard.interestsColumn}`}>
+          {sections ? (
+            <Interests interests={sections.interests} />
+          ) : (
+            <RetryMessage />
+          )}
+        </div>
+      </main>
+    </>
   );
 }

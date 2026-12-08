@@ -93,7 +93,10 @@ test("3a: “Keep it on my shelf” returns to the shelf and writes nothing", as
     page.getByRole("heading", { name: "Remove Moon Garden from your shelf?" }),
   ).toBeVisible();
   await expect(page.getByText(KEPT_RECORDS)).toBeVisible();
-  await page.getByRole("button", { name: "Keep it on my shelf" }).click();
+  // It opens on the safe choice, so Enter keeps the book (§8.2.12).
+  const keep = page.getByRole("button", { name: "Keep it on my shelf" });
+  await expect(keep).toBeFocused();
+  await keep.click();
 
   await expect(removeDialog(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Moon Garden/ })).toBeVisible();

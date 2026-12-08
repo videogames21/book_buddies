@@ -144,7 +144,7 @@ test("the shelf leads home, and home back to the shelf", async ({
   await childWithBooks(context);
   await openShelf(page);
   // 3e.
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Back to home" }).click();
   await expect(page).toHaveURL(/\/child$/);
   await page.getByRole("link", { name: "My Shelf", exact: true }).click();
   await expect(page).toHaveURL(/\/child\/shelf$/);
@@ -227,7 +227,7 @@ test("after OK, Back does not bring the notice back", async ({
   await openShelf(page);
   await page.getByRole("button", { name: "OK" }).click();
   await expect(page.getByText(FINISH_NOTICE)).toHaveCount(0);
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Back to home" }).click();
   await expect(page).toHaveURL(/\/child$/);
   await page.goBack();
   await expect(page.getByRole("heading", { name: "My Shelf" })).toBeVisible();
@@ -369,7 +369,7 @@ test("after sign-out, Back does not bring the books back", async ({
   await page.goto("/child");
   await page.getByRole("link", { name: "My Shelf" }).click();
   await expect(book(page, "Moon Garden")).toBeVisible();
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Back to home" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/child\/sign-in$/);
 

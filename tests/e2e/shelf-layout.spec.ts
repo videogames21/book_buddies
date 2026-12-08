@@ -143,6 +143,17 @@ async function checkParentBar(
   }
 }
 
+/** The child shell's order (§8.2.12): the header bar on top, the back link, the title. */
+async function checkChildTop(page: Page, size: string, title: { y: number }) {
+  const header = (await page.getByRole("banner").boundingBox())!;
+  const back = (await page
+    .getByRole("link", { name: "Back to home" })
+    .boundingBox())!;
+  expect(header.y, size).toBeLessThan(1);
+  expect(back.y, size).toBeGreaterThanOrEqual(header.y + header.height - 1);
+  expect(title.y, size).toBeGreaterThanOrEqual(back.y + back.height - 1);
+}
+
 /** The open sort menu is on screen whole, and over the books. */
 async function checkSortMenu(
   page: Page,
@@ -187,7 +198,7 @@ async function checkScreens(page: Page, path: string, who: string) {
     const title = (await page
       .getByRole("heading", { level: 1 })
       .boundingBox())!;
-    if (who === "child") expect(title.y, size).toBeLessThan(24);
+    if (who === "child") await checkChildTop(page, size, title);
     else await checkParentBar(page, size, width, title);
     await checkSortMenu(page, size, width, height);
     for (const region of await page.getByRole("region").all()) {

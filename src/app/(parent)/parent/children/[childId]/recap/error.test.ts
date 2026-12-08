@@ -14,7 +14,9 @@ describe("recap error page (3b)", () => {
     expect(page).toMatch(
       /<button type="button" class="[^"]*">Try again<\/button>/,
     );
-    expect(page).toMatch(/<a [^>]*href="\/parent"[^>]*>.*Back to home<\/a>/);
+    expect(page).toMatch(
+      /<a [^>]*href="\/parent"[^>]*>.*Back to home<\/span><\/a>/,
+    );
     expect(page).toContain("<h1>Recap</h1>");
     expect(page).not.toMatch(/error|Error|failed/);
   });

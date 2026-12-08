@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { ActionRow } from "@/app/_components/action-row";
 import { buttonClass } from "@/app/_components/buttons";
-import { Popup } from "@/app/_shelf/popup";
+import { Popup } from "@/app/_components/popup";
 import {
   canConfirmReinstatement,
   needsReloadAfter,

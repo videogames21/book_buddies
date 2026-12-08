@@ -189,13 +189,13 @@ test("3a: leaving without answering, or at the reason step, saves nothing, and t
   });
 
   await openList(page);
-  await page.getByRole("link", { name: "Back home" }).click();
+  await page.getByRole("link", { name: "Back to home" }).click();
   await expect(page).toHaveURL(/\/child$/);
 
   await openList(page);
   await answer(page, "Willow Lane", "Not for me").click();
   await expect(answer(page, "Willow Lane", "Skip")).toBeVisible();
-  await page.getByRole("link", { name: "Back home" }).click();
+  await page.getByRole("link", { name: "Back to home" }).click();
   await expect(page).toHaveURL(/\/child$/);
 
   expect(sent).toEqual([]);

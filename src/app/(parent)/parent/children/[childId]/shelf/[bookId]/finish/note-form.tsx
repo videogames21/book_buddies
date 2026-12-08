@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import popup from "@/app/_shelf/popup.module.css";
+import popup from "@/app/_components/popup.module.css";
 import { saveFinishNote, type FinishNoteActionResult } from "./actions";
 import { finishNoteLength, MAX_FINISH_NOTE_LENGTH } from "./schema";
 import styles from "./finish.module.css";

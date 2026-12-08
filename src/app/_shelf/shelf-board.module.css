@@ -9,6 +9,13 @@
   height: 100dvh;
   min-height: 17rem;
 }
+/* Inside a shell (§8.2.12), the shell takes the body's place: header, screen, footer. */
+:global(body) > :global([data-audience]):has(.screen) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 main.screen {
   flex: 1;
   min-height: 0;
@@ -20,6 +27,10 @@ main.screen {
   flex-direction: column;
   gap: 0.25rem;
 }
+/* The back link above the title: the screen's gap spaces it, and the books need the room. */
+:global([data-audience]) main.screen > :first-child {
+  margin-bottom: 0;
+}
 .top {
   position: relative;
   display: flex;
@@ -28,10 +39,6 @@ main.screen {
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
   margin-bottom: clamp(0rem, 3dvh, 2rem);
-}
-/* The child has no bar above, so the top line keeps the same distance from the edge. */
-.clearTop {
-  margin-top: 0.5rem;
 }
 /* The parent's title shares the top line with the buttons of the bar, where both fit. */
 @media (min-width: 48rem) {
@@ -48,19 +55,14 @@ main.screen {
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
 .link {
   display: flex;
   align-items: center;
   min-height: 2.5rem;
   padding: 0 0.75rem;
-  border: 2px solid #2f4f45;
+  border: 2px solid var(--color-brand);
   border-radius: 0.75rem;
-  color: #243735;
+  color: var(--color-text);
   font-weight: 700;
   text-decoration: none;
 }
@@ -84,10 +86,14 @@ main.screen {
   margin: 0;
   padding: 0.25rem;
   list-style: none;
-  border: 2px solid #2f4f45;
+  border: 2px solid var(--color-brand);
   border-radius: 0.75rem;
-  background: #fffef9;
+  background: var(--color-surface);
   box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 25%);
+}
+/* In a shell, the header bar and the back link stand above the button too. */
+:global([data-audience]) .menu {
+  max-height: calc(100dvh - 13rem);
 }
 .choice {
   display: flex;
@@ -99,7 +105,7 @@ main.screen {
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
-  color: #243735;
+  color: var(--color-text);
   font: inherit;
   font-weight: 700;
   line-height: 1.25;
@@ -146,7 +152,7 @@ main.screen {
 }
 .target {
   background: #dfe9d8;
-  outline: 3px dashed #2f4f45;
+  outline: 3px dashed var(--color-brand);
 }
 /* The shelf's name stands above its books, and the books stand on the plank. */
 .row {
@@ -180,7 +186,7 @@ main.screen {
 .empty {
   align-self: center;
   margin: 0 0.5rem;
-  color: #4a5547;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
 }
 .book {
@@ -194,8 +200,8 @@ main.screen {
   padding: 0;
   border: 2px solid #1f3830;
   border-radius: 0;
-  background: #2f4f45;
-  color: #fffef9;
+  background: var(--color-brand);
+  color: var(--color-surface);
   font: inherit;
   font-size: clamp(1.1rem, 40cqh, 2.5rem);
   font-weight: 800;
@@ -234,10 +240,10 @@ main.screen {
   align-self: center;
   width: 2.75rem;
   height: min(2.75rem, 100cqh);
-  border: 2px solid #2f4f45;
+  border: 2px solid var(--color-brand);
   border-radius: 999px;
-  background: #fffef9;
-  color: #243735;
+  background: var(--color-surface);
+  color: var(--color-text);
   font: inherit;
   font-weight: 800;
   line-height: 1;
@@ -253,8 +259,8 @@ main.screen {
   width: 3rem;
   height: 4.5rem;
   border: 2px solid #1f3830;
-  background: #2f4f45;
-  color: #fffef9;
+  background: var(--color-brand);
+  color: var(--color-surface);
   font-size: 2rem;
   font-weight: 800;
   box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 35%);

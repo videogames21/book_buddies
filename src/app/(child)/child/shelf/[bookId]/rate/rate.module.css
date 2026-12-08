@@ -13,7 +13,7 @@
   gap: 0.5rem;
   width: 100%;
   min-height: clamp(2.75rem, 9dvh, 4rem);
-  border: 2px solid #2f4f45;
+  border: 2px solid var(--color-brand);
   border-radius: 0.75rem;
   background: transparent;
   color: inherit;
@@ -22,7 +22,7 @@
   cursor: pointer;
 }
 .choice[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px #2f4f45;
+  box-shadow: 0 0 0 3px var(--color-brand);
   background: #dfe9d8;
 }
 .icon {

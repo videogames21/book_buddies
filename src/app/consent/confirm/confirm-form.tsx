@@ -58,7 +58,7 @@ export function ConfirmForm() {
   if (outcome === "confirmed") {
     return (
       <div className={styles.form}>
-        <p className={styles.brand}>BOOKBUDDIES</p>
+        <p className={styles.brand}>BookBuddies</p>
         <h1>Consent confirmed</h1>
         <p>
           Thank you. <Link href={SIGN_IN_PATH}>Sign in</Link> to add your child.
@@ -69,7 +69,7 @@ export function ConfirmForm() {
   if (outcome === "expired") {
     return (
       <div className={styles.form}>
-        <p className={styles.brand}>BOOKBUDDIES</p>
+        <p className={styles.brand}>BookBuddies</p>
         <h1>This link has expired</h1>
         <p>
           Your sign-up expired, please{" "}
@@ -81,7 +81,7 @@ export function ConfirmForm() {
 
   return (
     <div className={styles.form}>
-      <p className={styles.brand}>BOOKBUDDIES</p>
+      <p className={styles.brand}>BookBuddies</p>
       <h1>Confirm your consent</h1>
       <p>Press Confirm to finish giving consent for your family.</p>
       {outcome === "invalid" && (
@@ -107,7 +107,7 @@ export function ConfirmForm() {
               void confirm();
             }}
           >
-            {submitting ? "Confirming..." : "Confirm"}
+            {submitting ? "Confirming…" : "Confirm"}
           </button>
         }
       />

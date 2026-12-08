@@ -88,7 +88,7 @@ export function ChildSignInForm() {
         />
       </label>
       <button className={styles.primary} type="submit" disabled={submitting}>
-        {submitting ? "Signing in..." : "Sign in"}
+        {submitting ? "Signing in…" : "Sign in"}
       </button>
     </form>
   );

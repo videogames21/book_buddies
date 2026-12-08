@@ -34,7 +34,7 @@ export function ForgotPasswordForm() {
   if (sent) {
     return (
       <div className={styles.form}>
-        <p className={styles.brand}>BOOKBUDDIES</p>
+        <p className={styles.brand}>BookBuddies</p>
         <h1>Check your email</h1>
         <p role="status">
           If a parent account uses that email, we have sent a link to reset the
@@ -51,7 +51,7 @@ export function ForgotPasswordForm() {
         void submit(event);
       }}
     >
-      <p className={styles.brand}>BOOKBUDDIES</p>
+      <p className={styles.brand}>BookBuddies</p>
       <h1>Forgot your password?</h1>
       <p>Enter your email and we will send you a link to choose a new one.</p>
       {error && (
@@ -80,7 +80,7 @@ export function ForgotPasswordForm() {
             className={buttonClass("primary")}
             disabled={submitting}
           >
-            {submitting ? "Sending..." : "Send the link"}
+            {submitting ? "Sending…" : "Send the link"}
           </button>
         }
       />

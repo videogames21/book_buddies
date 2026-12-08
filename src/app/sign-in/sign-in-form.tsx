@@ -93,7 +93,7 @@ export function SignInForm({ passwordChanged }: { passwordChanged: boolean }) {
             className={buttonClass("primary")}
             disabled={submitting}
           >
-            {submitting ? "Signing in..." : "Sign in"}
+            {submitting ? "Signing in…" : "Sign in"}
           </button>
         }
       />

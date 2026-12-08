@@ -85,7 +85,7 @@ export default async function SignInPage({
       <main
         className={`${styles.page} ${side === "sign-up" ? styles.wide : ""}`}
       >
-        <p className={styles.brand}>BOOKBUDDIES</p>
+        <p className={styles.brand}>BookBuddies</p>
         <GrownUpToggles side={side} />
         {side === "sign-up" ? (
           <SignUpForm

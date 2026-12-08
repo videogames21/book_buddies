@@ -64,13 +64,13 @@ export function SignOutButton({
       }}
     >
       <button type="submit" className={buttonClassName} disabled={busy}>
-        {busy ? "Signing out..." : "Sign out"}
+        {busy ? "Signing out…" : "Sign out"}
       </button>
       {failed && (
         <p role="alert">
           {child
             ? "That didn’t work. Try again or ask a grown-up."
-            : "We couldn't sign you out. Please try again."}
+            : "We couldn’t sign you out. Please try again."}
         </p>
       )}
     </form>

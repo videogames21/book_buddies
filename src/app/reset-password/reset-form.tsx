@@ -64,7 +64,7 @@ export function ResetForm() {
         void submit(event);
       }}
     >
-      <p className={styles.brand}>BOOKBUDDIES</p>
+      <p className={styles.brand}>BookBuddies</p>
       <h1>Choose a new password</h1>
       {error === "invalid" && (
         <p className={styles.error} role="alert">
@@ -103,7 +103,7 @@ export function ResetForm() {
             className={buttonClass("primary")}
             disabled={submitting}
           >
-            {submitting ? "Saving..." : "Save new password"}
+            {submitting ? "Saving…" : "Save new password"}
           </button>
         }
       />

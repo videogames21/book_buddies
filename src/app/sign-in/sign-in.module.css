@@ -25,6 +25,8 @@
   font-weight: 700;
   margin: 0;
   color: var(--color-text-muted);
+  /* Written "BookBuddies", so a screen reader says the name, not its letters. */
+  text-transform: uppercase;
 }
 .form label {
   display: flex;
@@ -75,9 +77,17 @@
   border-left: 0;
   border-radius: 0 var(--radius-control) var(--radius-control) 0;
 }
+/* Hover tints the side not chosen, as a secondary button does. */
+.toggle a:not([aria-current]):hover {
+  background: color-mix(in srgb, var(--color-brand) 8%, transparent);
+}
 .toggle a[aria-current] {
   background: var(--color-brand);
   color: var(--color-surface);
+}
+/* The last toggle keeps the form's heading off it. */
+nav:last-of-type > .toggle {
+  margin-bottom: var(--space-6);
 }
 .footer {
   text-align: center;

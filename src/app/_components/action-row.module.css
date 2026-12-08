@@ -5,6 +5,10 @@
   gap: var(--space-3);
   margin-top: var(--space-6);
 }
+/* In a pop-up, the pop-up's own gap already spaces it from the content above. */
+:global(dialog) .row {
+  margin-top: var(--space-2);
+}
 /* Alone, the main action still sits on the right. */
 .main {
   margin-left: auto;

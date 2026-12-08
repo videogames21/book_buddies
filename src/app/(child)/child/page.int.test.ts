@@ -96,6 +96,7 @@ describe("/child home", () => {
     const text = html.split(/<[^>]*>/).filter(Boolean);
     // The quiz entry shows now that its Catalog guard exists (OI-58; design/rec.md).
     expect(text).toEqual([
+      "BookBuddies",
       "Sign out",
       "Starfish",
       "My Shelf",
@@ -117,6 +118,7 @@ describe("/child home", () => {
     await signedInChild("Starfish");
     const html = renderToStaticMarkup(await ChildHomePage());
     expect(html.split(/<[^>]*>/).filter(Boolean)).toEqual([
+      "BookBuddies",
       "Sign out",
       "Starfish",
       "My Shelf",

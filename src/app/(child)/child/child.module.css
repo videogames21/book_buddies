@@ -22,7 +22,7 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  border: 2px solid #2f4f45;
+  border: 2px solid var(--color-brand);
   border-radius: 1rem;
   font: inherit;
   font-weight: 700;
@@ -32,8 +32,8 @@
 .primary {
   min-height: 5rem;
   font-size: 1.6rem;
-  background: #2f4f45;
-  color: #fffef9;
+  background: var(--color-brand);
+  color: var(--color-surface);
 }
 .secondary {
   min-height: 3.5rem;
@@ -61,19 +61,19 @@
 .form input {
   width: 100%;
   min-height: 3.5rem;
-  border: 2px solid #8e9a90;
+  border: 2px solid var(--color-border-muted);
   border-radius: 0.75rem;
-  background: #fffef9;
+  background: var(--color-surface);
   color: inherit;
   font: inherit;
   font-weight: 400;
   padding: 0.65rem 0.8rem;
 }
 .error {
-  border-left: 3px solid #9d3129;
+  border-left: 3px solid var(--color-danger);
   padding-left: 1rem;
   margin: 0;
-  color: #9d3129;
+  color: var(--color-danger);
 }
 .footer {
   text-align: center;

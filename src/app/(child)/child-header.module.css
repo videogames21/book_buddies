@@ -1,0 +1,23 @@
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-weight: 700;
+  /* A nickname is up to 20 characters with no space to break at. */
+  overflow-wrap: anywhere;
+}
+.avatar {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+/* The back link's row: the header's side padding, so the link lines up with the app name. */
+.back {
+  padding: var(--space-2) var(--space-6) 0;
+}
+@media (max-width: 30rem) {
+  .back {
+    padding: var(--space-2) var(--space-3) 0;
+  }
+}

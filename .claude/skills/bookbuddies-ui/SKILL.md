@@ -14,7 +14,7 @@ This skill applies the project's UI rules. It restates none of them: read the so
 3. **§8.1**: a shell or layout only displays. Every page and action still checks the session itself.
 4. **`BR-coppa-notice`** (`docs/requirements/business-rules.md`) and **`COPPA-online-notice`** (`docs/coppa/coppa-design-requirements.md`): where the privacy notice link must appear.
 5. **`docs/requirements/project-glossary.md`**: the words for page names, buttons and back links. Add no synonyms.
-6. **`src/app/_components/`** and the tokens in `src/app/globals.css`: reuse them. `Shell`, `AppHeader`, `BackLink`, `ActionRow` and `buttonClass` arrived in #171 Stage B. The pop-up is still `src/app/_shelf/popup.tsx` until it moves; import it from there.
+6. **`src/app/_components/`** and the tokens in `src/app/globals.css`: reuse them. `Shell`, `AppHeader`, `BackLink`, `ActionRow` and `buttonClass` arrived in #171 Stage B, and the pop-up (`Popup`) moved here in Stage C (#214).
 
 ## In /design
 

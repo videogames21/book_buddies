@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { CATEGORY_LABELS } from "@/app/_shelf/categories";
-import { Popup } from "@/app/_shelf/popup";
-import popup from "@/app/_shelf/popup.module.css";
+import { Popup } from "@/app/_components/popup";
+import popup from "@/app/_components/popup.module.css";
 import { avatarSrc } from "@/server/accounts-family/avatars";
 import { loadFinish, type FinishDetails } from "./actions";
 import { FinishForm, type CloseLabel } from "./finish-form";

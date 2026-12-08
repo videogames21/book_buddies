@@ -1,4 +1,4 @@
-import styles from "./popup.module.css";
+import styles from "@/app/_components/popup.module.css";
 
 /** A label and what to show under it. A row with nothing to show is left out. */
 export type BookDetail = [label: string, value: string | undefined];

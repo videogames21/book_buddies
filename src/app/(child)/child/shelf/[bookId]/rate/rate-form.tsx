@@ -1,8 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Popup } from "@/app/_shelf/popup";
-import popup from "@/app/_shelf/popup.module.css";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
+import { Popup } from "@/app/_components/popup";
+import popup from "@/app/_components/popup.module.css";
 import type { RatingValue } from "@/server/shelf/shelf-collections";
 import { CHILD_SIGN_IN_PATH } from "../../../paths";
 import { saveRating } from "./actions";
@@ -91,9 +93,17 @@ export function RateForm({
       <Popup label="Rate a book" onClose={onClose}>
         <h2>{view.title}</h2>
         <p role="alert">{refused}</p>
-        <button type="button" className={popup.secondary} onClick={onClose}>
-          Back to My Shelf
-        </button>
+        <ActionRow
+          main={
+            <button
+              type="button"
+              className={buttonClass("primary")}
+              onClick={onClose}
+            >
+              Back to my shelf
+            </button>
+          }
+        />
       </Popup>
     );
   }
@@ -129,14 +139,18 @@ export function RateForm({
       )}
       {/* 6b for every rating until step 6 is built (OI-2, OI-32, OI-74). */}
       {thanked && <p role="status">Thanks, {view.nickname}!</p>}
-      <button
-        type="button"
-        className={popup.secondary}
-        disabled={saving}
-        onClick={onClose}
-      >
-        Done
-      </button>
+      <ActionRow
+        main={
+          <button
+            type="button"
+            className={buttonClass("primary")}
+            disabled={saving}
+            onClick={onClose}
+          >
+            Done
+          </button>
+        }
+      />
     </Popup>
   );
 }

@@ -199,7 +199,6 @@ export function NewChildForm({
       noValidate
       className={styles.form}
     >
-      <p className={styles.brand}>BookBuddies</p>
       <h1>Add a child</h1>
       <p className={styles.intro}>
         Create an account and save your child’s sign-in details.

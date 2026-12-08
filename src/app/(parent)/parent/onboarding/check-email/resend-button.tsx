@@ -70,7 +70,7 @@ export function ResendButton({ notSentAtStart }: { notSentAtStart: boolean }) {
         }}
       >
         <button type="submit" disabled={sending}>
-          {sending ? "Sending..." : "Send it again"}
+          {sending ? "Sending…" : "Send it again"}
         </button>
       </form>
     </>

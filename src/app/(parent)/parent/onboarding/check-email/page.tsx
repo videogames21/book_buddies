@@ -26,7 +26,6 @@ export default async function CheckEmailPage({
         <ParentHeader />
         <main className={styles.page}>
           <div className={styles.form}>
-            <p className={styles.brand}>BOOKBUDDIES</p>
             <h1>Your sign-up expired</h1>
             <p>
               Consent was not confirmed in time, so we are deleting the account.
@@ -44,7 +43,6 @@ export default async function CheckEmailPage({
       <ParentHeader />
       <main className={styles.page}>
         <div className={styles.form}>
-          <p className={styles.brand}>BOOKBUDDIES</p>
           <h1>Check your email</h1>
           <p>
             We sent you a link to confirm your consent. Open it and press

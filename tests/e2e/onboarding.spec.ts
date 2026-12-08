@@ -41,14 +41,20 @@ test("main (steps 1-8) and proving slice: confirm parent consent, add a child an
   const email = newEmail();
   await page.goto("/sign-in");
   await page.getByRole("link", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/sign-up$/);
+  await expect(page).toHaveURL(/\/sign-in\?as=parent&mode=sign-up$/);
 
   // Step 2: the notice, its version and the privacy notice link; the box starts unchecked.
   await expect(page.getByTestId("consent-notice")).toBeVisible();
   await expect(page.getByTestId("notice-version")).not.toBeEmpty();
+  // The privacy notice link beside the consent notice, and on every side (BR-coppa-notice).
   await expect(
-    page.getByRole("link", { name: "privacy notice" }),
+    page
+      .getByTestId("consent-notice")
+      .getByRole("link", { name: "privacy notice" }),
   ).toHaveAttribute("href", /privacy-notice/);
+  await expect(
+    page.getByRole("link", { name: "Privacy notice", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByLabel(/I am the parent or guardian/),
   ).not.toBeChecked();
@@ -135,7 +141,7 @@ test("6a, start again: an expired parent signs up again with the same email", as
     page.getByRole("heading", { name: "Your sign-up expired" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "start again" }).click();
-  await expect(page).toHaveURL(/\/sign-up$/);
+  await expect(page).toHaveURL(/\/sign-in\?as=parent&mode=sign-up$/);
 
   await fillSignUp(page, email);
   await page.getByRole("button", { name: "Create Account" }).click();

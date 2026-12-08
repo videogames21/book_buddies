@@ -15,7 +15,7 @@ test("opening the quiz directly first requires a child session", async ({
   page,
 }) => {
   await page.goto("/child/recommendations/quiz");
-  await expect(page).toHaveURL(/\/child\/sign-in$/);
+  await expect(page).toHaveURL(/\/sign-in\?as=child$/);
 });
 
 test("with the Catalog guard wired, a signed-in child takes the quiz and a batch goes to parent review (OI-58)", async ({

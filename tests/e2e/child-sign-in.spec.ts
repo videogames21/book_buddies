@@ -18,7 +18,7 @@ test.afterAll(closeE2eDb);
  */
 const ONE_INTERVAL = "00:46";
 
-const SIGN_IN = /\/child\/sign-in$/;
+const SIGN_IN = /\/sign-in\?as=child$/;
 const SIGN_OUT_FAILED = "That didn’t work. Try again or ask a grown-up.";
 
 async function endRecord(sessionId: ObjectId) {
@@ -446,7 +446,9 @@ test("a parent creates a child, who signs in, opens My Shelf and signs out", asy
   context,
 }) => {
   const password = await createChildAsParent(page, "e2e_sign_in");
+  // The old address lands on the Kid side of the shared sign-in page (§8.2.12).
   await page.goto("/child/sign-in");
+  await expect(page).toHaveURL(SIGN_IN);
   await expect(
     page.getByRole("link", { name: "Privacy notice" }),
   ).toBeVisible();
@@ -478,7 +480,7 @@ test("a parent creates a child, who signs in, opens My Shelf and signs out", asy
   });
 
   // A signed-in child has no use for the sign-in page.
-  await page.goto("/child/sign-in");
+  await page.goto("/sign-in?as=child");
   await expect(page).toHaveURL(/\/child$/);
 
   const created = await (
@@ -507,10 +509,23 @@ test("a parent creates a child, who signs in, opens My Shelf and signs out", asy
 test("an empty sign-in form asks for the username and sends nothing", async ({
   page,
 }) => {
-  await page.goto("/child/sign-in");
+  await page.goto("/sign-in?as=child");
   await page.waitForLoadState("networkidle");
   const posts = postsFrom(page);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("Type your username.")).toBeVisible();
   expect(posts).toEqual([]);
+});
+
+test("the Kid side has no link to any parent page, and as=child overrides mode (OI-95)", async ({
+  page,
+}) => {
+  await page.goto("/sign-in?as=child&mode=sign-up");
+  await expect(page.getByLabel("Username")).toBeVisible();
+  await expect(page.getByTestId("consent-notice")).toHaveCount(0);
+  // The privacy notice link is the only link on the Kid side.
+  await expect(page.getByRole("link")).toHaveCount(1);
+  await expect(
+    page.getByRole("link", { name: "Privacy notice" }),
+  ).toBeVisible();
 });

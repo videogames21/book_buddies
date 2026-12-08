@@ -1,7 +1,12 @@
+/* The public pages' content (§8.2.12). Colors and buttons come from globals.css tokens. */
 .page {
   max-width: 28rem;
   margin: 0 auto;
-  padding: 3.5rem 1.5rem 5rem;
+  padding: 3.5rem 1.5rem 2rem;
+}
+/* Create account carries the consent notice, which needs the room. */
+.wide {
+  max-width: 48rem;
 }
 .form {
   display: flex;
@@ -19,7 +24,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   margin: 0;
-  color: #49625a;
+  color: var(--color-text-muted);
 }
 .form label {
   display: flex;
@@ -30,31 +35,52 @@
 }
 .form input {
   width: 100%;
-  min-height: 2.9rem;
-  border: 1px solid #8e9a90;
+  min-height: var(--control-min-height);
+  border: 1px solid var(--color-border-muted);
   border-radius: 4px;
-  background: #fffef9;
+  background: var(--color-surface);
   color: inherit;
   padding: 0.65rem 0.8rem;
 }
-.form button {
-  min-height: 2.9rem;
-  margin-top: 1.5rem;
-  border: 0;
-  border-radius: 4px;
-  background: #2f4f45;
-  color: #fffef9;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.form button:disabled {
-  opacity: 0.65;
-  cursor: default;
-}
 .error {
-  border-left: 3px solid #9d3129;
+  border-left: 3px solid var(--color-danger);
   padding-left: 1rem;
   margin: 0.75rem 0 0;
-  color: #9d3129;
+  color: var(--color-danger);
+}
+/* A toggle between the sides of the shared sign-in page: the current one is filled. */
+.toggle {
+  display: flex;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.toggle li {
+  flex: 1;
+}
+.toggle a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-min-height);
+  border: var(--border-control) solid var(--color-brand);
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+.toggle li:first-child a {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+.toggle li:last-child a {
+  border-left: 0;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+.toggle a[aria-current] {
+  background: var(--color-brand);
+  color: var(--color-surface);
+}
+.footer {
+  text-align: center;
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  font-size: 0.9rem;
 }

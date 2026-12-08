@@ -8,6 +8,8 @@ import {
   PASSWORD_CHANGED_FLAG,
   SIGN_IN_PATH,
 } from "@/app/(parent)/parent/onboarding/paths";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import { resetPassword } from "./actions";
 import styles from "@/app/sign-in/sign-in.module.css";
 
@@ -94,9 +96,17 @@ export function ResetForm() {
           }}
         />
       </label>
-      <button type="submit" disabled={submitting}>
-        {submitting ? "Saving..." : "Save new password"}
-      </button>
+      <ActionRow
+        main={
+          <button
+            type="submit"
+            className={buttonClass("primary")}
+            disabled={submitting}
+          >
+            {submitting ? "Saving..." : "Save new password"}
+          </button>
+        }
+      />
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { Shell } from "@/app/_components/shell";
 import { ResetForm } from "./reset-form";
 import styles from "@/app/sign-in/sign-in.module.css";
 
@@ -10,8 +11,10 @@ export const metadata = {
 // fragment until the parent submits a new password (design/par.md).
 export default function ResetPasswordPage() {
   return (
-    <main className={styles.page}>
-      <ResetForm />
-    </main>
+    <Shell audience="public">
+      <main className={styles.page}>
+        <ResetForm />
+      </main>
+    </Shell>
   );
 }

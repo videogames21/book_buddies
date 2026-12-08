@@ -230,7 +230,9 @@ describe("/child dashboard (UC-SHLF-kid-dashboard)", () => {
 
   it("who may call: no session goes to the child sign-in; a parent and an admin get a 404; the page takes no child ID from the request", async () => {
     mockedAuth.mockResolvedValue(null);
-    expect(await digestOf(() => ChildHomePage())).toContain(";/child/sign-in;");
+    expect(await digestOf(() => ChildHomePage())).toContain(
+      ";/sign-in?as=child;",
+    );
     const parent = await insertParent({ parentRole: "main" });
     const admin = await insertUserWithRole("admin");
     for (const userId of [parent.userId, admin.userId]) {

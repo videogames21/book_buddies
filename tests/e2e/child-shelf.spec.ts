@@ -333,7 +333,7 @@ for (const now of ["signed out", "signed in as a parent"] as const) {
       });
     }
     await page.getByRole("button", { name: "OK" }).click();
-    await expect(page).toHaveURL(/\/child\/sign-in$/);
+    await expect(page).toHaveURL(/\/sign-in\?as=child$/);
     expect(
       await db.collection("childNotices").findOne({ childId }),
     ).not.toHaveProperty("seenAt");
@@ -371,9 +371,9 @@ test("after sign-out, Back does not bring the books back", async ({
   await expect(book(page, "Moon Garden")).toBeVisible();
   await page.getByRole("link", { name: "Back to home" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page).toHaveURL(/\/child\/sign-in$/);
+  await expect(page).toHaveURL(/\/sign-in\?as=child$/);
 
   await page.goBack();
-  await expect(page).toHaveURL(/\/child\/sign-in$/);
+  await expect(page).toHaveURL(/\/sign-in\?as=child$/);
   await expect(page.getByText("Moon Garden")).toHaveCount(0);
 });

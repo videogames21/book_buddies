@@ -127,7 +127,6 @@ export function SignUpForm({
         void onSubmit(event);
       }}
     >
-      <p className={styles.brand}>BOOKBUDDIES</p>
       <h1>Create your parent account</h1>
 
       <label>
@@ -245,9 +244,6 @@ export function SignUpForm({
       <button type="submit" disabled={submitting}>
         {submitting ? "Creating your account…" : "Create Account"}
       </button>
-      <p className={styles.hint}>
-        Already have an account? <Link href={SIGN_IN_PATH}>Sign in</Link>.
-      </p>
     </form>
   );
 }

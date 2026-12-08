@@ -2,7 +2,10 @@
 // Fixed strings, never built from a request field. Not `server-only`: forms navigate
 // with them.
 
-export const SIGN_UP_PATH = "/sign-up";
+import { GROWN_UP_SIGN_UP_PATH } from "@/app/sign-in/side";
+
+/** Create account, on the Grown-up side of the shared sign-in page (§8.2.12). */
+export const SIGN_UP_PATH = GROWN_UP_SIGN_UP_PATH;
 export const SIGN_IN_PATH = "/sign-in";
 export const FORGOT_PASSWORD_PATH = "/forgot-password";
 export const RESET_PASSWORD_PATH = "/reset-password";

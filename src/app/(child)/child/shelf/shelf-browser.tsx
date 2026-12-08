@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ActionRow } from "@/app/_components/action-row";
-import { BackLink } from "@/app/_components/back-link";
 import { buttonClass } from "@/app/_components/buttons";
 import { BookDetails } from "@/app/_shelf/book-details";
 import { capitalize, capitalizeList } from "@/app/_shelf/capitalize";
@@ -22,7 +21,7 @@ import type {
   ChildShelfView,
 } from "@/server/shelf/child-shelf";
 import type { ShelfCategory } from "@/server/shelf/shelf-collections";
-import { CHILD_HOME_PATH, CHILD_SIGN_IN_PATH } from "../paths";
+import { CHILD_SIGN_IN_PATH } from "../paths";
 import { moveBook } from "./[bookId]/move/actions";
 import { RateForm } from "./[bookId]/rate/rate-form";
 import { RemoveConfirm } from "./[bookId]/remove/remove-confirm";
@@ -444,7 +443,6 @@ export function ShelfBrowser({
 
   return (
     <main className={board.screen}>
-      <BackLink href={CHILD_HOME_PATH} page="home" />
       <div className={board.top}>
         <h1>My Shelf</h1>
         <SortMenu sort={sort} explain onChange={setSort} />

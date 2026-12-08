@@ -44,6 +44,22 @@ vi.mock("@/server/recommendation/quiz-submission", async (importOriginal) => ({
   isRulesQuizAvailable: () => quiz.available,
 }));
 
+// The header's nickname read, made to fail for the header-fallback row.
+const header = vi.hoisted(() => ({ fails: false }));
+vi.mock("@/server/accounts-family/child-accounts", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("@/server/accounts-family/child-accounts")
+    >();
+  return {
+    ...actual,
+    getChildDisplay: (childId: string) =>
+      header.fails
+        ? Promise.reject(new Error("header read failed"))
+        : actual.getChildDisplay(childId),
+  };
+});
+
 const { default: ChildRecommendationsPage } = await import("./page");
 const { auth } = await import("@/server/identity-access/auth");
 const { sessionCookie } =
@@ -57,7 +73,7 @@ const mockedAuth = vi.mocked(
 
 const NOTE = "You liked the one about otters";
 /** The child header (app name, nickname) and the back link above the heading (§8.2.12). */
-const HEADER = ["BookBuddies", "Starfish", "←", "Back to home"];
+const HEADER = ["BookBuddies", "Starfish", "←", " Back to home"];
 
 /** A signed-in child aged 7, the age the released-batch read needs. */
 async function signedInChild() {
@@ -87,6 +103,7 @@ beforeEach(async () => {
   jar.clear();
   mockedAuth.mockReset();
   quiz.available = false;
+  header.fails = false;
 });
 
 describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
@@ -200,6 +217,24 @@ describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
     expect(digest).not.toBe("rendered");
     expect(digest).not.toContain("404");
     expect(digest).not.toContain("NEXT_REDIRECT");
+  });
+
+  it("a failed header read leaves the nickname out and still shows the list (§8.2.12)", async () => {
+    await emptiedBatch();
+    header.fails = true;
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const text = textOf(renderToStaticMarkup(await ChildRecommendationsPage()));
+
+    expect(text).toEqual([
+      "BookBuddies",
+      "←",
+      " Back to home",
+      "My recommendations",
+      "No new picks right now. You can ask again.",
+    ]);
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
   });
 
   it("sends a visitor with no session to the child sign-in", async () => {

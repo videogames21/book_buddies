@@ -1,12 +1,11 @@
 import { notFound, redirect } from "next/navigation";
-import { BackLink } from "@/app/_components/back-link";
-import { getChildDisplay } from "@/server/accounts-family/child-accounts";
 import { requireChild } from "@/server/identity-access/sessions";
 import { isRulesQuizAvailable } from "@/server/recommendation/quiz-submission";
 import { getRecommendationListForChild } from "@/server/recommendation/reactions";
 import styles from "../child.module.css";
 import { CHILD_HOME_PATH, CHILD_SIGN_IN_PATH } from "../paths";
 import { ChildHeader } from "../../child-header";
+import { readChildHeader } from "../../read-child-header";
 import { RecommendationList } from "./recommendation-list";
 
 export const metadata = { title: "My recommendations · BookBuddies" };
@@ -25,14 +24,16 @@ export default async function ChildRecommendationsPage() {
   // The child is the session's: no child ID is ever in the address or the request.
   const [items, child] = await Promise.all([
     getRecommendationListForChild(session.data),
-    getChildDisplay(session.data.childId),
+    readChildHeader(session.data.childId),
   ]);
   return (
     <>
-      {/* Only shown: a page with no child to show still renders as before. */}
-      <ChildHeader child={child ?? undefined} />
+      {/* Only shown: with no child, or a failed read, it shows the app name alone. */}
+      <ChildHeader
+        child={child}
+        back={{ href: CHILD_HOME_PATH, page: "home" }}
+      />
       <main className={styles.page}>
-        <BackLink href={CHILD_HOME_PATH} page="home" />
         <h1>My recommendations</h1>
         <RecommendationList
           items={items}

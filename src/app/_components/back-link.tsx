@@ -9,7 +9,11 @@ import styles from "./back-link.module.css";
 export function BackLink({ href, page }: { href: string; page: string }) {
   return (
     <Link className={styles.back} href={href} prefetch={false}>
-      <span aria-hidden="true">←</span>Back to {page}
+      {/* One run of text, so the underline runs on under the space after the arrow and
+          the arrow and the words read as one link. */}
+      <span>
+        <span aria-hidden="true">←</span> Back to {page}
+      </span>
     </Link>
   );
 }

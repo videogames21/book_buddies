@@ -4,7 +4,7 @@ import { getChildDisplay } from "@/server/accounts-family/child-accounts";
 import { requireChild } from "@/server/identity-access/sessions";
 import { getShelfForChild } from "@/server/shelf/child-shelf";
 import { ChildHeader } from "../../child-header";
-import { CHILD_SIGN_IN_PATH } from "../paths";
+import { CHILD_HOME_PATH, CHILD_SIGN_IN_PATH } from "../paths";
 import { ShelfBrowser } from "./shelf-browser";
 
 export const metadata = { title: "My Shelf · BookBuddies" };
@@ -31,7 +31,10 @@ export default async function ChildShelfPage() {
     .digest("hex");
   return (
     <>
-      <ChildHeader child={child} />
+      <ChildHeader
+        child={child}
+        back={{ href: CHILD_HOME_PATH, page: "home" }}
+      />
       <ShelfBrowser
         view={view}
         nickname={child.nickname}

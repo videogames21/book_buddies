@@ -32,18 +32,26 @@ function Toggle({
 }
 
 /**
- * The Parent side's first toggle (§8.2.12). Until `OI-95` is answered it shows on the
- * Parent side only, so the Kid side has no link to any parent page (§8.1, Child
- * sign-in).
+ * The first toggle, on every side (§8.2.12). From the Kid side, Parent opens Parent sign-in,
+ * never Create account (§8.1, Child sign-in; team decision 2026-12-08, client to confirm,
+ * `OI-95`).
  */
-export function WhoToggle() {
+export function WhoToggle({ side }: { side: Side }) {
   return (
     <Toggle
       label="Who is signing in"
       className={styles.who}
       options={[
-        { href: CHILD_SIGN_IN_PATH, text: "I'm a kid", current: false },
-        { href: PARENT_SIGN_IN_PATH, text: "Parent", current: true },
+        {
+          href: CHILD_SIGN_IN_PATH,
+          text: "I'm a kid",
+          current: side === "child",
+        },
+        {
+          href: PARENT_SIGN_IN_PATH,
+          text: "Parent",
+          current: side !== "child",
+        },
       ]}
     />
   );

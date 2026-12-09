@@ -517,15 +517,32 @@ test("an empty sign-in form asks for the username and sends nothing", async ({
   expect(posts).toEqual([]);
 });
 
-test("the Kid side has no link to any parent page, and as=child overrides mode (OI-95)", async ({
+test("the Kid side keeps the Kid / Parent toggle, its Parent link opens Parent sign-in, and as=child overrides mode (OI-95)", async ({
   page,
 }) => {
   await page.goto("/sign-in?as=child&mode=sign-up");
   await expect(page.getByLabel("Username")).toBeVisible();
   await expect(page.getByTestId("consent-notice")).toHaveCount(0);
-  // The privacy notice link is the only link on the Kid side.
-  await expect(page.getByRole("link")).toHaveCount(1);
+  await expect(
+    page.getByRole("navigation", { name: "Sign in or create an account" }),
+  ).toHaveCount(0);
+
+  const who = page.getByRole("navigation", { name: "Who is signing in" });
+  await expect(who.getByRole("link", { name: "I'm a kid" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  const parent = who.getByRole("link", { name: "Parent" });
+  await expect(parent).not.toHaveAttribute("aria-current", /.*/);
+  // The toggle's two links and the privacy notice are the Kid side's only links.
+  await expect(page.getByRole("link")).toHaveCount(3);
   await expect(
     page.getByRole("link", { name: "Privacy notice" }),
   ).toBeVisible();
+
+  await parent.click();
+  await expect(page).toHaveURL(/\/sign-in\?as=parent$/);
+  await expect(
+    page.getByRole("link", { name: "Sign in", exact: true }),
+  ).toHaveAttribute("aria-current", "true");
 });

@@ -60,14 +60,15 @@ export default async function SignInPage({
     </footer>
   );
 
-  // Kid side: only the username and password form, and no link to any parent page until
-  // OI-95 is answered (§8.1, Child sign-in). A child who is signed in goes home.
+  // Kid side: the Kid / Parent toggle and the username and password form, never Create
+  // account (§8.1, Child sign-in). A child who is signed in goes home.
   if (side === "child") {
     if ((await requireChild()).ok) redirect(CHILD_HOME_PATH);
     return (
       <Shell audience="public" footer={footer}>
         <main className={styles.home}>
           <p className={styles.title}>BookBuddies</p>
+          <WhoToggle side={side} />
           <div className={`${childStyles.page} ${styles.kidCard}`}>
             <h1>Sign in</h1>
             <ChildSignInForm />
@@ -89,7 +90,7 @@ export default async function SignInPage({
         className={`${styles.home} ${side === "sign-up" ? styles.wide : ""}`}
       >
         <p className={styles.title}>BookBuddies</p>
-        <WhoToggle />
+        <WhoToggle side={side} />
         <div className={styles.card}>
           <ModeToggle side={side} />
           {side === "sign-up" ? (

@@ -463,6 +463,26 @@ Each suspension document goes from `open` to `closed`; an account is suspended w
 
 ## Screens
 
+### Admin page navigation (as built, #216)
+
+Every admin page renders `AdminHeader` after its admin check (§8.1, §8.2.12). There is no admin home yet, so the Catalog `/admin/catalog` is the admin's start page.
+
+| Page | Back link |
+|---|---|
+| Catalog `/admin/catalog` | None (start page) |
+| Account lookup `/admin/accounts` | None (start page) |
+| Add a book `/admin/catalog/new` | ← Back to Catalog |
+| Reported books `/admin/reports` | ← Back to Catalog |
+| An account's page `/admin/accounts/[kind]/[accountId]` | ← Back to account lookup |
+| A reported book `/admin/reports/[bookId]` | By entry screen, below |
+
+**Named exceptions to §8.2.12 on the reported-book page.** These hold only for `/admin/reports/[bookId]`:
+
+- **Two entry screens, each with its own fixed back target.** Blocking from the Catalog (block-content 1a) and reviewing a reported book (steps 1 to 3) are two screens of `UC-ADM-block-content` on one route. The existing `entry` value picks the screen: `?from=catalog` is the Catalog screen, and anything else is the reported-books screen. The Catalog screen goes back to the Catalog and the reported-books screen to Reported books. Its back link and every form's **Cancel** go to the same target. `entry` names one of two screens and is not a general `from` parameter: no other page reads it, and it never carries a path.
+- **More than one action row.** The reported-books screen has one decision form, with its own action row, for each open report (**Warn parent**) and for the book (**Block book**, and **Discard reports** or **Close as blocked**).
+
+**Button styles.** **Block book** is styled danger, since it removes the book from every shelf and list (§8.2.12). **Discard reports** stays primary, because the reports are kept with status `discarded` and nothing is deleted. **Warn parent** and **Close as blocked** are primary.
+
 ### Edit a Catalog Book (UC-ADM-edit-content)
 
 `/admin/catalog/[bookId]` uses the admin `Shell` and `AppHeader` with **Sign out**. Its
@@ -1023,7 +1043,7 @@ What this design had to assume, and where each answer belongs.
 - **The family's parents and the account status (team).** Associated Information makes the status "visible to the family's parents"; this design gives the other parent only a notice and no status display. Guess: the notice is enough here, and a status on the Main Parent's view of the Sub Parent belongs to `UC-PAR-create-sub-parent-account`'s design; when the Main Parent is suspended no parent can sign in to see one. A wrong guess leaves the Main Parent no place to check whether the Sub Parent is still suspended after the notice, and a later page change.
 - **A Sub Parent's shape (PAR owner, `UC-PAR-create-sub-parent-account`).** This design assumes a Sub Parent is a `users` document with `role: "parent"`, `parentRole: "sub"` and the family's `familyId`, as `src/` already reads one (`requireParent`, `src/server/identity-access/sessions.ts:110`; `getSubParentReauthCredential`, `src/server/identity-access/parent-accounts.ts:208`). Guess: that design keeps the shape. A wrong guess breaks every Sub Parent rule here: `getParentForAdmin` would not report the role, so `isSuspended` checks only the Sub Parent's own record and lets it sign in while the Main Parent is suspended, and `listParentIdsForFamily` misses it, so it gets no with-main-parent record, no session deletion and no notice.
 - **The back link's wording (team; glossary).** §8.2.12 words it "← Back to <page>" in the glossary's terms, and the glossary has no name for the account lookup `/admin/accounts`. Guess: "← Back to account lookup", with the term added to the glossary. A wrong guess only relabels the link, but a name used without a glossary entry is a synonym the glossary forbids. As built: "← Back to account lookup", and the glossary gains **Account Lookup** (v0.15), for the team to confirm in the pull request.
-- **No Sign out on the admin pages yet (as built).** §8.2.12 puts Sign out on every admin page, but no admin sign-out exists: `signOutParent` refuses an admin session, and the existing admin pages have none either. The reinstate pages use the admin `Shell` and `AppHeader` without it; an admin sign-out belongs with issue #171 Stage C, which moves the admin pages onto the shell.
+- **Separate routes for the reported-book page's two entry screens (team, with #208).** As built, one route serves both screens and `entry` picks the back target (Screens, Admin page navigation). Separate routes would remove the named exception, but the Catalog screen's route depends on where #208 puts the book editor (`/admin/catalog/[bookId]`). To settle with #208's owner once that route is decided.
 - **Is Confirm styled as destructive (team; §8.2.12)?** §8.2.12 styles only removing or deleting as destructive; a suspension removes nothing. Guess: Suspend's Confirm is destructive, because it ends sessions and, for a Main Parent, locks out the whole family; Reinstate's is not. A wrong guess either way makes the admin pages differ from the team's rule when §8.2.12 is approved, and a non-destructive style makes a family-wide suspension look like a routine save.
 - **Does a suspension pause the Scheduled Cleanup's purges (team, then client)?** POST-3 says "No account's data is deleted", and every purge deletes by elapsed time: the inactivity purge deletes a child's data after 12 months of inactivity (`BR-coppa-retention`, `DI-retention`), and a suspended family cannot sign in, so it becomes inactive; the unconfirmed-family purge (`removeExpiredUnconfirmedFamily`, `src/server/accounts-family/families.ts:74`) deletes a family whose consent deadline passes, Main Parent account included, and a suspension can be made in an unconfirmed family (Key decisions). Guess: no pause, since POST-3 describes the suspension's own writes and `BR-coppa-retention` forbids keeping data indefinitely. A wrong guess either way: with no pause, POST-3's "no account's data is deleted" no longer holds for the suspension's whole length, a family reinstated after 12 months finds its children's data gone, and an unconfirmed family's suspended Main Parent is deleted while its open suspension record stays, with no account to reinstate; with a pause, a family suspended for good keeps its children's data indefinitely, against `BR-coppa-retention`.
 - **`isSuspended` for an account its lookup does not find.** Neither design nor `src/` says what `isSuspended` returns when the account has no open own record and `getFamilyIdForChild` returns null or `getParentForAdmin` finds no parent (an unknown ID, or an account deleted during the request). Guess: false, since each caller has already read the account (`childMaySignIn` reads the child, `signInMainParent` the parent by email, `createChild` the session's parent). A wrong guess: true would refuse a deleted or mistyped account as suspended rather than not found, and an exception would turn a race with a deletion into a sign-in error or `SAVE_FAILED` instead of the caller's own refusal.

@@ -30,11 +30,21 @@ const { default: AccountPage } = await import("./[kind]/[accountId]/page");
 const { findAccounts, searchAccounts } = await import("./actions");
 const { AdminHeader } = await import("../admin-header");
 
-/** Whether a rendered Shell's header is the admin header, with Sign out (§8.2.12). */
+/**
+ * The props of the admin header a rendered page put before its content, with Sign out
+ * (§8.2.12), or undefined. The layout renders the shell; the page renders its header.
+ */
+const adminHeaderOf = (result: Outcome<unknown>) => {
+  if (!("rendered" in result)) return undefined;
+  const { children } = result.rendered as { children?: unknown };
+  const parts = (Array.isArray(children) ? children : [children]) as {
+    type?: unknown;
+    props?: { back?: { href: string; page: string } };
+  }[];
+  return parts.find((part) => part.type === AdminHeader)?.props;
+};
 const hasAdminHeader = (result: Outcome<unknown>) =>
-  "rendered" in result &&
-  (result.rendered as { header?: { type?: unknown } }).header?.type ===
-    AdminHeader;
+  adminHeaderOf(result) !== undefined;
 const { getDb } = await import("@/server/lib/db");
 const suspensions = await import("@/server/administration/account-suspensions");
 
@@ -130,6 +140,7 @@ describe("/admin/accounts, the account lookup (step 1)", () => {
     const page = await lookupPage();
     expect("rendered" in page).toBe(true);
     expect(hasAdminHeader(page)).toBe(true);
+    expect(adminHeaderOf(page)?.back).toBeUndefined();
   });
 
   it("page authorization: signed out goes to sign-in; a Main Parent, a Sub Parent and a child are refused", async () => {
@@ -281,6 +292,10 @@ describe("/admin/accounts/[kind]/[accountId], the account page (step 2)", () => 
     const result = await account("parent", f.main.userId);
     expect("rendered" in result).toBe(true);
     expect(hasAdminHeader(result)).toBe(true);
+    expect(adminHeaderOf(result)?.back).toEqual({
+      href: "/admin/accounts",
+      page: "account lookup",
+    });
     const shown = JSON.stringify(result);
     expect(shown).toContain("We couldn't load this account.");
     expect(shown).toMatch(/Error ID/);

@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type SubmitEvent } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import type { PickerBook } from "@/server/catalog/books";
 import { SAVE_OUTCOME_UNKNOWN_MESSAGE } from "@/shared/recommendation/reading-profile";
 import { saveReadingProfile } from "./actions";
 import { FavoriteBookPicker } from "./favorite-book-picker";
-import { onboardingCompletePath, PARENT_HOME_PATH } from "./paths";
+import { onboardingCompletePath } from "./paths";
 import {
   firstErrorCode,
   READING_PROFILE_MESSAGES,
@@ -77,7 +78,8 @@ export function ReadingProfileForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 1a: another tab or parent saved first, or a retry after OUTCOME_UNKNOWN found the
-  // first save applied. The form then says so, links home and does not save again.
+  // first save applied. The form does not save again and reloads the page, which then
+  // shows its 1a view under the page's back link home (§8.2.12; review of #223).
   const [alreadySaved, setAlreadySaved] = useState(false);
 
   const toggle = (list: string[], value: string) =>
@@ -109,6 +111,7 @@ export function ReadingProfileForm({
       if (result.error.code === "ONBOARDING_ALREADY_COMPLETE") {
         setError(null);
         setAlreadySaved(true);
+        router.refresh();
         return;
       }
       setError(
@@ -171,18 +174,18 @@ export function ReadingProfileForm({
           {error}
         </p>
       ) : null}
-      {alreadySaved ? (
-        <p className={styles.error} role="alert">
-          This reading profile has already been saved.{" "}
-          <Link href={PARENT_HOME_PATH}>Back to home</Link>
-        </p>
-      ) : null}
 
-      <div className={styles.actions}>
-        <button type="submit" disabled={submitting || !agreed || alreadySaved}>
-          {submitting ? "Saving…" : "Save"}
-        </button>
-      </div>
+      <ActionRow
+        main={
+          <button
+            type="submit"
+            className={buttonClass("primary")}
+            disabled={submitting || !agreed || alreadySaved}
+          >
+            {submitting ? "Saving…" : "Save"}
+          </button>
+        }
+      />
     </form>
   );
 }

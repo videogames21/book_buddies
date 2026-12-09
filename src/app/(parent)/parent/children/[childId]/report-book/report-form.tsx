@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useReducer, useRef, useState } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass, type ButtonKind } from "@/app/_components/buttons";
 import {
   REPORT_REASON_LABELS,
   REPORT_REASONS,
@@ -48,7 +50,8 @@ const ENTRY_WORDING = {
  * UC-PAR-report-book steps 3 to 8. The form and the confirmation are two screens in the
  * browser; nothing is sent until "Confirm" (step 6). Shared by the shelf and batch entry
  * pages; `entry` picks the wording that names where the parent started, and `backPath`
- * is where Cancel and the result link go (3b, step 8).
+ * is where Cancel goes (3b). On a page, the result shows under the page's back link
+ * (step 8, §8.2.12); in a pop-up, the result's one button closes it.
  */
 export function ReportForm({
   childId,
@@ -74,19 +77,25 @@ export function ReportForm({
   const [state, dispatch] = useReducer(reportFormReducer, INITIAL_REPORT_FORM);
   const inFlight = useRef(false);
   const [sending, setSending] = useState(false);
-  const leave = (label: string) =>
+  const leave = (label: string, kind: ButtonKind) =>
     onClose ? (
       <button
         type="button"
-        className={styles.secondary}
+        className={buttonClass(kind)}
         disabled={sending}
         onClick={onClose}
       >
         {label}
       </button>
     ) : (
-      <Link href={backPath ?? ""}>{label}</Link>
+      <Link className={buttonClass(kind)} href={backPath ?? ""}>
+        {label}
+      </Link>
     );
+  // A pop-up has no back link, so its result screens need their own way out.
+  const back = onClose ? (
+    <ActionRow main={leave(wording.back(nickname), "primary")} />
+  ) : null;
 
   async function confirm() {
     const input = confirmedInput(state, childId, bookId);
@@ -125,7 +134,7 @@ export function ReportForm({
         <p>
           Thank you. {title} will no longer appear for {nickname}.
         </p>
-        {leave(wording.back(nickname))}
+        {back}
       </section>
     );
   }
@@ -141,7 +150,7 @@ export function ReportForm({
               : "The report was not sent"}
         </h1>
         <ErrorLine error={state.error} />
-        {leave(wording.back(nickname))}
+        {back}
       </section>
     );
   }
@@ -158,27 +167,32 @@ export function ReportForm({
           <li>Sending a false report may be punished.</li>
         </ul>
         <ErrorLine error={state.error} />
-        <div className={styles.actions}>
-          <button
-            type="button"
-            disabled={sending}
-            onClick={() => {
-              void confirm();
-            }}
-          >
-            {sending ? "Sending…" : "Confirm"}
-          </button>
-          <button
-            type="button"
-            className={styles.secondary}
-            disabled={sending}
-            onClick={() => {
-              dispatch({ type: "back" });
-            }}
-          >
-            Go back
-          </button>
-        </div>
+        <ActionRow
+          main={
+            <button
+              type="button"
+              className={buttonClass("primary")}
+              disabled={sending}
+              onClick={() => {
+                void confirm();
+              }}
+            >
+              {sending ? "Sending…" : "Confirm"}
+            </button>
+          }
+          secondary={
+            <button
+              type="button"
+              className={buttonClass("secondary")}
+              disabled={sending}
+              onClick={() => {
+                dispatch({ type: "back" });
+              }}
+            >
+              Go back
+            </button>
+          }
+        />
       </section>
     );
   }
@@ -232,10 +246,14 @@ export function ReportForm({
         />
       </label>
       <ErrorLine error={state.error} />
-      <div className={styles.actions}>
-        <button type="submit">Continue</button>
-        {leave("Cancel")}
-      </div>
+      <ActionRow
+        main={
+          <button type="submit" className={buttonClass("primary")}>
+            Continue
+          </button>
+        }
+        secondary={leave("Cancel", "secondary")}
+      />
     </form>
   );
 }

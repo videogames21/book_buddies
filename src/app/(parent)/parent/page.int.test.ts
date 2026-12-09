@@ -9,6 +9,11 @@ import { insertParent } from "../../../../tests/fixtures/users";
 import { resetDatabase } from "../../../../tests/integration/db";
 
 vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
+// The header's Sign out reads the router; a server render has none mounted.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+}));
 
 const { default: ParentHomePage } = await import("./page");
 const { PendingBatches } = await import("./pending-batches");

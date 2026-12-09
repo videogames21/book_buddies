@@ -117,34 +117,35 @@ async function expectPopupFits(page: Page, size: string) {
   expect(over, size).toBeLessThanOrEqual(0);
 }
 
-/** The bar's three buttons share a line; on a wide screen the title shares it too. */
-async function checkParentBar(
+/**
+ * The parent shell (§8.2.12): the order every shell has, Sign out in the header bar, and
+ * Sort with the title, all inside the window.
+ */
+async function checkParentTop(
   page: Page,
   size: string,
   width: number,
-  title: { x: number; y: number; width: number },
+  title: { y: number },
 ) {
-  const bar = page.getByRole("banner");
-  const boxes = [];
-  for (const item of [
-    bar.getByRole("button", { name: /^Sort/ }),
-    bar.getByRole("link", { name: "Back to home" }),
-    bar.getByRole("button", { name: "Sign out" }),
-  ]) {
-    boxes.push((await item.boundingBox())!);
-  }
-  const [sort, back, signOut] = boxes;
-  expect([back.y, signOut.y], size).toEqual([sort.y, sort.y]);
-  expect(sort.x, size).toBeGreaterThanOrEqual(0);
+  await checkShellTop(page, size, title);
+  const signOut = (await page
+    .getByRole("banner")
+    .getByRole("button", { name: "Sign out" })
+    .boundingBox())!;
   expect(signOut.x + signOut.width, size).toBeLessThanOrEqual(width);
-  if (width >= 768) {
-    expect(title.y, size).toBeLessThan(sort.y + sort.height);
-    expect(title.x + title.width, size).toBeLessThanOrEqual(sort.x);
-  }
+  const sort = (await page
+    .getByRole("button", { name: /^Sort/ })
+    .boundingBox())!;
+  expect(sort.x, size).toBeGreaterThanOrEqual(0);
+  expect(sort.x + sort.width, size).toBeLessThanOrEqual(width);
+  // On the title's line or below it, never up in the header bar. The line centers its
+  // items, so the taller button's top may sit a little above the heading's.
+  expect(sort.y + sort.height, size).toBeGreaterThan(title.y);
+  expect(sort.y, size).toBeGreaterThanOrEqual(signOut.y + signOut.height);
 }
 
-/** The child shell's order (§8.2.12): the header bar on top, the back link, the title. */
-async function checkChildTop(page: Page, size: string, title: { y: number }) {
+/** A shell's order (§8.2.12): the header bar on top, the back link, the title. */
+async function checkShellTop(page: Page, size: string, title: { y: number }) {
   const header = (await page.getByRole("banner").boundingBox())!;
   const back = (await page
     .getByRole("link", { name: "Back to home" })
@@ -198,8 +199,8 @@ async function checkScreens(page: Page, path: string, who: string) {
     const title = (await page
       .getByRole("heading", { level: 1 })
       .boundingBox())!;
-    if (who === "child") await checkChildTop(page, size, title);
-    else await checkParentBar(page, size, width, title);
+    if (who === "child") await checkShellTop(page, size, title);
+    else await checkParentTop(page, size, width, title);
     await checkSortMenu(page, size, width, height);
     for (const region of await page.getByRole("region").all()) {
       const box = await region.boundingBox();
@@ -258,8 +259,8 @@ async function checkRemovedBooks(page: Page, path: string) {
     const box = (await button.boundingBox())!;
     expect(box.x, size).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, size).toBeLessThanOrEqual(width);
-    // Two lines of words would make it much taller than its minimum.
-    expect(box.height, size).toBeLessThan(42);
+    // Two lines of words would make it taller than the shared minimum (2.75rem).
+    expect(box.height, size).toBeLessThanOrEqual(45);
     expect(
       await button.evaluate((own) => own.scrollWidth - own.clientWidth),
       size,

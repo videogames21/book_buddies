@@ -1,10 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BackLink } from "@/app/_components/back-link";
 import { buttonClass } from "@/app/_components/buttons";
 import { interestName, RadarChart } from "@/app/_components/radar-chart";
-import { Shell } from "@/app/_components/shell";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 import { avatarSrc } from "@/server/accounts-family/avatars";
 import {
   RECAP_PERIODS,
@@ -20,8 +19,7 @@ import styles from "./recap.module.css";
 import { recapParamsSchema } from "./schema";
 
 // UC-PAR-view-growth-report steps 3-4, 2b and 3a (design/par.md, Parent Dashboard
-// components and screens). Read on every load. The layout's parent bar is the header bar
-// with Sign out, so the shell gets no second header.
+// components and screens). Read on every load.
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Recap · BookBuddies" };
 
@@ -66,16 +64,16 @@ export default async function RecapPage({
   }
 
   return (
-    <Shell audience="parent">
+    <>
+      <ParentHeader back={{ href: HOME_PATH, page: "home" }} />
       <main className={styles.page}>
-        <BackLink href={HOME_PATH} page="home" />
         {result.ok ? (
           <RecapView recap={result.data} childId={childId} />
         ) : (
           <ConsentWithdrawn />
         )}
       </main>
-    </Shell>
+    </>
   );
 }
 

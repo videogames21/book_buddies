@@ -30,8 +30,12 @@ const signInAs = (userId: string | null) => {
 };
 
 async function texts(): Promise<string[]> {
-  const element = (await NotificationsPage()) as { props: NoticeListProps };
-  return element.props.notices.map((notice) => notice.text);
+  // The page returns <>{header}{list}</> (§8.2.12): the list is last.
+  const page = (await NotificationsPage()) as {
+    props: { children: { props: NoticeListProps }[] };
+  };
+  const list = page.props.children.at(-1);
+  return list?.props.notices.map((notice) => notice.text) ?? [];
 }
 
 /** A consented Main Parent named Robin, a Sub Parent named Sam, and a child Otterpop. */

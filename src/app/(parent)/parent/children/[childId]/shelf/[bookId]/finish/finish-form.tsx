@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import popup from "@/app/_components/popup.module.css";
 import {
   confirmFinish,
@@ -149,27 +151,31 @@ export function FinishForm({
       <input type="hidden" name="attemptId" value={fields.attemptId} />
       {!showNote ? (
         <>
-          <div className={popup.actions}>
-            <button
-              type="button"
-              className={popup.primary}
-              disabled={locked}
-              onClick={() => {
-                setShowNote(true);
-              }}
-            >
-              Confirm finished
-            </button>
-            <button
-              type="submit"
-              name="decision"
-              value="decline"
-              className={popup.secondary}
-              disabled={locked}
-            >
-              {isSaving ? "Saving…" : "Not finished yet"}
-            </button>
-          </div>
+          <ActionRow
+            main={
+              <button
+                type="button"
+                className={buttonClass("primary")}
+                disabled={locked}
+                onClick={() => {
+                  setShowNote(true);
+                }}
+              >
+                Confirm finished
+              </button>
+            }
+            secondary={
+              <button
+                type="submit"
+                name="decision"
+                value="decline"
+                className={buttonClass("secondary")}
+                disabled={locked}
+              >
+                {isSaving ? "Saving…" : "Not finished yet"}
+              </button>
+            }
+          />
           {error && (
             <p className={popup.error} role="alert">
               {error.message}

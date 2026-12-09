@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useReducer, useRef } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import { Popup } from "@/app/_components/popup";
 import popup from "@/app/_components/popup.module.css";
 import { removeBookFromShelf } from "./actions";
@@ -58,9 +60,17 @@ export function RemoveConfirm({
     }
   }, [state.step]);
   const back = (
-    <button type="button" className={popup.primary} onClick={onDone}>
-      Back to {nickname}’s shelf
-    </button>
+    <ActionRow
+      main={
+        <button
+          type="button"
+          className={buttonClass("primary")}
+          onClick={onDone}
+        >
+          Back to {nickname}’s shelf
+        </button>
+      }
+    />
   );
 
   async function remove() {
@@ -130,26 +140,31 @@ export function RemoveConfirm({
         shelf? {nickname} will be told the book was removed.
       </p>
       <ErrorLine error={pending ? null : state.error} />
-      <div className={popup.actions}>
-        <button
-          type="button"
-          className={popup.primary}
-          disabled={pending}
-          onClick={() => {
-            void remove();
-          }}
-        >
-          {pending ? "Removing…" : "Remove"}
-        </button>
-        <button
-          type="button"
-          className={popup.secondary}
-          disabled={pending}
-          onClick={onClose}
-        >
-          Cancel
-        </button>
-      </div>
+      {/* Removing is the main action, styled as destructive (§8.2.12). */}
+      <ActionRow
+        main={
+          <button
+            type="button"
+            className={buttonClass("danger")}
+            disabled={pending}
+            onClick={() => {
+              void remove();
+            }}
+          >
+            {pending ? "Removing…" : "Remove"}
+          </button>
+        }
+        secondary={
+          <button
+            type="button"
+            className={buttonClass("secondary")}
+            disabled={pending}
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+        }
+      />
     </Popup>
   );
 }

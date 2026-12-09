@@ -10,7 +10,18 @@ import {
   decodeRouteParam,
   requireSuggestingParent,
 } from "../../../../books/access";
-import { SuggestScreen } from "./suggest-screen";
+import { ParentHeader } from "@/app/(parent)/parent-header";
+import { SuggestScreen, type SuggestScreenView } from "./suggest-screen";
+
+/** Every view of this page, under the one back link to the books (§8.2.12). */
+function Screen({ view }: { view: SuggestScreenView }) {
+  return (
+    <>
+      <ParentHeader back={{ href: "/parent/books", page: "the books" }} />
+      <SuggestScreen view={view} />
+    </>
+  );
+}
 
 // UC-PAR-suggest-book step 2, with 1b and the 4a warning before the parent confirms
 // (design/par.md, Components & classes). These checks are for display only; the action
@@ -32,9 +43,7 @@ export default async function SuggestPage({
   const child = await getChildForFamily(session.familyId, childId);
   if (!child) notFound();
   if (!(await isConsentConfirmed(session.familyId))) {
-    return (
-      <SuggestScreen view={{ kind: "noConsent", nickname: child.nickname }} />
-    );
+    return <Screen view={{ kind: "noConsent", nickname: child.nickname }} />;
   }
   // Unknown, draft and blocked books give the same 404, and no title (PRE-3).
   const book =
@@ -43,9 +52,7 @@ export default async function SuggestPage({
       : undefined;
   if (!book) notFound();
   if (await isExcluded(childId, bookId)) {
-    return (
-      <SuggestScreen view={{ kind: "excluded", nickname: child.nickname }} />
-    );
+    return <Screen view={{ kind: "excluded", nickname: child.nickname }} />;
   }
 
   const conflict = await getSuggestionConflict(
@@ -54,7 +61,7 @@ export default async function SuggestPage({
     bookId,
   );
   return (
-    <SuggestScreen
+    <Screen
       view={{
         kind: "form",
         childId,

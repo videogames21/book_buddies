@@ -528,13 +528,14 @@ test("1a: a completed child shows the parent an error and no form", async ({
   ).toBe(1);
 });
 
-test("1a, saved elsewhere: a save after another tab saved, and a retry after a save whose response was lost, say it has already been saved and link to /parent", async ({
+test("1a, saved elsewhere: a save after another tab saved, and a retry after a save whose response was lost, show the page's 1a view under its back link to /parent", async ({
   page,
   context,
 }) => {
+  // The form reloads the page, which shows its 1a view in place of the form (§8.2.12).
   const alreadySaved = (p: Page) =>
     p.getByRole("alert").filter({
-      hasText: "This reading profile has already been saved.",
+      hasText: "reading profile is already complete.",
     });
   const db = await e2eDb();
 
@@ -554,10 +555,9 @@ test("1a, saved elsewhere: a save after another tab saved, and a retry after a s
 
   await expect(alreadySaved(page)).toBeVisible();
   await expect(
-    alreadySaved(page).getByRole("link", { name: "Back to home" }),
+    page.getByRole("link", { name: "Back to home" }),
   ).toHaveAttribute("href", "/parent");
-  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
-  await expect(page.getByLabel("Mystery")).toBeChecked();
+  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
   expect(
     await db.collection("readingProfiles").countDocuments({ childId }),
   ).toBe(1);

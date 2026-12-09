@@ -6,7 +6,7 @@ import {
 } from "@/server/identity-access/sessions";
 
 export const SIGN_IN_PATH = "/sign-in";
-export const CATALOG_PATH = "/admin/catalog";
+export { CATALOG_PATH } from "./catalog/paths";
 export const NEW_BOOK_PATH = "/admin/catalog/new";
 export { ACCOUNTS_PATH, accountPath } from "./accounts/paths";
 

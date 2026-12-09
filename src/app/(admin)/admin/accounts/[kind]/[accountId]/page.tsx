@@ -1,7 +1,5 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { BackLink } from "@/app/_components/back-link";
-import { Shell } from "@/app/_components/shell";
 import { getAccountStatusForAdmin } from "@/server/administration/account-suspensions";
 import { logUnexpectedError } from "@/server/lib/log";
 import { AdminHeader } from "../../../admin-header";
@@ -36,16 +34,16 @@ export default async function AccountPage({ params }: Props) {
   } catch (err) {
     const errorId = logUnexpectedError("getAccountStatusForAdmin", err);
     return (
-      <Shell audience="admin" header={<AdminHeader />}>
+      <>
+        <AdminHeader back={{ href: ACCOUNTS_PATH, page: "account lookup" }} />
         <main>
-          <BackLink href={ACCOUNTS_PATH} page="account lookup" />
           <h1>Account</h1>
           <p role="alert">
             We couldn&apos;t load this account. Please reload the page to try
             again. Error ID {errorId}.
           </p>
         </main>
-      </Shell>
+      </>
     );
   }
   if (!status) notFound();

@@ -1,7 +1,5 @@
 import Link from "next/link";
 import { ActionRow } from "@/app/_components/action-row";
-import { BackLink } from "@/app/_components/back-link";
-import { Shell } from "@/app/_components/shell";
 import type { AccountStatus } from "@/server/administration/account-suspensions";
 import { suspensionReasonLabel } from "@/shared/administration/reinstatement";
 import { AdminHeader } from "../../../admin-header";
@@ -25,7 +23,7 @@ function day(at: Date) {
 }
 
 /**
- * UC-ADM-reinstate-account step 2 (design/adm.md). The admin shell, one back link to the
+ * UC-ADM-reinstate-account step 2 (design/adm.md). The admin header, one back link to the
  * account lookup, the status and each open suspension on its own line, and **Reinstate
  * account** in the action row's main slot only when `canReinstate`. Otherwise it says why:
  * active (2a), the Main Parent suspended (2c), or consent revoked (PRE-2, `OI-91`). A
@@ -37,9 +35,9 @@ export function AccountDetail({ status }: AccountDetailProps) {
       ? HEADINGS.child
       : HEADINGS[status.parentRole ?? "main"];
   return (
-    <Shell audience="admin" header={<AdminHeader />}>
+    <>
+      <AdminHeader back={{ href: ACCOUNTS_PATH, page: "account lookup" }} />
       <main>
-        <BackLink href={ACCOUNTS_PATH} page="account lookup" />
         <h1>{heading}</h1>
         <dl className={styles.facts}>
           <dt>Account reference</dt>
@@ -124,6 +122,6 @@ export function AccountDetail({ status }: AccountDetailProps) {
           />
         )}
       </main>
-    </Shell>
+    </>
   );
 }

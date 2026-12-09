@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type SubmitEvent } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import {
   ageWarning,
   buildNewBookSchema,
@@ -223,7 +225,6 @@ export function NewBookForm({
       noValidate
       className={styles.form}
     >
-      <p className={styles.brand}>BookBuddies</p>
       <h1>Add a book</h1>
       <p className={styles.intro}>
         The book is saved as a draft. It is not recommended until it is
@@ -299,12 +300,22 @@ export function NewBookForm({
         </p>
       ) : null}
 
-      <div className={styles.actions}>
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : "Save book"}
-        </button>
-        <Link href={CATALOG_PATH}>Cancel</Link>
-      </div>
+      <ActionRow
+        secondary={
+          <Link className={buttonClass("secondary")} href={CATALOG_PATH}>
+            Cancel
+          </Link>
+        }
+        main={
+          <button
+            className={buttonClass("primary")}
+            type="submit"
+            disabled={submitting}
+          >
+            {submitting ? "Saving…" : "Save book"}
+          </button>
+        }
+      />
     </form>
   );
 }

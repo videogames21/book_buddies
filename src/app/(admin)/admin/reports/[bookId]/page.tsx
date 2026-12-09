@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { listOpenBookReports } from "@/server/accounts-family/admin-book-reports";
 import { loadBookBlockPreview } from "@/server/administration/book-decisions";
-import { requireAdminPage } from "../../access";
+import { AdminHeader } from "../../admin-header";
+import { CATALOG_PATH, requireAdminPage } from "../../access";
 import { DecisionForm } from "../decision-form";
 
 type Props = {
@@ -24,13 +24,14 @@ export default async function ReportedBookPage({
   if (!preview) notFound();
   const reports = entry === "reports" ? await listOpenBookReports(bookId) : [];
   const canDecide = entry === "catalog" || reports.length > 0;
-  return (
+  // One back link (§8.2.12): blocking from the Catalog and reviewing a reported book are
+  // two screens of UC-ADM-block-content, and each goes back to the page it starts from.
+  const back =
+    entry === "catalog"
+      ? { href: CATALOG_PATH, page: "Catalog" }
+      : { href: "/admin/reports", page: "reported books" };
+  const page = (
     <main>
-      <p>
-        <Link href={entry === "catalog" ? "/admin/catalog" : "/admin/reports"}>
-          Back
-        </Link>
-      </p>
       <h1>{preview.title}</h1>
       {decision === "warned" && <p role="status">Warning sent.</p>}
       <p>
@@ -76,5 +77,11 @@ export default async function ReportedBookPage({
         />
       )}
     </main>
+  );
+  return (
+    <>
+      <AdminHeader back={back} />
+      {page}
+    </>
   );
 }

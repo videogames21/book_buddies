@@ -89,6 +89,7 @@ export function SignInForm({ passwordChanged }: { passwordChanged: boolean }) {
       </label>
       <hr className={styles.divider} />
       <ActionRow
+        className={styles.afterDivider}
         secondary={
           <Link href={FORGOT_PASSWORD_PATH}>Forgot your password?</Link>
         }

@@ -4,8 +4,8 @@
 export type Side = "child" | "sign-in" | "sign-up";
 
 // The Kid side's URL is CHILD_SIGN_IN_PATH, with the child area's other paths.
-export const GROWN_UP_SIGN_IN_PATH = "/sign-in?as=parent";
-export const GROWN_UP_SIGN_UP_PATH = "/sign-in?as=parent&mode=sign-up";
+export const PARENT_SIGN_IN_PATH = "/sign-in?as=parent";
+export const PARENT_SIGN_UP_PATH = "/sign-in?as=parent&mode=sign-up";
 
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
@@ -13,7 +13,7 @@ const first = (value: string | string[] | undefined) =>
 /**
  * `as` decides first: `as=child` is the Kid side and ignores `mode`, so the Kid side never
  * shows Create account. `mode=sign-up` applies only with `as=parent` or no `as`. Anything
- * else opens on Grown-up sign-in.
+ * else opens on Parent sign-in.
  */
 export function sideOf(
   params: Record<string, string | string[] | undefined>,

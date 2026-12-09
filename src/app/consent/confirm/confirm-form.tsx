@@ -7,7 +7,7 @@ import {
   NEW_CHILD_PATH,
   SIGN_IN_PATH,
 } from "@/app/(parent)/parent/onboarding/paths";
-import { GROWN_UP_SIGN_UP_PATH } from "@/app/sign-in/side";
+import { PARENT_SIGN_UP_PATH } from "@/app/sign-in/side";
 import { ActionRow } from "@/app/_components/action-row";
 import { buttonClass } from "@/app/_components/buttons";
 import { confirmConsent } from "./actions";
@@ -73,7 +73,7 @@ export function ConfirmForm() {
         <h1>This link has expired</h1>
         <p>
           Your sign-up expired, please{" "}
-          <Link href={GROWN_UP_SIGN_UP_PATH}>start again</Link>.
+          <Link href={PARENT_SIGN_UP_PATH}>start again</Link>.
         </p>
       </div>
     );
@@ -88,7 +88,7 @@ export function ConfirmForm() {
         <p className={styles.error} role="alert">
           This link no longer works. Use the newest email we sent you. If your
           sign-up expired, please{" "}
-          <Link href={GROWN_UP_SIGN_UP_PATH}>start again</Link>. Already have an
+          <Link href={PARENT_SIGN_UP_PATH}>start again</Link>. Already have an
           account? <Link href={SIGN_IN_PATH}>Sign in</Link>.
         </p>
       )}

@@ -12,7 +12,7 @@
   height: auto;
 }
 .axis {
-  stroke: #8e9a90;
+  stroke: var(--color-border-muted);
   stroke-width: 1.5;
 }
 .shape {

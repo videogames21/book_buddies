@@ -51,8 +51,9 @@
   color: var(--color-danger);
 }
 /*
- * The shared sign-in page: the app name, the Kid / Grown-up toggle, then a card. Its
- * green is the link green, so buttons, toggles and links match.
+ * The shared sign-in page: the app name, the Kid / Parent toggle, then a card. Its
+ * green is the link green, so buttons, toggles and links match. These styles of its own
+ * are the exception §8.2.12 names.
  */
 .home {
   --color-brand: var(--color-link);
@@ -131,7 +132,7 @@
   font-size: 0.9rem;
 }
 .mode a {
-  min-height: 2rem;
+  min-height: var(--control-min-height);
   padding: 0 var(--space-4);
 }
 /* The forms in the card, the sign-up form's own styles included. */
@@ -166,7 +167,7 @@
   border-top: 1px solid var(--color-border-soft);
 }
 /* The divider and the row's own margin would double the space under the line. */
-.divider + div {
+.card .afterDivider {
   margin-top: var(--space-2);
 }
 .hidden {

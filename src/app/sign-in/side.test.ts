@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sideOf } from "./side";
 
 describe("sideOf (§8.2.12)", () => {
-  it("opens on Grown-up sign-in", () => {
+  it("opens on Parent sign-in", () => {
     expect(sideOf({})).toBe("sign-in");
     expect(sideOf({ as: "parent" })).toBe("sign-in");
   });
@@ -17,7 +17,7 @@ describe("sideOf (§8.2.12)", () => {
     expect(sideOf({ as: "child", mode: "sign-up" })).toBe("child");
   });
 
-  it("treats any other as or mode as Grown-up sign-in", () => {
+  it("treats any other as or mode as Parent sign-in", () => {
     expect(sideOf({ as: "admin", mode: "sign-up" })).toBe("sign-in");
     expect(sideOf({ mode: "other" })).toBe("sign-in");
     expect(sideOf({ as: ["child", "parent"] })).toBe("child");

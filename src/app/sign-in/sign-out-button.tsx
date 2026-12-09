@@ -5,24 +5,25 @@ import { useState } from "react";
 import { CHILD_SIGN_IN_PATH } from "@/app/(child)/child/paths";
 import { signOutChild } from "@/app/(child)/child/sign-in/actions";
 import { SIGN_IN_PATH } from "@/app/(parent)/parent/onboarding/paths";
+import type { Audience } from "@/app/_components/shell";
 import type { ActionResult } from "@/server/lib/action-result";
 import { signOutParent } from "./actions";
 
 /**
  * The one Sign out button (OI-44, §8.2.12), in the header bar of every parent page
- * (`ParentHeader`), every admin page (`AdminHeader`, with `signOutAdmin`) and the child
+ * (`ParentHeader`), every admin page (`AdminHeader`, with `audience="admin"` and `signOutAdmin`) and the child
  * home (`ChildHeader`, with `audience="child"`). Each audience keeps its own server
  * action and lands on its own side of the shared sign-in page. `signOut` is the server
  * action for a parent or admin page; it defaults to the parent's.
  */
 export function SignOutButton({
-  audience = "grown-up",
+  audience = "parent",
   className,
   buttonClassName,
   signOut = signOutParent,
 }: {
   /** A child's goes to the Kid side with a full load and words a child can follow. */
-  audience?: "grown-up" | "child";
+  audience?: Exclude<Audience, "public">;
   className?: string;
   /** The button's own style, where the page's bar does not style it. */
   buttonClassName?: string;

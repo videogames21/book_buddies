@@ -12,6 +12,7 @@ export function AdminHeader() {
     <AppHeader
       signOut={
         <SignOutButton
+          audience="admin"
           signOut={signOutAdmin}
           buttonClassName={buttonClass("secondary")}
         />

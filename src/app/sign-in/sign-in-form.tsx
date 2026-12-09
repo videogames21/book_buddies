@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type SubmitEvent } from "react";
-import {
-  FORGOT_PASSWORD_PATH,
-  SIGN_UP_PATH,
-} from "@/app/(parent)/parent/onboarding/paths";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
+import { FORGOT_PASSWORD_PATH } from "@/app/(parent)/parent/onboarding/paths";
 import { signInParent } from "./actions";
 import styles from "./sign-in.module.css";
 
@@ -47,8 +46,8 @@ export function SignInForm({ passwordChanged }: { passwordChanged: boolean }) {
         void submit(event);
       }}
     >
-      <p className={styles.brand}>BOOKBUDDIES</p>
-      <h1>Parent sign in</h1>
+      {/* The page shows the app name and the toggles, so this is read, not seen. */}
+      <h1 className={styles.hidden}>Parent sign in</h1>
       {passwordChanged && !error && (
         <p role="status">
           Your password was changed. Sign in with your new password.
@@ -65,6 +64,7 @@ export function SignInForm({ passwordChanged }: { passwordChanged: boolean }) {
           type="email"
           name="email"
           autoComplete="email"
+          placeholder="you@example.com"
           maxLength={254}
           required
           value={email}
@@ -87,15 +87,22 @@ export function SignInForm({ passwordChanged }: { passwordChanged: boolean }) {
           }}
         />
       </label>
-      <button type="submit" disabled={submitting}>
-        {submitting ? "Signing in..." : "Sign in"}
-      </button>
-      <p>
-        <Link href={FORGOT_PASSWORD_PATH}>Forgot password?</Link>
-      </p>
-      <p>
-        New to BookBuddies? <Link href={SIGN_UP_PATH}>Create Account</Link>
-      </p>
+      <hr className={styles.divider} />
+      <ActionRow
+        className={styles.afterDivider}
+        secondary={
+          <Link href={FORGOT_PASSWORD_PATH}>Forgot your password?</Link>
+        }
+        main={
+          <button
+            type="submit"
+            className={buttonClass("primary")}
+            disabled={submitting}
+          >
+            {submitting ? "Signing in…" : "Sign in"}
+          </button>
+        }
+      />
     </form>
   );
 }

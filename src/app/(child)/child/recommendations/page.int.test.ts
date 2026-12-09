@@ -240,7 +240,7 @@ describe("/child/recommendations (UC-REC-kid-review steps 1–2)", () => {
   it("sends a visitor with no session to the child sign-in", async () => {
     mockedAuth.mockResolvedValue(null);
     expect(await digestOf(() => ChildRecommendationsPage())).toContain(
-      ";/child/sign-in;",
+      ";/sign-in?as=child;",
     );
   });
 

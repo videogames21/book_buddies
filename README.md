@@ -69,7 +69,7 @@ The copy opens offline and can be printed from your browser.
 
 **See a child's shelf.**
 
-1. Open `/child/sign-in` and sign in as `demo_reader`. You land on the home screen,
+1. Open `/sign-in?as=child` and sign in as `demo_reader`. You land on the home screen,
    which is the child's dashboard. Tap **My Shelf**.
 2. Two notices pop up, one at a time. Tap **OK** and one does not show again;
    Escape or a tap outside only puts it away for this visit.
@@ -94,7 +94,7 @@ The copy opens offline and can be printed from your browser.
    username and password. The password appears only once.
 5. Continue to the reading profile (interests and favorite books from the catalog),
    then to **Onboarding complete**.
-6. To sign in as that child, open `/child/sign-in` and type the username and
+6. To sign in as that child, open `/sign-in?as=child` and type the username and
    password from step 4. This ends the parent's session in that browser.
 
 | Field         | Sample value                               |
@@ -118,7 +118,7 @@ A second child needs a different username, such as `moon_reader_02`.
    and press **Confirm**.
 4. Sign in with the new account. It goes to the child form, as in step 1 above.
 
-**Reset a password (needs Mailpit).** On the sign-in page, follow **Forgot
+**Reset a password (needs Mailpit).** On the sign-in page, follow **Forgot your
 password?**, enter a Main Parent's email, open the reset email in Mailpit and choose a
 new password. Every session of that parent is signed out.
 

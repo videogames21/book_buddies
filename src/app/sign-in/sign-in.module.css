@@ -1,7 +1,12 @@
+/* The public pages' content (§8.2.12). Colors and buttons come from globals.css tokens. */
 .page {
   max-width: 28rem;
   margin: 0 auto;
-  padding: 3.5rem 1.5rem 5rem;
+  padding: 3.5rem 1.5rem 2rem;
+}
+/* Create account carries the consent notice, which needs the room. */
+.wide {
+  max-width: 48rem;
 }
 .form {
   display: flex;
@@ -19,7 +24,9 @@
   font-size: 0.72rem;
   font-weight: 700;
   margin: 0;
-  color: #49625a;
+  color: var(--color-text-muted);
+  /* Written "BookBuddies", so a screen reader says the name, not its letters. */
+  text-transform: uppercase;
 }
 .form label {
   display: flex;
@@ -30,31 +37,153 @@
 }
 .form input {
   width: 100%;
-  min-height: 2.9rem;
-  border: 1px solid #8e9a90;
+  min-height: var(--control-min-height);
+  border: 1px solid var(--color-border-muted);
   border-radius: 4px;
-  background: #fffef9;
+  background: var(--color-surface);
   color: inherit;
   padding: 0.65rem 0.8rem;
 }
-.form button {
-  min-height: 2.9rem;
-  margin-top: 1.5rem;
-  border: 0;
-  border-radius: 4px;
-  background: #2f4f45;
-  color: #fffef9;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.form button:disabled {
-  opacity: 0.65;
-  cursor: default;
-}
 .error {
-  border-left: 3px solid #9d3129;
+  border-left: 3px solid var(--color-danger);
   padding-left: 1rem;
   margin: 0.75rem 0 0;
-  color: #9d3129;
+  color: var(--color-danger);
+}
+/*
+ * The shared sign-in page: the app name, the Kid / Parent toggle, then a card. Its
+ * green is the link green, so buttons, toggles and links match. These styles of its own
+ * are the exception §8.2.12 names.
+ */
+.home {
+  --color-brand: var(--color-link);
+  max-width: 28.25rem;
+  margin: 0 auto;
+  padding: 1.875rem var(--space-4) 0;
+}
+/* Create account carries the consent notice, which needs the room. */
+.home.wide {
+  max-width: 50rem;
+}
+.title {
+  margin: 0;
+  text-align: center;
+  color: var(--color-brand);
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.6;
+}
+.card,
+.kidCard {
+  margin-top: var(--space-4);
+  border: 1px solid var(--color-border-soft);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  padding: var(--space-6);
+}
+/* Over the child page's own margin and padding, whichever stylesheet loads last. */
+.home > .kidCard {
+  margin-top: var(--space-4);
+  padding: var(--space-6);
+}
+.kidCard h1 {
+  margin: 0;
+}
+/* A toggle between the sides of the page: the current one is a raised pill. */
+.toggle {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto;
+  padding: var(--space-1);
+  border-radius: 999px;
+  background: var(--color-track);
+  list-style: none;
+}
+.toggle a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.toggle a:not([aria-current]):hover {
+  color: var(--color-text);
+}
+.toggle a[aria-current] {
+  background: var(--color-surface);
+  color: var(--color-brand);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+}
+.who {
+  margin-top: var(--space-4);
+  font-size: 1.05rem;
+}
+.who li {
+  width: 8.2rem;
+}
+.who a {
+  min-height: 2.875rem;
+}
+.mode {
+  margin-bottom: var(--space-3);
+  font-size: 0.9rem;
+}
+.mode a {
+  min-height: var(--control-min-height);
+  padding: 0 var(--space-4);
+}
+/* The forms in the card, the sign-up form's own styles included. */
+.card form h1 {
+  font-size: 1.6rem;
+  margin: var(--space-4) 0 0;
+}
+.card form label {
+  margin-top: var(--space-1);
+}
+.card form input:not([type="checkbox"]) {
+  height: 2.8125rem;
+  min-height: 0;
+  padding-block: 0;
+  font-weight: 400;
+  border: 2px solid var(--color-border-muted);
+  border-radius: 0.625rem;
+  background: var(--color-surface);
+}
+.card form input::placeholder {
+  color: var(--color-text-muted);
+}
+.card form button[type="submit"] {
+  min-height: 3rem;
+  padding: 0 1.4rem;
+  border-radius: 0.625rem;
+}
+.divider {
+  width: 100%;
+  margin: var(--space-4) 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-soft);
+}
+/* The divider and the row's own margin would double the space under the line. */
+.card .afterDivider {
+  margin-top: var(--space-2);
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.homeFooter {
+  text-align: center;
+  padding: var(--space-6);
+}
+.footer {
+  text-align: center;
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  font-size: 0.9rem;
 }

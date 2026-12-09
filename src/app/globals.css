@@ -11,7 +11,10 @@
   --color-link: #225e54;
   --color-focus: #b17721;
   --color-danger: #9d3129;
-  --color-border-muted: #8e9a90;
+  --color-border-muted: #8a968c;
+  /* The sign-in page's card edges and the track behind its toggles. */
+  --color-border-soft: #ddd8c9;
+  --color-track: #ece7d7;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;

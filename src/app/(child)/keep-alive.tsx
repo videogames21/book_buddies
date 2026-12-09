@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { keepChildSessionAlive } from "./actions";
 import { CHILD_SIGN_IN_PATH } from "./child/paths";
@@ -10,13 +9,10 @@ const ACTIVITY_EVENTS = ["pointerdown", "keydown", "scroll"] as const;
 /**
  * Tells the server every few seconds that a child page is still open, and whether the
  * child touched it since the last time. Closing the page stops it, which ends the visit.
- * Nothing is sent from the sign-in page.
+ * The sign-in page is outside the child shell, so it sends nothing.
  */
 export function KeepAlive({ seconds }: { seconds: number }) {
-  const signingIn = usePathname() === CHILD_SIGN_IN_PATH;
-
   useEffect(() => {
-    if (signingIn) return;
     let active = false;
     const touched = () => {
       active = true;
@@ -56,7 +52,7 @@ export function KeepAlive({ seconds }: { seconds: number }) {
         window.removeEventListener(event, touched, options);
       }
     };
-  }, [signingIn, seconds]);
+  }, [seconds]);
 
   return null;
 }

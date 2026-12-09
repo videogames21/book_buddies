@@ -144,7 +144,9 @@ describe("/child home", () => {
 
   it("sends a visitor with no session to the child sign-in", async () => {
     mockedAuth.mockResolvedValue(null);
-    expect(await digestOf(() => ChildHomePage())).toContain(";/child/sign-in;");
+    expect(await digestOf(() => ChildHomePage())).toContain(
+      ";/sign-in?as=child;",
+    );
   });
 
   it("gives a parent and an admin a 404", async () => {

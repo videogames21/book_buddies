@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState, type SubmitEvent } from "react";
-import { SIGN_IN_PATH } from "@/app/(parent)/parent/onboarding/paths";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import { requestPasswordReset } from "./actions";
 import styles from "@/app/sign-in/sign-in.module.css";
 
@@ -34,14 +34,11 @@ export function ForgotPasswordForm() {
   if (sent) {
     return (
       <div className={styles.form}>
-        <p className={styles.brand}>BOOKBUDDIES</p>
+        <p className={styles.brand}>BookBuddies</p>
         <h1>Check your email</h1>
         <p role="status">
           If a parent account uses that email, we have sent a link to reset the
           password. It works for one hour.
-        </p>
-        <p>
-          <Link href={SIGN_IN_PATH}>Back to sign in</Link>
         </p>
       </div>
     );
@@ -54,7 +51,7 @@ export function ForgotPasswordForm() {
         void submit(event);
       }}
     >
-      <p className={styles.brand}>BOOKBUDDIES</p>
+      <p className={styles.brand}>BookBuddies</p>
       <h1>Forgot your password?</h1>
       <p>Enter your email and we will send you a link to choose a new one.</p>
       {error && (
@@ -76,12 +73,17 @@ export function ForgotPasswordForm() {
           }}
         />
       </label>
-      <button type="submit" disabled={submitting}>
-        {submitting ? "Sending..." : "Send the link"}
-      </button>
-      <p>
-        <Link href={SIGN_IN_PATH}>Back to sign in</Link>
-      </p>
+      <ActionRow
+        main={
+          <button
+            type="submit"
+            className={buttonClass("primary")}
+            disabled={submitting}
+          >
+            {submitting ? "Sending…" : "Send the link"}
+          </button>
+        }
+      />
     </form>
   );
 }

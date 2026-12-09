@@ -280,7 +280,7 @@ Sign in with the invented parent:
 And the invented admin (same page, opens /admin/catalog):
   Email:    ${DEMO_ADMIN_EMAIL}
   Password: ${DEMO_ADMIN_PASSWORD}
-To see a child's filled shelf, sign in at ${appOrigin}/child/sign-in:
+To see a child's filled shelf, sign in at ${appOrigin}/sign-in?as=child:
   Username: demo_reader
   Password: ${DEMO_CHILD_PASSWORD}
 That child's parent sees it at ${appOrigin}/parent/shelf:

@@ -6,8 +6,10 @@ import { useRef, useState } from "react";
 import {
   NEW_CHILD_PATH,
   SIGN_IN_PATH,
-  SIGN_UP_PATH,
 } from "@/app/(parent)/parent/onboarding/paths";
+import { PARENT_SIGN_UP_PATH } from "@/app/sign-in/side";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import { confirmConsent } from "./actions";
 import styles from "@/app/sign-in/sign-in.module.css";
 
@@ -56,7 +58,7 @@ export function ConfirmForm() {
   if (outcome === "confirmed") {
     return (
       <div className={styles.form}>
-        <p className={styles.brand}>BOOKBUDDIES</p>
+        <p className={styles.brand}>BookBuddies</p>
         <h1>Consent confirmed</h1>
         <p>
           Thank you. <Link href={SIGN_IN_PATH}>Sign in</Link> to add your child.
@@ -67,11 +69,11 @@ export function ConfirmForm() {
   if (outcome === "expired") {
     return (
       <div className={styles.form}>
-        <p className={styles.brand}>BOOKBUDDIES</p>
+        <p className={styles.brand}>BookBuddies</p>
         <h1>This link has expired</h1>
         <p>
           Your sign-up expired, please{" "}
-          <Link href={SIGN_UP_PATH}>start again</Link>.
+          <Link href={PARENT_SIGN_UP_PATH}>start again</Link>.
         </p>
       </div>
     );
@@ -79,14 +81,15 @@ export function ConfirmForm() {
 
   return (
     <div className={styles.form}>
-      <p className={styles.brand}>BOOKBUDDIES</p>
+      <p className={styles.brand}>BookBuddies</p>
       <h1>Confirm your consent</h1>
       <p>Press Confirm to finish giving consent for your family.</p>
       {outcome === "invalid" && (
         <p className={styles.error} role="alert">
           This link no longer works. Use the newest email we sent you. If your
-          sign-up expired, please <Link href={SIGN_UP_PATH}>start again</Link>.
-          Already have an account? <Link href={SIGN_IN_PATH}>Sign in</Link>.
+          sign-up expired, please{" "}
+          <Link href={PARENT_SIGN_UP_PATH}>start again</Link>. Already have an
+          account? <Link href={SIGN_IN_PATH}>Sign in</Link>.
         </p>
       )}
       {outcome === "failed" && (
@@ -94,15 +97,20 @@ export function ConfirmForm() {
           We couldn&apos;t confirm your consent. Please try again.
         </p>
       )}
-      <button
-        type="button"
-        disabled={submitting}
-        onClick={() => {
-          void confirm();
-        }}
-      >
-        {submitting ? "Confirming..." : "Confirm"}
-      </button>
+      <ActionRow
+        main={
+          <button
+            type="button"
+            className={buttonClass("primary")}
+            disabled={submitting}
+            onClick={() => {
+              void confirm();
+            }}
+          >
+            {submitting ? "Confirming…" : "Confirm"}
+          </button>
+        }
+      />
     </div>
   );
 }

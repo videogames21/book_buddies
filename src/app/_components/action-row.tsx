@@ -11,12 +11,15 @@ import styles from "./action-row.module.css";
 export function ActionRow({
   main,
   secondary,
+  className,
 }: {
   main: ReactNode;
   secondary?: ReactNode;
+  /** For a page that has to space the row differently. */
+  className?: string;
 }) {
   return (
-    <div className={styles.row}>
+    <div className={className ? `${styles.row} ${className}` : styles.row}>
       {secondary && <div className={styles.secondary}>{secondary}</div>}
       <div className={styles.main}>{main}</div>
     </div>

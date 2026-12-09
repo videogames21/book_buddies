@@ -64,7 +64,8 @@ afterEach(() => {
 describe("addBook, main", () => {
   it("saves one draft book with a UUID, the entered values and the clock's time, and one audit entry", async () => {
     const result = await addBook(ADMIN, newBook());
-    if (!result.ok) throw new Error(result.error.code);
+    if (!result.ok || !("bookId" in result.data))
+      throw new Error("expected a new book");
 
     const stored = await books().find().toArray();
     expect(stored).toHaveLength(1);
@@ -130,7 +131,8 @@ describe("addBook, main", () => {
 describe("addBook, POST-3 audit", () => {
   it("records the admin, role, action, book ID and time, and no title, author or tag", async () => {
     const result = await addBook(ADMIN, newBook());
-    if (!result.ok) throw new Error(result.error.code);
+    if (!result.ok || !("bookId" in result.data))
+      throw new Error("expected a new book");
     const entries = await audit().find().toArray();
     expect(entries).toHaveLength(1);
     expect(entries[0]).toEqual({
@@ -186,15 +188,18 @@ describe("addBook, 5a duplicates", () => {
       newBook({ title: "Other Title", isbn: "9780439023481" }),
     );
     expect(second).toMatchObject({
-      ok: false,
-      error: { code: "BOOK_ALREADY_EXISTS" },
+      ok: true,
+      data: {
+        kind: "duplicate",
+        existing: {
+          id: expect.any(String) as unknown,
+          title: "The Moon Garden",
+          author: "A. Writer",
+          year: 2001,
+          status: "draft",
+        },
+      },
     });
-    if (!second.ok) {
-      expect(second.error.message).toContain("The Moon Garden");
-      expect(second.error.message).toContain("A. Writer");
-      expect(second.error.message).toContain("2001");
-      expect(second.error.message).toContain("draft");
-    }
     expect(await books().countDocuments()).toBe(1);
     expect(await audit().countDocuments()).toBe(1);
   });
@@ -213,8 +218,8 @@ describe("addBook, 5a duplicates", () => {
         newBook({ title, author, isbn: "", noIsbn: true }),
       );
       expect(second).toMatchObject({
-        ok: false,
-        error: { code: "BOOK_ALREADY_EXISTS" },
+        ok: true,
+        data: { kind: "duplicate" },
       });
       expect(await books().countDocuments()).toBe(1);
     },
@@ -227,10 +232,9 @@ describe("addBook, 5a duplicates", () => {
     });
     const result = await addBook(ADMIN, newBook({ isbn: "", noIsbn: true }));
     expect(result).toMatchObject({
-      ok: false,
-      error: { code: "BOOK_ALREADY_EXISTS" },
+      ok: true,
+      data: { kind: "duplicate", existing: { status: "blocked" } },
     });
-    if (!result.ok) expect(result.error.message).toContain("blocked");
     expect(await books().countDocuments()).toBe(1);
     expect((await books().findOne({}))?.status).toBe("blocked");
     expect(await audit().countDocuments()).toBe(0);
@@ -243,12 +247,12 @@ describe("addBook, 5a duplicates", () => {
         addBook(ADMIN, newBook()),
         addBook(ADMIN, newBook()),
       ]);
-      const winners = results.filter((r) => r.ok);
-      const losers = results.filter((r) => !r.ok);
+      const winners = results.filter((r) => r.ok && "bookId" in r.data);
+      const losers = results.filter((r) => r.ok && "kind" in r.data);
       expect(winners).toHaveLength(1);
       expect(losers).toHaveLength(1);
       expect(losers[0]).toMatchObject({
-        error: { code: "BOOK_ALREADY_EXISTS" },
+        data: { kind: "duplicate" },
       });
       expect(await books().countDocuments()).toBe(1);
       expect(await audit().countDocuments()).toBe(1);

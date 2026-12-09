@@ -261,6 +261,14 @@ it("keeps each audit event's required shape", async () => {
   };
   await expect(audit.insertOne({ ...note })).resolves.toBeTruthy();
   await expect(audit.insertOne({ ...catalog })).resolves.toBeTruthy();
+  const edit = { ...catalog, event: "catalog.book_edited" };
+  await expect(audit.insertOne(edit)).resolves.toBeTruthy();
+  await expect(
+    audit.insertOne({ ...edit, actorRole: "parent" }),
+  ).rejects.toMatchObject({ code: 121 });
+  await expect(
+    audit.insertOne({ ...edit, recordId: new ObjectId() }),
+  ).rejects.toMatchObject({ code: 121 });
 
   // A note flag must name its child, a parent and an ObjectId record.
   const { childId: _omitted, ...noChild } = note;
@@ -920,4 +928,81 @@ it("creates recommendationReactions with its two indexes and a validator (UC-REC
     await expect(reactions.insertOne(missing)).rejects.toThrow();
   }
   await reactions.deleteMany({});
+});
+
+it("requires complete tags only on active catalog books", async () => {
+  const { getDb } = await import("@/server/lib/db");
+  const { ensureIndexes } = await import("@/server/setup/ensure-indexes");
+  await ensureIndexes(getDb());
+  const books = getDb().collection<{ _id: string }>("books");
+  const partial = {
+    _id: "edit-schema-partial",
+    title: "Partial catalog book",
+    author: "Test Author",
+    matchKey: "edit-schema-partial",
+    year: 2020,
+    createdAt: new Date(),
+    status: "draft",
+  };
+
+  try {
+    await expect(books.insertOne(partial)).resolves.toBeTruthy();
+    await expect(
+      books.updateOne({ _id: partial._id }, { $set: { status: "active" } }),
+    ).rejects.toMatchObject({ code: 121 });
+    await expect(
+      books.updateOne({ _id: partial._id }, { $set: { status: "blocked" } }),
+    ).resolves.toMatchObject({ modifiedCount: 1 });
+    for (const invalid of [
+      { genres: [] },
+      { ageMin: "seven" },
+      { catalogRevision: -1 },
+      { catalogRevision: 1.5 },
+      { lastEditedBy: "test-admin" },
+      { lastEditedAt: new Date() },
+    ]) {
+      await expect(
+        books.updateOne({ _id: partial._id }, { $set: invalid }),
+      ).rejects.toMatchObject({ code: 121 });
+    }
+
+    const now = new Date();
+    await expect(
+      books.updateOne(
+        { _id: partial._id },
+        {
+          $set: {
+            status: "active",
+            genres: ["Fantasy"],
+            moods: ["Funny"],
+            format: "Picture Book",
+            length: "Short",
+            ageMin: 6,
+            ageMax: 8,
+            readingChallenge: "Independent",
+            catalogRevision: 1,
+            lastEditedBy: "test-admin",
+            lastEditedAt: now,
+          },
+        },
+      ),
+    ).resolves.toMatchObject({ modifiedCount: 1 });
+
+    // Missing just one tag must also be refused, not merely an entirely untagged book.
+    for (const field of [
+      "genres",
+      "moods",
+      "format",
+      "length",
+      "ageMin",
+      "ageMax",
+      "readingChallenge",
+    ]) {
+      await expect(
+        books.updateOne({ _id: partial._id }, { $unset: { [field]: "" } }),
+      ).rejects.toMatchObject({ code: 121 });
+    }
+  } finally {
+    await books.deleteOne({ _id: partial._id });
+  }
 });

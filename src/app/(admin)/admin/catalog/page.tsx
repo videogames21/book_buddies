@@ -16,10 +16,16 @@ const COLUMNS: { label: string; cell: (book: AdminBookRow) => string }[] = [
   { label: "Genres", cell: (b) => list(b.genres) },
   { label: "Subjects", cell: (b) => list(b.subjects) },
   { label: "Moods", cell: (b) => list(b.moods) },
-  { label: "Format", cell: (b) => b.format },
-  { label: "Length", cell: (b) => b.length },
-  { label: "Ages", cell: (b) => `${String(b.ageMin)}–${String(b.ageMax)}` },
-  { label: "Reading challenge", cell: (b) => b.readingChallenge },
+  { label: "Format", cell: (b) => b.format ?? "" },
+  { label: "Length", cell: (b) => b.length ?? "" },
+  {
+    label: "Ages",
+    cell: (b) =>
+      b.ageMin === undefined && b.ageMax === undefined
+        ? ""
+        : `${String(b.ageMin ?? "")}–${String(b.ageMax ?? "")}`,
+  },
+  { label: "Reading challenge", cell: (b) => b.readingChallenge ?? "" },
   { label: "Reading level", cell: (b) => b.readingLevel ?? "" },
   { label: "Custom tags", cell: (b) => list(b.customTags) },
   { label: "Match key", cell: (b) => b.matchKey },
@@ -69,6 +75,7 @@ export default async function CatalogListPage({
                     <td key={column.label}>{column.cell(book)}</td>
                   ))}
                   <td>
+                    <Link href={`/admin/catalog/${book.id}`}>Edit</Link>{" "}
                     {book.status === "blocked" ? (
                       book.blockReason
                     ) : (

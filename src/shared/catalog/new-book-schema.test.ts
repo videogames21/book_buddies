@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ageWarning,
+  buildEditableBookSchema,
   buildNewBookSchema,
   newBookErrorMessage,
   newBookErrorOf,
@@ -365,5 +366,67 @@ describe("4i ageWarning", () => {
     expect(errorOf({ ...valid, ageMin: 30, ageMax: 25 }).code).toBe(
       "INVALID_AGE_RANGE",
     );
+  });
+});
+
+describe("buildEditableBookSchema", () => {
+  const edit = buildEditableBookSchema({ tags: TAG_LISTS, now: NOW });
+
+  it("returns every missing required tag, with absent fields omitted", () => {
+    const result = edit.parse({
+      ...valid,
+      genres: [],
+      format: "",
+      ageMin: "",
+      readingChallenge: undefined,
+      status: "active",
+    });
+    expect(result.missing).toEqual([
+      "genres",
+      "format",
+      "ageMin",
+      "readingChallenge",
+    ]);
+    expect(result.book).toMatchObject({ title: valid.title, ageMax: 8 });
+    for (const field of [...result.missing, "status"])
+      expect(result.book).not.toHaveProperty(field);
+  });
+
+  it("rejects an invalid required tag instead of treating it as absent", () => {
+    const result = edit.safeParse({
+      ...valid,
+      genres: ["fantasy", "invented genre"],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(newBookErrorOf(result.error)).toEqual({
+        code: "INVALID_TAG",
+        field: "genres",
+      });
+  });
+
+  it("does not let a missing tag hide a later invalid field", () => {
+    const result = edit.safeParse({
+      ...valid,
+      genres: [],
+      readingLevel: "not a reading level",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(newBookErrorOf(result.error)).toEqual({
+        code: "INVALID_READING_LEVEL",
+        field: "readingLevel",
+      });
+  });
+
+  it("requires valid base fields and compares ages only when both are supplied", () => {
+    expect(edit.safeParse({ ...valid, title: "" }).success).toBe(false);
+    expect(edit.safeParse({ ...valid, ageMin: 10, ageMax: 7 }).success).toBe(
+      false,
+    );
+    expect(edit.parse({ ...valid, ageMin: 0, ageMax: "" })).toMatchObject({
+      missing: ["ageMax"],
+      book: { ageMin: 0 },
+    });
   });
 });

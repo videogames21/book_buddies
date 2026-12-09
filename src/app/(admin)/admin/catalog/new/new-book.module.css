@@ -120,7 +120,7 @@
   margin-top: 1rem;
   border-top: 1px solid #c6cec2;
 }
-.form button {
+.form .actions button {
   width: fit-content;
   background: #225e54;
   color: white;
@@ -129,7 +129,7 @@
   padding: 0.8rem 1.6rem;
   font-weight: 600;
 }
-.form button:disabled {
+.form .actions button:disabled {
   opacity: 0.65;
   cursor: wait;
 }

@@ -31,6 +31,9 @@ export type BookDocument = {
   blockReason?: BlockReason;
   blockedBy?: string;
   blockedAt?: Date;
+  catalogRevision?: number;
+  lastEditedBy?: string;
+  lastEditedAt?: Date;
   createdAt: Date;
 };
 

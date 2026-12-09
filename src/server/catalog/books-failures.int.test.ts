@@ -14,6 +14,7 @@ import { resetDatabase } from "../../../tests/integration/db";
 const hooks = vi.hoisted(
   (): {
     insertError?: Error;
+    updateError?: Error;
     findError?: Error;
     auditError?: Error;
     auditThenError?: Error;
@@ -31,6 +32,9 @@ vi.mock("./books-collection", async (importOriginal) => {
           const failure = hooks.insertError;
           if (property === "insertOne" && failure)
             return () => Promise.reject(failure);
+          const updateFailure = hooks.updateError;
+          if (property === "findOneAndUpdate" && updateFailure)
+            return () => Promise.reject(updateFailure);
           const lookupFailure = hooks.findError;
           if (property === "findOne" && lookupFailure)
             return () => Promise.reject(lookupFailure);
@@ -58,7 +62,7 @@ vi.mock("@/server/audit/audit-log", async (importOriginal) => {
   };
 });
 
-const { addBook } = await import("./books");
+const { addBook, editBook, readBookForAdmin } = await import("./books");
 
 const NOW = new Date("2026-03-01T10:00:00Z");
 const ADMIN = { userId: "64b7f0f0f0f0f0f0f0f0f0f0", role: "admin" } as const;
@@ -89,6 +93,7 @@ beforeEach(async () => {
   await resetDatabase();
   setClock(() => NOW);
   hooks.insertError = undefined;
+  hooks.updateError = undefined;
   hooks.findError = undefined;
   hooks.auditError = undefined;
   hooks.auditThenError = undefined;
@@ -126,7 +131,7 @@ describe("6a saving fails", () => {
     expect(await audit().countDocuments()).toBe(0);
   });
 
-  it("is SAVE_FAILED, not a thrown error, when the duplicate's lookup itself fails", async () => {
+  it("returns BOOK_ALREADY_EXISTS without a summary when the duplicate lookup fails", async () => {
     hooks.insertError = new MongoServerError({
       message: "E11000 duplicate key",
       code: 11000,
@@ -135,7 +140,10 @@ describe("6a saving fails", () => {
     hooks.findError = new Error("lookup down");
     expect(await addBook(ADMIN, newBook())).toMatchObject({
       ok: false,
-      error: { code: "SAVE_FAILED" },
+      error: {
+        code: "BOOK_ALREADY_EXISTS",
+        message: "This book is already in the catalog.",
+      },
     });
   });
 
@@ -185,18 +193,62 @@ describe("5a both keys disagree", () => {
       hooks.insertError = duplicate(keyPattern);
       const result = await addBook(ADMIN, newBook());
       expect(result).toMatchObject({
-        ok: false,
-        error: { code: "BOOK_ALREADY_EXISTS" },
+        ok: true,
+        data: {
+          kind: "duplicate",
+          existing: { id: expect.any(String) as unknown, title },
+        },
       });
-      if (!result.ok) expect(result.error.message).toContain(title);
     },
   );
 
-  it("is SAVE_FAILED when the duplicate names a book that is not there", async () => {
+  it("is BOOK_ALREADY_EXISTS when the duplicate summary is unavailable", async () => {
     hooks.insertError = duplicate({ isbn: 1 });
     expect(await addBook(ADMIN, newBook())).toMatchObject({
       ok: false,
-      error: { code: "SAVE_FAILED" },
+      error: { code: "BOOK_ALREADY_EXISTS" },
     });
   });
+});
+
+it("returns the edit duplicate error when the conflicting book is unavailable", async () => {
+  const id = await insertBook("draft", "Before edit");
+  const before = await readBookForAdmin(ADMIN, id);
+  hooks.updateError = new MongoServerError({
+    message: "E11000 duplicate key",
+    code: 11000,
+    keyPattern: { isbn: 1 },
+  });
+  await expect(
+    editBook(ADMIN, {
+      id,
+      revision: 0,
+      intent: "save",
+      fields: { ...newBook(), noIsbn: false },
+    }),
+  ).resolves.toMatchObject({
+    ok: false,
+    error: { code: "BOOK_ALREADY_EXISTS" },
+  });
+  expect(await readBookForAdmin(ADMIN, id)).toEqual(before);
+  expect(await audit().countDocuments({ event: "catalog.book_edited" })).toBe(
+    0,
+  );
+});
+
+it("rolls back both an edit and its audit if the audit append fails", async () => {
+  const id = await insertBook("draft", "Before edit");
+  const before = await readBookForAdmin(ADMIN, id);
+  hooks.auditThenError = new Error("audit append failed");
+  const fields = { ...newBook({ title: "Attempted edit" }), noIsbn: false };
+  expect(
+    await editBook(ADMIN, { id, revision: 0, intent: "save", fields }),
+  ).toMatchObject({
+    ok: false,
+    error: { code: "SAVE_FAILED" },
+  });
+  expect(await readBookForAdmin(ADMIN, id)).toEqual(before);
+  expect(await audit().countDocuments({ event: "catalog.book_edited" })).toBe(
+    0,
+  );
 });

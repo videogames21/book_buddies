@@ -1,7 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addBook, type AddBookErrorCode } from "@/server/catalog/books";
+import {
+  addBook,
+  type AddBookErrorCode,
+  type AddBookOutcome,
+} from "@/server/catalog/books";
 import {
   requireAdmin,
   type AdminSessionErrorCode,
@@ -27,7 +31,7 @@ export type AddCatalogBookCode =
  */
 export async function addCatalogBook(
   input: unknown,
-): Promise<ActionResult<{ bookId: string }, AddCatalogBookCode>> {
+): Promise<ActionResult<AddBookOutcome, AddCatalogBookCode>> {
   try {
     const admin = await requireAdmin();
     if (!admin.ok) return admin;
@@ -43,7 +47,13 @@ export async function addCatalogBook(
 
     const added = await addBook(admin.data, parsed.data);
     if (!added.ok) return added;
-    revalidatePath("/admin/catalog");
+    if ("bookId" in added.data) {
+      try {
+        revalidatePath("/admin/catalog");
+      } catch (err) {
+        logUnexpectedError("addCatalogBook refresh", err);
+      }
+    }
     return ok(added.data);
   } catch (err) {
     return fail(

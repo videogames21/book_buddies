@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import type { ReviewBook } from "@/server/catalog/books";
 import type { BatchReviewView } from "@/server/recommendation/batches";
 import { LocalTime } from "../../../../local-time";
@@ -170,22 +172,26 @@ export function BatchReview({ view }: BatchReviewProps) {
         </p>
       )}
       {!released && (
-        <button
-          type="button"
-          className={styles.confirm}
-          disabled={disabled}
-          onClick={() => {
-            void run(
-              () => confirmBatch({ childId, batchId }),
-              () => {
-                setConfirmedHere(true);
-                reload();
-              },
-            );
-          }}
-        >
-          Confirm
-        </button>
+        <ActionRow
+          main={
+            <button
+              type="button"
+              className={buttonClass("primary")}
+              disabled={disabled}
+              onClick={() => {
+                void run(
+                  () => confirmBatch({ childId, batchId }),
+                  () => {
+                    setConfirmedHere(true);
+                    reload();
+                  },
+                );
+              }}
+            >
+              Confirm
+            </button>
+          }
+        />
       )}
     </main>
   );

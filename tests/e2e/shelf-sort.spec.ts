@@ -143,7 +143,7 @@ test("3g: a new choice applies when storing it fails over an older one", async (
   await expect(books(page)).toHaveText(["C", "B", "A"]);
 });
 
-test("3a: the parent's sort button matches the bar's buttons, and one choice covers every child", async ({
+test("3a: the parent's sort button matches the shell's buttons, and one choice covers every child", async ({
   page,
   context,
 }) => {
@@ -165,9 +165,10 @@ test("3a: the parent's sort button matches the bar's buttons, and one choice cov
   }
   await open(page, `/parent/children/${children[0]}/shelf`);
 
-  const bar = page.getByRole("banner");
-  const style = (name: RegExp, role: "button" | "link") =>
-    bar.getByRole(role, { name }).evaluate((element) => {
+  // Sort, Removed confirmed books and Sign out share the secondary button style
+  // (§8.2.12); Sort sits beside Removed confirmed books, on the title's line.
+  const style = (name: RegExp) =>
+    page.getByRole("button", { name }).evaluate((element) => {
       const css = getComputedStyle(element);
       const box = element.getBoundingClientRect();
       return {
@@ -180,9 +181,11 @@ test("3a: the parent's sort button matches the bar's buttons, and one choice cov
         font: css.font,
       };
     });
-  const sort = await style(/^Sort/, "button");
-  expect(await style(/^Sign out$/, "button")).toEqual(sort);
-  expect(await style(/^Back to home$/, "link")).toEqual(sort);
+  const sort = await style(/^Sort/);
+  expect(await style(/^Removed confirmed books$/)).toEqual(sort);
+  // Sign out is in the header bar, so only its top differs.
+  const signOut = await style(/^Sign out$/);
+  expect({ ...signOut, top: sort.top }).toEqual(sort);
 
   await sortButton(page).click();
   await expect(page.getByText("Book names in ABC order.")).toHaveCount(0);

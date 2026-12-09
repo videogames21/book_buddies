@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { requireParent } from "@/server/identity-access/sessions";
 import { getChildForFamily } from "@/server/accounts-family/child-accounts";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 
 export default async function OnboardingCompletePage({
   params,
@@ -16,9 +17,12 @@ export default async function OnboardingCompletePage({
   const child = await getChildForFamily(session.data.familyId, childId);
   if (!child) notFound();
   return (
-    <main>
-      <h1>Onboarding complete</h1>
-      <p>{child.nickname}’s onboarding is complete.</p>
-    </main>
+    <>
+      <ParentHeader />
+      <main>
+        <h1>Onboarding complete</h1>
+        <p>{child.nickname}’s onboarding is complete.</p>
+      </main>
+    </>
   );
 }

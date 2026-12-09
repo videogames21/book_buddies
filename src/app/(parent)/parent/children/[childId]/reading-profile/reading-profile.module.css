@@ -61,21 +61,3 @@
   color: #9d3129;
   margin: 0.25rem 0;
 }
-.actions {
-  padding-top: 1.5rem;
-  margin-top: 1rem;
-  border-top: 1px solid #c6cec2;
-}
-/* The Save button only: the picker and its pop-up style their own. */
-.actions button {
-  background: #225e54;
-  color: white;
-  border: 0;
-  border-radius: 4px;
-  padding: 0.8rem 1.6rem;
-  font-weight: 600;
-}
-.actions button:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}

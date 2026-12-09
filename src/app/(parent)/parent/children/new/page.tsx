@@ -1,6 +1,7 @@
 import { getPrivacyNoticeUrl } from "@/server/lib/config";
 import { notFound, redirect } from "next/navigation";
 import { CHECK_EMAIL_PATH, SIGN_IN_PATH } from "../../onboarding/paths";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 import { checkCreateChildAccess } from "./access";
 import { NewChildForm } from "./new-child-form";
 import styles from "./new-child.module.css";
@@ -22,20 +23,26 @@ export default async function NewChildPage() {
         return redirect(CHECK_EMAIL_PATH); // 1c
       case "NOT_MAIN_PARENT":
         return (
-          <main className={styles.page}>
-            <h1>Add a child</h1>
-            <p role="status">
-              {access.error.message} Ask your family&apos;s Main Parent to add a
-              child for you.
-            </p>
-          </main>
+          <>
+            <ParentHeader />
+            <main className={styles.page}>
+              <h1>Add a child</h1>
+              <p role="status">
+                {access.error.message} Ask your family&apos;s Main Parent to add
+                a child for you.
+              </p>
+            </main>
+          </>
         ); // 1b
     }
   }
 
   return (
-    <main className={styles.page}>
-      <NewChildForm privacyNoticeUrl={getPrivacyNoticeUrl()} />
-    </main>
+    <>
+      <ParentHeader />
+      <main className={styles.page}>
+        <NewChildForm privacyNoticeUrl={getPrivacyNoticeUrl()} />
+      </main>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
-import { BackLink } from "@/app/_components/back-link";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 import { avatarSrc } from "@/server/accounts-family/avatars";
 import { getPrivacyNoticeUrl } from "@/server/lib/config";
 import { INTEREST_OPTIONS } from "@/server/recommendation/interests";
@@ -30,28 +30,33 @@ export default async function ReadingProfilePage({
   // 1a: already complete is an error shown to the parent. The child keeps their access.
   if (await isOnboardingComplete(session.familyId, childId)) {
     return (
-      <main className={styles.page}>
-        <BackLink href={PARENT_HOME_PATH} page="home" />
-        <h1>Reading profile</h1>
-        <p role="alert" className={styles.error}>
-          {child.nickname}’s reading profile is already complete.
-        </p>
-      </main>
+      <>
+        <ParentHeader back={{ href: PARENT_HOME_PATH, page: "home" }} />
+        <main className={styles.page}>
+          <h1>Reading profile</h1>
+          <p role="alert" className={styles.error}>
+            {child.nickname}’s reading profile is already complete.
+          </p>
+        </main>
+      </>
     );
   }
 
   // No book list: the form searches (issue #176), so the catalog never reaches the browser.
   return (
-    <main className={styles.page}>
-      <header className={styles.child}>
-        <Image src={avatarSrc(child.avatar)} alt="" width={64} height={64} />
-        <p>{child.nickname}</p>
-      </header>
-      <ReadingProfileForm
-        childId={childId}
-        interests={INTEREST_OPTIONS.map((option) => ({ ...option }))}
-        privacyNoticeUrl={getPrivacyNoticeUrl()}
-      />
-    </main>
+    <>
+      <ParentHeader />
+      <main className={styles.page}>
+        <header className={styles.child}>
+          <Image src={avatarSrc(child.avatar)} alt="" width={64} height={64} />
+          <p>{child.nickname}</p>
+        </header>
+        <ReadingProfileForm
+          childId={childId}
+          interests={INTEREST_OPTIONS.map((option) => ({ ...option }))}
+          privacyNoticeUrl={getPrivacyNoticeUrl()}
+        />
+      </main>
+    </>
   );
 }

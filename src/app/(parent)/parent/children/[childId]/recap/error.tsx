@@ -1,7 +1,6 @@
 "use client";
-import { BackLink } from "@/app/_components/back-link";
 import { buttonClass } from "@/app/_components/buttons";
-import { Shell } from "@/app/_components/shell";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 import styles from "./recap.module.css";
 
 // UC-PAR-view-growth-report 3b (design/par.md, Parent Dashboard screens): any failed
@@ -11,9 +10,10 @@ import styles from "./recap.module.css";
 // only re-render what already failed.
 export default function RecapError({ retry }: { retry: () => void }) {
   return (
-    <Shell audience="parent">
+    <>
+      {/* The error replaces the page, header and all, so it draws its own (§8.2.12). */}
+      <ParentHeader back={{ href: "/parent", page: "home" }} />
       <main className={styles.page}>
-        <BackLink href="/parent" page="home" />
         <h1>Recap</h1>
         <p>We couldn&rsquo;t load this recap just now.</p>
         <button
@@ -26,6 +26,6 @@ export default function RecapError({ retry }: { retry: () => void }) {
           Try again
         </button>
       </main>
-    </Shell>
+    </>
   );
 }

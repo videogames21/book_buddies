@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireParent } from "@/server/identity-access/sessions";
 import { getShelfForParent } from "@/server/shelf/parent-shelf";
 import { finishRecordId } from "./[bookId]/finish/schema";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 import { ShelfBrowser } from "./shelf-browser";
 
 // UC-SHLF-parent-view-shelf. Read on every load: a cached shelf could show a book that a
@@ -26,10 +27,13 @@ export default async function ParentShelfPage({
   if (!view) notFound();
   const finish = finishRecordId.safeParse((await searchParams)?.finish);
   return (
-    <ShelfBrowser
-      view={view}
-      childId={childId}
-      finishBookId={finish.success ? finish.data : undefined}
-    />
+    <>
+      <ParentHeader back={{ href: "/parent", page: "home" }} />
+      <ShelfBrowser
+        view={view}
+        childId={childId}
+        finishBookId={finish.success ? finish.data : undefined}
+      />
+    </>
   );
 }

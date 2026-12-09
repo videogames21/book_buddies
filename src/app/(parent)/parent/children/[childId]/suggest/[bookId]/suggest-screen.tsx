@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { avatarSrc, type AvatarKey } from "@/server/accounts-family/avatars";
 import type { SuggestionConflict } from "@/server/accounts-family/suggestions";
 import styles from "../../../../books/books.module.css";
@@ -40,7 +39,6 @@ export function SuggestScreen({ view }: SuggestScreenProps) {
             book to {view.nickname}.
           </p>
         )}
-        <Link href="/parent/books">Back to the books</Link>
       </main>
     );
   }

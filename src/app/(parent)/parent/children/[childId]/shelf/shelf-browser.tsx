@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
+import { buttonClass } from "@/app/_components/buttons";
 import { BookDetails } from "@/app/_shelf/book-details";
 import { capitalize, capitalizeList } from "@/app/_shelf/capitalize";
 import { RATING_LABELS } from "@/app/_shelf/categories";
@@ -10,6 +11,7 @@ import popup from "@/app/_components/popup.module.css";
 import { ShelfBoard } from "@/app/_shelf/shelf-board";
 import board from "@/app/_shelf/shelf-board.module.css";
 import { PARENT_SORT_KEY, useSavedSort } from "@/app/_shelf/saved-sort";
+import { SortMenu } from "@/app/_shelf/sort-menu";
 import { sortShelves } from "@/app/_shelf/sort";
 import { useLive } from "@/app/_shelf/use-live";
 import type {
@@ -19,7 +21,6 @@ import type {
 import type { ShelfCategory } from "@/server/shelf/shelf-collections";
 import { ReportForm } from "../report-book/report-form";
 import reportStyles from "./report-popup.module.css";
-import bar from "../../../../parent-layout.module.css";
 import removedStyles from "./removed-books-popup.module.css";
 import { FinishPopup } from "./[bookId]/finish/finish-popup";
 import { RemoveConfirm } from "./[bookId]/remove/remove-confirm";
@@ -93,8 +94,7 @@ export function ShelfBrowser({
   const [open, setOpen] = useState<Open | null>(
     finishBookId ? { kind: "finish", bookId: finishBookId } : null,
   );
-  // Chosen from the sort menu in the bar above (parent-bar.tsx).
-  const [sort] = useSavedSort(PARENT_SORT_KEY);
+  const [sort, setSort] = useSavedSort(PARENT_SORT_KEY);
   const { nickname } = view.child;
   const all = view.categories.flatMap((group) =>
     group.entries.map((entry) => ({ ...entry, category: group.category })),
@@ -248,19 +248,23 @@ export function ShelfBrowser({
 
   return (
     <main className={board.screen}>
-      <div className={`${board.top} ${board.besideBar}`}>
+      <div className={board.top}>
         <h1>{nickname}’s shelf</h1>
-        {/* Looks like the buttons of the parent bar above. */}
         <div className={removedStyles.opener}>
           <button
             type="button"
-            className={bar.barButton}
+            className={buttonClass("secondary")}
             onClick={() => {
               setOpen({ kind: "removed" });
             }}
           >
             Removed confirmed books
           </button>
+          <SortMenu
+            sort={sort}
+            onChange={setSort}
+            buttonClassName={buttonClass("secondary")}
+          />
         </div>
       </div>
       {all.length === 0 && (

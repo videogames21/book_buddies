@@ -12,7 +12,6 @@ export function SortMenu({
   sort,
   explain = false,
   buttonClassName = `${styles.link} ${styles.sortButton}`,
-  menuClassName,
   onChange,
 }: {
   sort: ShelfSort;
@@ -20,7 +19,6 @@ export function SortMenu({
   explain?: boolean;
   /** For a button that sits among others with their own style. */
   buttonClassName?: string;
-  menuClassName?: string;
   onChange: (sort: ShelfSort) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -59,7 +57,7 @@ export function SortMenu({
         Sort ▾
       </button>
       {open && (
-        <ul className={[styles.menu, menuClassName].filter(Boolean).join(" ")}>
+        <ul className={styles.menu}>
           {SHELF_SORTS.map((choice) => (
             <li key={choice.value}>
               <button

@@ -1,7 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import RecapError from "./error";
+
+// The header's Sign out reads the router; a server render has none mounted.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+}));
 
 // UC-PAR-view-growth-report 3b, the recap's own error page (design/par.md, Tests).
 

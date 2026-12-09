@@ -44,7 +44,6 @@ export function ChildPicker({ view }: ChildPickerProps) {
           </li>
         ))}
       </ul>
-      <Link href="/parent/books">Back to the books</Link>
     </main>
   );
 }

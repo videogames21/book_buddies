@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { NOT_SENT_FLAG, SIGN_UP_PATH } from "../paths";
+import { ParentHeader } from "@/app/(parent)/parent-header";
 import { ResendButton } from "./resend-button";
 import { checkEmailView } from "./view";
 import styles from "@/app/sign-in/sign-in.module.css";
@@ -21,31 +22,35 @@ export default async function CheckEmailPage({
 
   if (view.state === "expired") {
     return (
-      <main className={styles.page}>
-        <div className={styles.form}>
-          <p className={styles.brand}>BOOKBUDDIES</p>
-          <h1>Your sign-up expired</h1>
-          <p>
-            Consent was not confirmed in time, so we are deleting the account.
-            Please <Link href={SIGN_UP_PATH}>start again</Link>.
-          </p>
-        </div>
-      </main>
+      <>
+        <ParentHeader />
+        <main className={styles.page}>
+          <div className={styles.form}>
+            <h1>Your sign-up expired</h1>
+            <p>
+              Consent was not confirmed in time, so we are deleting the account.
+              Please <Link href={SIGN_UP_PATH}>start again</Link>.
+            </p>
+          </div>
+        </main>
+      </>
     );
   }
 
   const notSent = (await searchParams)[NOT_SENT_FLAG] === "1";
   return (
-    <main className={styles.page}>
-      <div className={styles.form}>
-        <p className={styles.brand}>BOOKBUDDIES</p>
-        <h1>Check your email</h1>
-        <p>
-          We sent you a link to confirm your consent. Open it and press Confirm,
-          then you can add your child.
-        </p>
-        <ResendButton notSentAtStart={notSent} />
-      </div>
-    </main>
+    <>
+      <ParentHeader />
+      <main className={styles.page}>
+        <div className={styles.form}>
+          <h1>Check your email</h1>
+          <p>
+            We sent you a link to confirm your consent. Open it and press
+            Confirm, then you can add your child.
+          </p>
+          <ResendButton notSentAtStart={notSent} />
+        </div>
+      </main>
+    </>
   );
 }

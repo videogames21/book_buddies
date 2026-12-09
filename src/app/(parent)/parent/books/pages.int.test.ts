@@ -17,7 +17,8 @@ import type { SuggestScreenProps } from "../children/[childId]/suggest/[bookId]/
 
 // UC-PAR-suggest-book, the three pages (design/par.md, Tests): step 1, 1a, 1b, PRE-3,
 // the 4a warning, authorization, the onboarding gate and the release gate. Each page
-// returns one view component, so the tests read its props. Invented data only.
+// returns one view component, after its header where it has one (§8.2.12), so the
+// tests read the view's props. Invented data only.
 
 vi.mock("@/server/identity-access/auth", () => ({ auth: vi.fn() }));
 const gate = vi.hoisted(() => ({ enabled: true }));
@@ -60,8 +61,12 @@ type Outcome<P> =
 /** What a page did: rendered (with its view's props), redirected or 404. */
 async function outcome<P>(render: () => Promise<unknown>): Promise<Outcome<P>> {
   try {
-    const element = (await render()) as { props: P };
-    return { rendered: element.props };
+    type Element = { props: P & { children?: unknown } };
+    const element = (await render()) as Element;
+    // A page that renders its header returns <>{header}{view}</>: the view is last.
+    const kids = element.props.children;
+    const view = Array.isArray(kids) ? (kids.at(-1) as Element) : element;
+    return { rendered: view.props };
   } catch (err) {
     const digest = (err as { digest?: string }).digest ?? "";
     if (digest.startsWith("NEXT_REDIRECT")) {

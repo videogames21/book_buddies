@@ -31,10 +31,11 @@ const signInAs = (userId: string | null) => {
 /** What the page did: rendered (with the BatchReview props), redirected or 404. */
 async function outcome(childId: string, batchId: string) {
   try {
-    const element = (await BatchReviewPage({
+    // The page returns <>{header}{review}</> (§8.2.12): the review is last.
+    const page = (await BatchReviewPage({
       params: Promise.resolve({ childId, batchId }),
-    })) as { props: BatchReviewProps };
-    return { rendered: element.props.view };
+    })) as { props: { children: { props: BatchReviewProps }[] } };
+    return { rendered: page.props.children.at(-1)?.props.view };
   } catch (err) {
     const digest = (err as { digest?: string }).digest ?? "";
     if (digest.startsWith("NEXT_REDIRECT")) {

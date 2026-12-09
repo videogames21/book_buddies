@@ -72,11 +72,6 @@
 .error {
   color: #b42318;
 }
-.buttons {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
 @media (prefers-color-scheme: dark) {
   .item,
   .child {

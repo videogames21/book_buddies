@@ -7,8 +7,8 @@ import type { ActionResult } from "@/server/lib/action-result";
 import { signOutParent } from "./actions";
 
 /**
- * Sign-out (OI-44), shown at the top of every parent page by the (parent) layout and, with
- * `signOutAdmin`, on every admin page through `AdminHeader` (§8.2.12; review of #218).
+ * Sign-out (OI-44), in the header bar of every parent page through `ParentHeader` and, with
+ * `signOutAdmin`, of every admin page through `AdminHeader` (§8.2.12; review of #218).
  * `signOut` is the server action for the page's audience; it defaults to the parent's.
  */
 export function SignOutButton({

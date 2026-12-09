@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { ActionRow } from "@/app/_components/action-row";
+import { buttonClass } from "@/app/_components/buttons";
 import type { SuggestionConflict } from "@/server/accounts-family/suggestions";
 import { SUGGESTION_NOTE_MAX_LENGTH } from "@/shared/accounts-family/suggestion";
 import styles from "../../../../books/books.module.css";
@@ -44,7 +46,6 @@ export function SuggestForm({
     return (
       <section aria-live="polite">
         <p role="status">Suggested to {nickname}</p>
-        <Link href="/parent/books">Back to the books</Link>
       </section>
     );
   }
@@ -117,16 +118,25 @@ function EditingForm({
           {serverError}
         </p>
       ) : null}
-      <div className={styles.buttons}>
-        {/* Never disabled by the live check: without JavaScript it cannot rerun after
-            the parent shortens a refused note, and the server checks the length anyway
-            (3b; re-review of #147). */}
-        <button type="submit" disabled={pending}>
-          {pending ? "Suggesting…" : conflict ? "Suggest anyway" : "Suggest"}
-        </button>
-        {/* 3a: leaving writes nothing. */}
-        <Link href="/parent/books">Cancel</Link>
-      </div>
+      {/* Suggest is never disabled by the live check: without JavaScript it cannot
+          rerun after the parent shortens a refused note, and the server checks the
+          length anyway (3b; re-review of #147). Cancel (3a) writes nothing. */}
+      <ActionRow
+        main={
+          <button
+            type="submit"
+            className={buttonClass("primary")}
+            disabled={pending}
+          >
+            {pending ? "Suggesting…" : conflict ? "Suggest anyway" : "Suggest"}
+          </button>
+        }
+        secondary={
+          <Link className={buttonClass("secondary")} href="/parent/books">
+            Cancel
+          </Link>
+        }
+      />
     </form>
   );
 }
